@@ -41,13 +41,18 @@ On purpose:
 
 - `mod` below zero. There `-5 mod 7` is 5 and `7 mod -2` is -1, which fits no rule. Here `a mod b` is always `a - (a div b) * b`: -5 and 1.
 - Arrays are checked, as above. All global variables begin as 0 or empty; there they are what lay in memory.
-- `-0.0` is not written with an odd space.
+- Zero is zero, also when a minus stands before it.
 
 Because it is not there yet: files, `inline`, `external`, overlays, `absolute` with a number, `{$I file}`, `getmem`, `addr` and what else belongs to CP/M. The compiler then says so (numbers 200 and 201 are our own).
 
 Smaller limits: things can stand in one another less deeply, for instance 22 brackets or 22 `if ... begin`. Lines may have 255 letters instead of 127.
 
-Left over: `sin`, `cos`, `arctan`, `ln` and `exp` are worked out in our own way and are at most four units of the last bit off, so the eleventh digit may differ. Of 2500 programs made by chance, 5 gave something else. Those we took apart came from faults of Turbo Pascal: a string function used inside a longer string expression, and `pos` with an empty string. The others are not explained.
+Left over:
+
+- `sin`, `cos`, `arctan`, `ln` and `exp` are worked out in our own way and are at most about four units of the last bit off. With all eleven digits, a quarter of the sines and cosines, a fifth of the values of `exp` and a few of the others end in another digit than there. With four digits behind the point, none of 2300 differed. `sqrt` is always the same.
+- Of 6000 programs made by chance, 5978 gave the same, 18 had no answer in the time allowed, and 4 differed. Three of those have to do with zero below zero: Turbo Pascal finds `-(0.0) = 0` false. One is not explained.
+- A string function used inside a longer string expression, and `pos` with an empty string, sometimes give Turbo Pascal something that was only left in memory. The programs made by chance avoid both.
+- A spoilt program in a hundred gets another number than there, though nearly always in the same line.
 
 ## Speed on the K2, at 6.29 MHz
 

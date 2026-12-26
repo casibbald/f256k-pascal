@@ -9,6 +9,11 @@ A small Pascal for the F256K2, in the spirit of Turbo Pascal 3.0: write a progra
 - It stops at the first mistake, shows the line, and says in a plain sentence what is wrong. An array index that is too large is noticed too.
 - RUN/STOP stops a program, also one that never ends.
 
+| | |
+| --- | --- |
+| ![The programs on the card](docs/images/list.png) | ![A sentence about a mistake](docs/images/mistake.png) |
+| ![A program that asks](docs/images/birthday.png) | ![A mistake while it runs](docs/images/wrong_at_run.png) |
+
 ## How we know that it is right
 
 The real Turbo Pascal 3.00A runs here on a simulated Z80 with a small CP/M, so any program can be put to it and to ours, and the answers compared: what is written, what is wrong and in which line.
@@ -17,7 +22,7 @@ The real Turbo Pascal 3.00A runs here on a simulated Z80 with a small CP/M, so a
 | --- | --- |
 | The programs in `programs/` | all the same |
 | Those programs, with one word spoilt by chance | 98 to 99 of 100 give the same mistake in the same line |
-| Programs made by chance, 100 to 300 lines each | 997 or more of 1000 the same |
+| Programs made by chance, 100 to 300 lines each | of 6000, 5978 the same; 18 took too long to answer, 4 differ |
 | The compiler as the K2 runs it, beside the same C on this computer | no difference in several thousand programs |
 
 What is done differently on purpose, and what is left: [docs/DESIGN.md](docs/DESIGN.md).

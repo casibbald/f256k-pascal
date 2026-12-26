@@ -576,7 +576,7 @@ toint:  stz L
         iny
         cpy W2
         beq @a0
-        bcs @bad
+        bcs @ok                         ; ("-" alone is 0, as in Turbo Pascal; to toreal too)
 @a0:    lda (P3),y
 @a:     cmp #'$'
         beq @hex
@@ -587,8 +587,8 @@ toint:  stz L
         bcs @bad
         tax
         lda L+1                         ; * 10 + the digit
-        cmp #13
-        bcs @big
+        cmp #26
+        bcs @bad                        ; more than 16 bits: this digit is one too many
         sta W+1
         lda L
         asl
@@ -602,17 +602,19 @@ toint:  stz L
         adc L+1
         asl W
         rol
+        bcs @bad
         sta L+1
-        bmi @big
         txa
         clc
         adc W
         sta L
         lda L+1
         adc #0
+        bcs @bad
         sta L+1
-        bmi @big
         iny
+        lda L+1
+        bmi @bad                        ; more than 32767: the place behind it
         cpy W2
         beq @loop
         bcc @loop
@@ -626,10 +628,6 @@ toint:  stz L
 @ok:    lda #0
 @rts:   rts
 @bad:   tya
-        rts
-@big:   ldy W2
-        iny
-        tya
         rts
 @hex:   iny                             ; ("$" alone is 0, as in Turbo Pascal)
         cpy W2
@@ -648,7 +646,7 @@ toint:  stz L
         bcs @bad
 @hd:    ldx L+1
         cpx #16
-        bcs @big
+        bcs @bad
         ldx #4
 @hs:    asl L
         rol L+1
@@ -712,9 +710,7 @@ toreal: jsr fzero
         inc POINT                       ; 1, and one more for each digit behind it
         inc AT
         bra @loop
-@rest:  lda COUNT
-        beq @bad
-        lda POINT
+@rest:  lda POINT
         beq @s
         lda #1
         sec
