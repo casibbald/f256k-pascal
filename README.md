@@ -2,24 +2,54 @@
 
 A small Pascal for the F256K2, in the spirit of Turbo Pascal 3.0: write a program, press a key, and it runs. It is meant for beginners from about eight years up: first programs, sorting, listings from old magazines.
 
-**Where it stands:** the yardstick is ready, the compiler is not begun. The real Turbo Pascal 3.00A runs here on a simulated Z80 with a small CP/M, so any program can be put to it and to ours, and the answers compared.
+**Where it stands:** it works, on this computer and on a K2 in an emulator with the K2's real kernel. It has not been tried on a real K2 yet, and one cannot write programs with it: they come from the SD card. It is to be called from the editor of Forge, the desktop for the K2; [docs/EDITOR.md](docs/EDITOR.md) says what is missing for that.
+
+- It compiles to 65C02 machine code, about 270 lines a second, straight into memory.
+- Nearly all of Turbo Pascal 3's language: whole numbers and reals, strings, arrays, records, sets, pointers, procedures within procedures, recursion. **Not yet:** files, `inline`, include files, and anything for the K2's colours, pictures and sound.
+- It stops at the first mistake, shows the line, and says in a plain sentence what is wrong. An array index that is too large is noticed too.
+- RUN/STOP stops a program, also one that never ends.
+
+## How we know that it is right
+
+The real Turbo Pascal 3.00A runs here on a simulated Z80 with a small CP/M, so any program can be put to it and to ours, and the answers compared: what is written, what is wrong and in which line.
+
+| | |
+| --- | --- |
+| The programs in `programs/` | all the same |
+| Those programs, with one word spoilt by chance | 98 to 99 of 100 give the same mistake in the same line |
+| Programs made by chance, 100 to 300 lines each | 997 or more of 1000 the same |
+| The compiler as the K2 runs it, beside the same C on this computer | no difference in several thousand programs |
+
+What is done differently on purpose, and what is left: [docs/DESIGN.md](docs/DESIGN.md).
+
+## Build it
+
+You need Python 3 and a C compiler.
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+make toolchain                     # once: fetches and builds the compiler for the K2, oscar64
+make                               # builds and tests
+build/pascal programs/bubble.pas   # compile and run a program here
+```
+
+Then copy `build/card/Applications/Pascal` into `Applications` on the K2's SD card. `make help` lists the rest.
+
+To compare with the real one you need your own copy of Turbo Pascal 3.0 for CP/M:
+
+```sh
 .venv/bin/python tools/disks.py YOUR_TURBO_DISK.dsk originals/turbo
-.venv/bin/python tools/turbo.py originals/turbo programs/bubble.pas
-.venv/bin/python tools/check.py originals/turbo
+make test-turbo
 ```
 
 | | |
 | --- | --- |
-| `programs/` | test programs, right and wrong ones, each with what Turbo Pascal 3.00A answers (`.out`) |
-| `tools/turbo.py` | puts a program to the real Turbo Pascal |
-| `tools/check.py` | does that with all of `programs/` |
-| `tools/cpm.py` | the small CP/M |
-| `tools/disks.py` | takes files from Coleco ADAM CP/M and Atari DOS 2 disk images |
+| `programs/` | test programs, right and wrong ones, each with what Turbo Pascal 3.00A answers (`.out`) and what is typed (`.in`) |
+| `src/compiler/` | the compiler, in C: for this computer and for the K2 |
+| `src/run/` | the run-time, in 65C02 assembly: reals, strings, reading and writing, the K2's screen and keys |
+| `src/k2/` | the program for the K2, and its messages |
+| `tools/turbo.py`, `tools/check.py` | put programs to the real Turbo Pascal |
 | `docs/OLD_PASCALS.md` | the old Pascals we looked at, and what each can teach us |
 
-No old compiler, manual or tutorial is in this repository, and none may be added: they belong to their owners. To run the comparison you need your own copy of Turbo Pascal 3.0 for CP/M.
+No old compiler, manual or tutorial is in this repository, and none may be added: they belong to their owners.
 
-What is here is under the Apache License 2.0. Turbo Pascal is a trademark of its owner; this project has nothing to do with them.
+What is here is under the Apache License 2.0. It is built with [oscar64](https://github.com/drmortalwombat/oscar64) by DrMortalWombat and the F256 library by Scott Duensing, which are fetched, not included. Turbo Pascal is a trademark of its owner; this project has nothing to do with them.

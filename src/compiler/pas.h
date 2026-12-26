@@ -1,0 +1,98 @@
+/* A small Pascal: Turbo Pascal 3's language, compiled in one pass to 65C02 machine code.
+ *
+ * Plain C99, for this computer and for the K2 (oscar64).  That compiler has faults, so: one assignment at a time, no signed bytes, no
+ * structures passed or copied whole.  What the compiler needs from outside is at the end of this file. */
+#ifndef PAS_H
+#define PAS_H
+#include <stdint.h>
+typedef uint8_t u8;
+typedef uint16_t u16;
+typedef int16_t i16;
+
+/* ---- words and signs ---- */
+enum {
+	T_EOF, T_ID, T_INT, T_REAL, T_STR, T_PLUS, T_MINUS, T_STAR, T_SLASH, T_EQ, T_NE, T_LT, T_GE, T_GT, T_LE,
+	T_LPAR, T_RPAR, T_LBRA, T_RBRA, T_COMMA, T_SEMI, T_COLON, T_ASSIGN, T_DOT, T_RANGE, T_CARET, T_BAD,
+	T_ABSOLUTE, T_AND, T_ARRAY, T_BEGIN, T_CASE, T_CONST, T_DIV, T_DO, T_DOWNTO, T_ELSE, T_END, T_EXTERNAL, T_FILE, T_FOR,
+	T_FORWARD, T_FUNCTION, T_GOTO, T_IF, T_IN, T_INLINE, T_LABEL, T_MOD, T_NIL, T_NOT, T_OF, T_OR, T_OVERLAY, T_PACKED,
+	T_PROCEDURE, T_PROGRAM, T_RECORD, T_REPEAT, T_SET, T_SHL, T_SHR, T_STRING, T_THEN, T_TO, T_TYPE, T_UNTIL, T_VAR,
+	T_WHILE, T_WITH, T_XOR
+};
+
+/* ---- names ---- */
+enum { S_KEY, S_CONST, S_TYPE, S_VAR, S_REF, S_FIELD, S_PROC, S_STD, S_LABEL, S_DEV };
+struct sym {
+	u16 link;               /* the one before in the same row of the table */
+	u16 val;                /* constant: its value;  variable, field, procedure: where;  S_STD: which */
+	u16 ext;                /* function: where its result is;  label: what waits for it */
+	u8 owner;               /* field: its record's type;  else 0 */
+	u8 kind;
+	u8 type;                /* S_KEY: the T_ */
+	u8 lev;                 /* 0: there from the beginning, 1: the program's, 2...: a procedure's */
+	u8 n;                   /* procedure: how many parameters, which follow it */
+	u8 flag;                /* procedure: F_ */
+	u8 len;
+	char name[1];           /* and behind it, for constants: the real, or length and letters */
+};
+#define F_FORWARD       1       /* its body is still to come */
+#define F_PLACED        2       /* it has an address */
+#define F_OPEN          4       /* a function whose body is being read: its name can be given a value */
+#define F_JUMP          8       /* a jump stands at its address, until its body comes */
+#define F_STATIC        16      /* variable: not in what the procedure has, but at a fixed address */
+
+/* ---- types ---- */
+enum { K_NONE, K_INT, K_CHAR, K_BOOL, K_ENUM, K_REAL, K_STRING, K_ARRAY, K_RECORD, K_SET, K_PTR, K_FILE };
+struct type {
+	u8 kind;
+	u8 base;                /* subrange: of what;  array, set, pointer: what it is made of */
+	u8 index;               /* array: the type of its index */
+	u16 size;
+	i16 lo, hi;             /* the smallest and largest;  string: hi is its length */
+};
+enum { TY_NONE, TY_INT, TY_BYTE, TY_CHAR, TY_BOOL, TY_REAL, TY_STR, TY_NIL, TY_SET, TY_TEXT, TY_FIRST };
+
+/* ---- an operand ---- */
+enum {
+	O_CONST,                /* v */
+	O_GLOB,                 /* a variable at the address v */
+	O_LOC,                  /* a variable at v in what the procedure at level lev has */
+	O_ADR,                  /* a variable whose address is in AX, and v more */
+	O_IDX,                  /* a variable whose place in a small array is in Y: behind v, or (lev not 0) in what a procedure has */
+	O_AX,                   /* a value in AX */
+	O_FAC,                  /* a real in hand */
+	O_STK,                  /* a string or a set on the stack */
+	O_COND,                 /* a comparison was made; v: the branch that is taken when it is true */
+	O_TEXT,                 /* the string in tstr: only until the next word is read */
+	O_HW,                   /* AX was put on the 65C02's stack, just before v */
+	O_HWY                   /* the same with an O_IDX's Y, and v is still the array's */
+};
+struct opnd {
+	u8 k, t, lev;
+	u8 tmp;                 /* a string: it is on the stack too, and must go */
+	u16 v;
+};
+extern struct opnd E;           /* what expr() found */
+
+/* ---- the state ---- */
+extern u8 tok, tstr[];
+extern i16 tval;
+extern u8 treal[6];
+extern u16 here;                /* where the next byte goes */
+extern u16 data_top;            /* the global variables lie from here up */
+extern u8 error;                /* Turbo Pascal's number */
+extern u16 error_line;          /* where it was noticed, as Turbo Pascal counts */
+extern u16 mistake_line;        /* the line to show: where the last word before that ended, or the wrong word itself */
+extern u8 mistake_col;
+extern u16 line;
+
+/* Compiles what src_line() gives, to addresses from first on.  0, or the number of the mistake.  When stop is not 0, it ends as soon as the
+ * code comes to that address: so the line of a run-time error is found. */
+u8 compile(u16 first, u16 top, u16 stop);
+extern u16 code_main;
+
+/* ---- wanted from outside ---- */
+u8 src_line(char* to);                          /* the next line, at most 255 letters and a 0;  0: there is none */
+void code_put(u16 at, u8 b);
+u8 code_get(u16 at);
+u8 text_to_real(const u8* text, u8* to);        /* length and letters;  0: it is too large */
+#endif

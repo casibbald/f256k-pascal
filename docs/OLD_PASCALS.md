@@ -8,7 +8,7 @@
 
 ## What the real one does
 
-Found with `tools/turbo.py`, and to be done the same way:
+Found with `tools/turbo.py`, and done the same way here:
 
 - `maxint` is 32767, and `maxint + 1` is -32768 without a word.
 - `-7 div 2` is -3 and `-7 mod 2` is -1. `round(2.5)` is 3.
@@ -16,3 +16,8 @@ Found with `tools/turbo.py`, and to be done the same way:
 - Booleans are written `TRUE` and `FALSE`.
 - `case` has an `else`, which standard Pascal has not.
 - It stops at the first mistake, with a number and the place: a missing bracket is error 5, an unknown name 41, the wrong type 44. Dividing by zero is run-time error 02.
+- Reals have a fraction of 40 bits, and what lies behind is cut off, never rounded. To write one, it is divided by a power of ten guessed from its exponent.
+- `for` counts how often before it begins, so changing the variable inside does not make it longer. Afterwards the variable keeps its last value.
+- `and` and `or` always work out both sides.
+- Each `read` or `readln` takes a new line from the keyboard. Nothing typed leaves the variable as it was.
+- Only once we do otherwise on purpose: `-5 mod 7` is 5 there. See [DESIGN.md](DESIGN.md).

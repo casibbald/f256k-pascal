@@ -1,0 +1,77 @@
+# What is wrong, in plain words.  First Turbo Pascal's number, then the sentence (70 letters at most).
+1 A ; is missing between two statements, or something is too much here.
+2 There should be a : or a = here.
+3 There should be a comma here.
+4 There should be a ( here.
+5 A ) is missing, or something is too much in the brackets.
+6 There should be a = here.
+7 There should be a := here.
+8 There should be a [ here.
+9 A ] is missing.
+10 The program ends here, but there is no dot behind its last end.
+11 There should be two dots here, as in 1..10.
+12 The program's own part must start with begin.
+13 There should be the word do here.
+14 There should be the word end here.
+15 There should be the word of here.
+17 There should be the word then here.
+18 There should be the word to or downto here.
+20 This must be true or false, such as a > 5.
+22 There must be a whole number here.
+23 This must be a whole number.
+24 This must be a variable for a whole number.
+25 A sign can only stand before a number.
+26 This must be a number.
+27 This must be a variable for a number.
+28 This must be a pointer.
+29 This must be a record.
+30 This must be something that can be counted, such as integer or char.
+31 This must be something that can be counted, such as a number or letter.
+32 There must be a text between ' and ' here.
+33 This must be a text.
+34 This must be a variable for a text (a string).
+36 There must be the name of a type here, such as integer.
+40 This label is not known here.
+41 I do not know this word.  Is it spelt right, and declared with var?
+42 A pointer points to a type that is nowhere.
+43 This name is taken already.
+44 These two do not fit together, such as a number and a text.
+45 This number is too large or too small.
+46 This does not fit to what stands behind case.
+47 One cannot calculate this way with these.
+48 A function cannot give back such a thing.
+49 A string can have 1 to 255 letters.
+50 The text does not have the right length.
+51 This cannot have a range.
+52 The first number must be the smaller one.
+53 This word belongs to Pascal itself.  Take another name.
+55 The text is not closed: a ' is missing in this line.
+56 This whole number is too large: 32767 is the most.
+57 Something is wrong with this number.
+58 There must be a name here, which begins with a letter.
+60 There cannot be a number here.
+61 This cannot have a value from the beginning.
+62 An array or a record cannot be used as a whole here.
+66 This can be neither written nor read.
+70 A set can only have elements from 0 to 255.
+73 A procedure was announced with forward, but it never came.
+75 This cannot lie in the place of another variable.
+91 The program stops in the middle.  Is there an end, or a }, missing?
+97 Too many with, one in another.
+98 The program is too large for the memory.
+99 This is too much for me: too many names, or too much inside each other.
+200 Turbo Pascal has this, but this Pascal does not have it yet.
+201 Another file cannot be read in here yet.
+0 This is not right.
+--
+1 a whole number was wanted, but something else was typed.
+2 one cannot divide by zero.
+3 there is no square root of a number below zero.
+4 there is no logarithm of zero or less.
+16 the text is too long.
+17 there is no such place in the text.
+144 the array has no such place.
+145 the value does not fit the variable.
+146 the number is too large for a whole one.
+255 the memory is full. Does a procedure call itself for ever?
+0 something went wrong.
