@@ -248,7 +248,7 @@ static char names[MOST_NAMES][NAME_ROOM];
 static u8 where[MOST_NAMES];            /* in which of the folders */
 static u8 name_n;
 #define FOLDERS         3
-static const char* const folders[FOLDERS] = { "Projects/", "Applications/Pascal/Examples/", "Applications/Pascal/" };
+static const char* const folders[FOLDERS] = { "Projects/", "Applications/Programming/Pascal/Examples/", "Applications/Programming/Pascal/" };
 
 static void copy_path(const char* a, const char* b) {
 	u8 n = 0;
@@ -333,7 +333,7 @@ static u8 choose(void) {                /* 0: leave */
 	say(LEFT, TOP, "Pascal", YELLOW);
 	say(LEFT + 9, TOP, "Which program shall run?", WHITE);
 	if (!name_n) {
-		say(LEFT, LIST_TOP, "There are no programs in Projects or in Applications/Pascal.", WHITE);
+		say(LEFT, LIST_TOP, "There are no programs in Projects or in Applications/Programming/Pascal.", WHITE);
 	}
 	say(LEFT, BOTTOM - 1, "Up, down: choose     RETURN: run     RUN/STOP: leave, or stop a program", GREY);
 	for (i = first; i != name_n && i < first + LIST_ROWS; i++) { show_name(i); }

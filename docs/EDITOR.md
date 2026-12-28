@@ -5,7 +5,7 @@ Forge itself is not changed here. This is what its editor would need.
 ## The short way: start Pascal as a program
 
 1. F5 saves the text, as F3 does.
-2. The editor starts `Applications/Pascal/pascal.pgz` as Forge starts any program, with the path of the text as the first argument behind the program's own path.
+2. The editor starts `Applications/Programming/Pascal/pascal.pgz` as Forge starts any program, with the path of the text as the first argument behind the program's own path.
 
 Pascal then runs just that program, shows a mistake with its line or the program's output, waits for a key, and leaves through a reset, which leads back to Forge. This works: `make test-card` starts Pascal in just this way (`tests/start.c`).
 

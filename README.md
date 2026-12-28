@@ -37,7 +37,7 @@ make                               # builds and tests
 build/pascal programs/bubble.pas   # compile and run a program here
 ```
 
-Then copy `build/card/Applications/Pascal` into `Applications` on the K2's SD card. `make help` lists the rest.
+Then copy `build/card/Applications/Programming/Pascal` into `Applications/Programming` on the K2's SD card. `make help` lists the rest.
 
 To compare with the real one you need your own copy of Turbo Pascal 3.0 for CP/M:
 

@@ -43,8 +43,8 @@ int main(int argc, char* argv[]) {
 	at = 0x0100;
 	POKEW(LIST, put("-"));
 	at = 0x010a;
-	POKEW(LIST + 2, put("Applications/Pascal/pascal.pgz"));
-	POKEW(LIST + 4, put("/Applications/Pascal/Examples/bubble.pas"));
+	POKEW(LIST + 2, put("Applications/Programming/Pascal/pascal.pgz"));
+	POKEW(LIST + 4, put("/Applications/Programming/Pascal/Examples/bubble.pas"));
 	POKEW(LIST + 6, 0);
 	kernelArgs->u.common.ext = (const uint8_t*) LIST;
 	kernelArgs->u.common.extlen = 6;

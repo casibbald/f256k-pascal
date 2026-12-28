@@ -6,13 +6,13 @@ open(part,'wb').truncate(size); f=PyFat(); f.mkfs(part,fat_type=PyFat.FAT_TYPE_F
 try: f.close()
 except Exception: pass
 fs=PyFatFS(part,encoding='ascii')
-for d in('/P','/Applications','/Applications/Pascal','/Applications/Pascal/Examples','/Projects'): fs.makedir(d)
+for d in('/P','/Applications','/Applications/Programming','/Applications/Programming/Pascal','/Applications/Programming/Pascal/Examples','/Projects'): fs.makedir(d)
 def put(to,b):
     with fs.openbin(to,'w') as o: o.write(b)
-b=open(pgz,'rb').read(); put('/P/p.pgz',b); put('/Applications/Pascal/pascal.pgz',b)
+b=open(pgz,'rb').read(); put('/P/p.pgz',b); put('/Applications/Programming/Pascal/pascal.pgz',b)
 s=os.path.join(os.path.dirname(os.path.abspath(pgz)),'start.pgz')
 if os.path.exists(s): put('/P/s.pgz',open(s,'rb').read())
-for p in sorted(glob.glob(here+'/*.pas')): put('/Applications/Pascal/Examples/'+os.path.basename(p),open(p,'rb').read())
+for p in sorted(glob.glob(here+'/*.pas')): put('/Applications/Programming/Pascal/Examples/'+os.path.basename(p),open(p,'rb').read())
 put('/Projects/endless.pas',b"program Endless;\nvar\n  n: integer;\nbegin\n  repeat\n    n := n + 1;\n    write(n:7)\n  until false\nend.\n")
 put('/Projects/quiet.pas',b"program Quiet;\nbegin\n  writeln('I say nothing more.');\n  while true do\nend.\n")
 fs.close(); p=open(part,'rb').read(); m=bytearray(512*2048); m[446:462]=struct.pack('<B3sB3sII',0,b'\xfe\xff\xff',12,b'\xfe\xff\xff',2048,len(p)//512); m[510:512]=b'\x55\xaa'

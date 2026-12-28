@@ -5,7 +5,7 @@ OSCAR64 ?= third_party/oscar64/bin/oscar64
 F256LIB ?= third_party/f256lib-oscar64/f256lib
 IN_TIME  = perl -e 'alarm 120; exec @ARGV'
 K2C      = $(IN_TIME) $(OSCAR64) -tm=f256k -n -Os -i=src/k2 -i=build
-CARD    := build/card/Applications/Pascal
+CARD    := build/card/Applications/Programming/Pascal
 WARN    := -std=gnu99 -Wall -Wextra -Werror
 CORE    := $(addprefix src/compiler/,scan.c names.c gen.c expr.c stmt.c decl.c)
 HEADERS := $(wildcard src/compiler/*.h) tests/sim65.h build/run.h
