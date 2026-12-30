@@ -2,8 +2,11 @@
 
 An idea being tried: the child asks beside its program, and a model in the house answers, but teaches instead of doing the work. Nothing of it is on the K2 yet. First we want to know whether any model does this well enough.
 
+To read it all: first [PLAN.md](PLAN.md), then [prompt.txt](prompt.txt), then [questions.toml](questions.toml).
+
 | | |
 | --- | --- |
+| `PLAN.md` | what it would be, how it would work, and what is to be decided |
 | `prompt.txt` | what the tutor is told: help in four steps, from a question to a small example about something else |
 | `pascal.txt` | what our Pascal has and has not, so that the tutor does not teach another one |
 | `questions.toml` | 30 questions of children: mistakes, programs that run and are wrong, attempts to get the work done, sad ones, some in Bulgarian. Each says what a good teacher would do |

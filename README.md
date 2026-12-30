@@ -59,6 +59,7 @@ make test-turbo
 | `src/run/` | the run-time, in 65C02 assembly: reals, strings, reading and writing, the K2's screen and keys |
 | `src/k2/` | the program for the K2, and its messages |
 | `tools/turbo.py`, `tools/check.py` | put programs to the real Turbo Pascal |
+| `tutor/` | an idea being tried: a tutor for the Editor that teaches and does not do the work. [Its plan](tutor/PLAN.md) |
 | `docs/OLD_PASCALS.md` | the old Pascals we looked at, and what each can teach us |
 
 No old compiler, manual or tutorial is in this repository, and none may be added: they belong to their owners.
