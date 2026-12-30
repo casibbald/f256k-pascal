@@ -21,13 +21,15 @@ Forge's plan for its Pascal decides the main things: the language of Turbo Pasca
 
 | | Blocks | Size |
 | --- | --- | --- |
-| The run-time, which also leads from one part to another | 0, its end in 12 | 9 KB |
-| What one sees: list, messages, the card | 1 to 5 | 8 KB |
-| The compiler | 8 to 11 | 30 KB with its variables, and 2.4 KB of stack |
-| Its names and types | 17 | 8 KB: room for about 200 names of one's own |
-| The program that runs: `$2600` to `$BFFF` | 12 to 16 | 38 KB |
-| The program's text | 18 to 25 | 64 KB |
-| The words the compiler knows from the beginning | 26 | 1 KB |
+| The run-time, which also leads from one part to another | 0, its end in 11 | 9 KB |
+| What one sees, in `pascal.pgz`: list, messages, the card | 1 to 5 | 8 KB |
+| The program that runs: `$2600` to `$BFFF` | 11 to 15 | 38 KB |
+| The program's text | 32 to 39 | 64 KB |
+| The compiler | 40 to 43 | 30 KB with its variables, and 2.4 KB of stack |
+| The words the compiler knows from the beginning | 44 | 1 KB |
+| Its names and types | 46 | 8 KB: room for about 200 names of one's own |
+
+These places were chosen so that Forge's Editor can stay in memory beside it: [EDITOR.md](EDITOR.md).
 
 A program's code begins at `$2600`, its global variables end at `$BFFF`. Between them the stack grows upwards and the heap downwards.
 

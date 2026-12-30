@@ -2,11 +2,11 @@
 ;
 ; Everything here lies below $2000, in block 0, which always stays in its place.  What is at $2000 to $BFFF changes:
 ;     the shell            blocks 1 to 5           files, messages
-;     the compiler         blocks 8 to 11, and 17 for the names
-;     a program running    blocks 12 to 16         the end of the run-time, then the program itself
+;     the compiler         blocks 40 to 43, and 46 for the names
+;     a program running    blocks 11 to 15         the end of the run-time, then the program itself
 ; The tests replace the routines p_... by their own.
         .export p_putc,p_getkey,p_keyhit,p_poll,p_exit,p_time,p_delay,p_clrscr,p_gotoxy,p_clreol
-        .export k_run,k_compile,k_real,k_par,k_event,STRBUF,k_column,k_row
+        .export k_run,k_compile,k_real,k_par,k_event,STRBUF,k_column,k_row,k_home,RUNS_IN
 
 IOPAGE  = $01                   ; what is at $C000: 0 chips, 2 letters, 3 their colours
 SLOT1   = $09
@@ -15,6 +15,10 @@ NEXT    = $FF00                 ; the kernel's calls
 YIELD   = $FF0C
 TIMER   = $FFF0
 CURSOR  = $D010
+
+RUNS_IN = 11                    ; blocks, as in src/k2/share.h
+COMPILER = 40
+NAMES   = 46
 
 LEFT    = 2                     ; the window for the program: not to the edges, which a television hides
 ABOVE   = 1
@@ -25,6 +29,7 @@ k_par:  .res 24                 ; what shell and compiler tell each other: src/k
 k_event: .res 8                 ; the kernel's answers
 k_column: .byte 0
 k_row:  .byte 0
+k_home: .byte 5                 ; what is at $A000 in the part that called
 keys:   .res 16                 ; typed, not yet read
 key_in: .byte 0
 key_out: .byte 0
@@ -39,8 +44,8 @@ k_compile: lda #<$2000
         sta k_go+1
         lda #>$2000
         sta k_go+2
-        ldx #8
-        ldy #17
+        ldx #COMPILER
+        ldy #NAMES
         bra k_leave
 k_run:  lda #<run
         sta k_go+1
@@ -52,8 +57,8 @@ k_run:  lda #<run
         sta $F1
         stz key_in
         stz key_out
-        ldx #12
-        ldy #16
+        ldx #RUNS_IN
+        ldy #RUNS_IN+4
 k_leave: phx
         ldx #0
 @a:     lda $10,x
@@ -82,7 +87,7 @@ p_exit:                         ; and back; whoever ends jumps here
         ldx safesp
         txs
         ldx #1
-        ldy #5
+        ldy k_home
         jsr k_map
         ldx #0
 @a:     lda safe,x
@@ -111,7 +116,7 @@ k_real: ldx #0
         bne @a
         lda SLOT1
         pha
-        lda #12
+        lda #RUNS_IN
         sta SLOT1
         lda #<STRBUF
         sta P3

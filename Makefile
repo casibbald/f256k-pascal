@@ -55,9 +55,11 @@ build/words.bin: build/pascal
 	build/pascal -w $@
 build/pascal.pgz: build/shell.pgz build/compiler.pgz build/run.h build/words.bin tools/pack.py
 	$(PYTHON) tools/pack.py build/shell.pgz build/run.bin build/run.h build/compiler.pgz build/words.bin $@
-build/card.done: build/pascal.pgz $(wildcard programs/*.pas)
+build/pascal.k2: build/compiler.pgz build/run.h build/words.bin src/k2/session.s src/k2/messages.txt src/k2/messages_bg.txt tools/pack_session.py tools/pack.py
+	$(PYTHON) tools/pack_session.py build/run.bin build/run.h build/compiler.pgz build/words.bin src/k2/session.s src/k2/messages.txt src/k2/messages_bg.txt $@
+build/card.done: build/pascal.pgz build/pascal.k2 $(wildcard programs/*.pas)
 	@mkdir -p $(CARD)/Examples
-	cp build/pascal.pgz $(CARD)/
+	cp build/pascal.pgz build/pascal.k2 $(CARD)/
 	cp programs/*.pas $(CARD)/Examples/
 	touch $@
 build/start.pgz: tests/start.c | $(OSCAR64)

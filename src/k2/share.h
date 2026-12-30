@@ -14,11 +14,11 @@
 #define P_END           18
 #define P_DATA          20
 
-/* blocks of 8 KB */
-#define COMPILER_BLOCK  8               /* to 11 */
-#define RUN_BLOCK       12              /* to 16: $2000 to $BFFF of a program that runs */
-#define NAMES_BLOCK     17
-#define SOURCE_BLOCK    18              /* the program's text, up to 64 KB, a 0 at the end */
-#define WORDS_BLOCK     26              /* the words that the compiler knows from the beginning */
+/* blocks of 8 KB: places that Forge's editor does not need while it has a program; see docs/EDITOR.md.  Also in src/run/k2.s. */
+#define RUN_BLOCK       11              /* to 15: $2000 to $BFFF of a program that runs */
+#define SOURCE_BLOCK    32              /* the program's text, up to 64 KB, a 0 at the end */
+#define COMPILER_BLOCK  40              /* to 43 */
+#define WORDS_BLOCK     44              /* the words that the compiler knows from the beginning */
+#define NAMES_BLOCK     46
 #define SLOT_A000       0x000d
 #endif

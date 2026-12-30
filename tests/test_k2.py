@@ -18,15 +18,15 @@ class K2:
     def compile(s,source,stop=0):
         """as the shell does it: what k_par says afterwards, and the code"""
         m=s.m; m.banks=1; ctypes.memset(m.far,0xEE,64*8192)
-        for a,b in s.parts: a+=0x10000-0x2000; m.far[a:a+len(b)]=list(b)
-        m.far[26*8192:26*8192+len(s.words)]=list(s.words); start=s.at['START']; n=0x2000-start; m.mem[start:0x2000]=list(s.run[:n]); m.far[12*8192:12*8192+len(s.run)-n]=list(s.run[n:])
-        src=source.encode('latin1')+b'\0'; m.far[18*8192:18*8192+len(src)]=list(src)
+        for a,b in s.parts: a+=40*8192-0x2000; m.far[a:a+len(b)]=list(b)
+        m.far[44*8192:44*8192+len(s.words)]=list(s.words); start=s.at['START']; n=0x2000-start; m.mem[start:0x2000]=list(s.run[:n]); m.far[11*8192:11*8192+len(s.run)-n]=list(s.run[n:])
+        src=source.encode('latin1')+b'\0'; m.far[32*8192:32*8192+len(src)]=list(src)
         for i in range(1,6): m.mem[8+i]=i
         m.mem[0x1FE]=0xFF; m.mem[0x1FF]=0x01; m.s=0xFD; m.pc=s.at['K_COMPILE']; m.p=0x30; m.hook[0x200]=1; m.cycles=0; a=s.at['K_PAR']; m.mem[a+8:a+10]=[stop&255,stop>>8]; m.bad=0; m.low=255; m.mem[0xC000:0xDE00]=[0xAA]*0x1E00
         h=s.L.sim_run(ctypes.byref(m),4_000_000_000); assert h==1,(h,hex(m.pc)); assert bytes(m.mem[9:14])==bytes([1,2,3,4,5]),bytes(m.mem[9:14])
         assert bytes(m.mem[0xC000:0xDE00])==b"\xAA"*0x1E00, "it wrote to the chips"
         end=s.par(18); s.cycles=m.cycles
-        code=bytes(m.far[12*8192+0x600:12*8192+0x600+max(0,end-0x2600)]); return s.par(10,1),s.par(11),s.par(13,1),s.par(14),s.par(16),end,s.par(20),code
+        code=bytes(m.far[11*8192+0x600:11*8192+0x600+max(0,end-0x2600)]); return s.par(10,1),s.par(11),s.par(13,1),s.par(14),s.par(16),end,s.par(20),code
 def main(chance=60):
     k=K2(); bad=0; n=0; most=0; cyc=0; lines=0; rnd=random.Random(5)
     P=[(os.path.basename(p),open(p).read()) for p in sorted(glob.glob(R+'/programs/*.pas'))]

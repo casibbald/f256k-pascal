@@ -2,7 +2,9 @@
 
 A small Pascal for the F256K2, in the spirit of Turbo Pascal 3.0: write a program, press a key, and it runs. It is meant for beginners from about eight years up: first programs, sorting, listings from old magazines.
 
-**Where it stands:** it works, on this computer and on a K2 in an emulator with the K2's real kernel. It has not been tried on a real K2 yet, and one cannot write programs with it: they come from the SD card. It is to be called from the editor of Forge, the desktop for the K2; [docs/EDITOR.md](docs/EDITOR.md) says what is missing for that.
+**Where it stands:** it works, on this computer and on a K2 in an emulator with the K2's real kernel. It has not been tried on a real K2 yet. Programs are written in the Editor of [Forge](https://github.com/casibbald/f256k-forge), the desktop for the K2: F5 runs them, and leads back to the mistake. [docs/EDITOR.md](docs/EDITOR.md) says how.
+
+**Where it goes:** the rest of Turbo Pascal 3, then as much of SuperPascal as one pass on a K2 allows: [docs/SUPERPASCAL.md](docs/SUPERPASCAL.md).
 
 - It compiles to 65C02 machine code, about 270 lines a second, straight into memory.
 - Nearly all of Turbo Pascal 3's language: whole numbers and reals, strings, arrays, records, sets, pointers, procedures within procedures, recursion. **Not yet:** files, `inline`, include files, and anything for the K2's colours, pictures and sound.

@@ -1,27 +1,39 @@
-# Running a program from Forge's editor with F5
+# Pascal in Forge's Editor
 
-Forge itself is not changed here. This is what its editor would need.
+F5 or CTRL R in [Forge's](https://github.com/casibbald/f256k-forge) Editor compiles the program one sees and runs it. A key leads back to the same place in the text; when something is wrong, to the line with the mistake, and a sentence says what it is, in English or Bulgarian. The Editor's part is `programs/editor/run_k2.c` there.
 
-## The short way: start Pascal as a program
+The first time, Pascal is read from the card: 1.2 seconds. After that it stays in memory. A program of 37 lines is compiled and has run 0.1 seconds after the key (in the emulator).
 
-1. F5 saves the text, as F3 does.
-2. The editor starts `Applications/Programming/Pascal/pascal.pgz` as Forge starts any program, with the path of the text as the first argument behind the program's own path.
+## How the two share the memory
 
-Pascal then runs just that program, shows a mistake with its line or the program's output, waits for a key, and leaves through a reset, which leads back to Forge. This works: `make test-card` starts Pascal in just this way (`tests/start.c`).
+A written page keeps in blocks 40 to 47 how its letters look. A program has no such thing, so Pascal lives there:
 
-What is missing is the way back to the same place in the text. For that, Pascal would start the editor again instead of leaving, with the path of the text and the line and letter of the mistake; and the editor would need to take a line and a letter as further arguments.
+| Block | |
+| --- | --- |
+| 11 to 15 | the program that runs, `$2000` to `$BFFF`. Only 15 is the Editor's, for the plain ground of its screen, which it lays anew |
+| 32 to 39 | the text, just as the Editor has it, in one piece and with a 0 behind it |
+| 40 to 43 | the compiler |
+| 44 | the words it knows, the rest of the run-time, the sentences, and `src/k2/session.s` |
+| 45 | the run-time from `$0280` to `$1FFF` |
+| 46 | the compiler's names and types |
+| 47 | what the Editor had from `$0200` to `$1FFF`, while Pascal is there |
 
-## The better way: the compiler as a part of the editor
+`build/pascal.k2` has all that; `tools/pack_session.py` makes it and describes the file. Nothing touches blocks 8 to 10 and 16 to 31, where the Editor's letters are, so its screen comes back at once.
 
-The compiler is a part of its own (`build/compiler.pgz`, 30 KB) that knows nothing of files and screen:
+## Calling it
+
+Put block 44 to `$A000` and call:
 
 | | |
 | --- | --- |
-| It wants | the run-time in `$0280` to `$1FFF` of block 0 and at the start of block 12; itself in blocks 8 to 11; the text from block 18 on, with a 0 behind it |
-| Call | `K_COMPILE` in the run-time, from a program that has `$2000` to `$BFFF` in blocks 1 to 5 |
-| It answers | in `K_PAR` (`src/k2/share.h`): the number of the mistake or 0, its line and letter, and where the program begins and ends |
-| To run it | write those into the first bytes of the run-time, as `run_it()` in `src/k2/shell.c` does, and call `K_RUN` |
+| `$AE00` | compile |
+| `$AE03` | run what was compiled |
+| `$AE06` | then: 0 all is well, 1 a mistake, 2 it was stopped, 3 it went wrong while it ran |
+| `$AE07`, `$AE08`, `$AE0A` | the number of the mistake; the line, from 1 (two bytes); the letter, from 0 |
+| `$AE0B` | where the sentence begins (two bytes), with a 0 at its end, in the code of Forge's letters |
 
-The editor keeps its text in far memory already, so it would only have to copy it, or tell the compiler another block. In the way is that the editor uses `$0280` to `$1FFF` itself: it would have to begin at `$2000`, or put that part aside while the compiler works.
+The caller has blocks 1 to 4 at `$2000` to `$9FFF`, and calls from above `$2000`: what is below goes away meanwhile. Afterwards everything is as it was, the zero page and the stack too.
 
-`src/k2/messages.txt` has a sentence for every mistake.
+## By itself
+
+`pascal.pgz` still runs programs from the card without the Editor. Started with the path of a program behind its own, it runs that one and leaves.
