@@ -81,6 +81,7 @@ test: build/pascal build/pascal.so build/compiler.pgz build/words.bin
 	$(PYTHON) tests/test_gfx.py 60
 	$(PYTHON) tests/test_k2.py
 	$(PYTHON) tests/stack.py
+	$(PYTHON) tests/test_tutor.py > /dev/null
 	build/pascal programs/hello.pas < /dev/null
 
 test-card: build/card.img

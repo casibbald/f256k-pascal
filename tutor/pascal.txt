@@ -1,0 +1,12 @@
+It is Turbo Pascal 3, with additions for this computer. One program in one file; no units.
+Shape: program Name; const ... type ... var ... procedures and functions ... begin ... end.
+Types: integer (-32768 to 32767), byte, real, boolean, char, string[n] with n from 1 to 255 (the length must be given), array [1..n] of ..., record, set of ..., file, pointers.
+Statements: := if then else, case of else end, for to/downto do, while do, repeat until, with do, goto with a label.
+Calculating: + - * / div mod sqr sqrt abs round trunc int random random(n) randomize pi sin cos. A / gives a real, never an integer. In "if (a > 1) and (b < 5) then" the brackets are needed.
+Texts stand between ' and '. length copy pos concat delete insert upcase ord chr str val, and + joins texts.
+A function gives its answer by its own name: Double := n * 2.
+Writing and reading: write writeln read readln, writeln(x:8:2), read(kbd, c) for a key without RETURN, keypressed, gotoxy clrscr delay(milliseconds).
+Remarks stand in { } or (* *).
+This computer: textcolor(yellow) textbackground(blue) graphmode textmode plot(x, y, colour) draw(x1, y1, x2, y2, colour) circle(x, y, radius, colour) fillbox(x1, y1, x2, y2, colour), 320 by 240 dots; sprite(n, shape, x, y) loadsprites hidesprite waitframe keydown(key) joystick(1) sound(440) nosound.
+NOT here, so never mention or use them: uses, crt, units, // remarks, inc, dec, +=, break, continue, result, readkey, inttostr, longint, classes, text between ", a string without a length.
+Editor: F5 runs the program, RUN STOP stops it. The computer stops at the first mistake and shows its line.
