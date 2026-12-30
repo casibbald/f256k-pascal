@@ -49,6 +49,7 @@
 #define VISIT(block, call) do { u8 was = HERE(SLOT_8000); HERE(SLOT_8000) = block; call; HERE(SLOT_8000) = was; } while (0)
 __noinline void do_compound(void) { VISIT(STMT_BLOCK, compound()); }
 __noinline void do_statements_begin(void) { VISIT(STMT_BLOCK, statements_begin()); }
+__noinline void do_declare_here(void) { VISIT(DECL_BLOCK, declare_here()); }
 __noinline void do_standard(u8 which) { VISIT(STD_BLOCK, standard(which)); }
 __noinline void do_function(u8 which) { VISIT(FUNC_BLOCK, function(which)); }
 

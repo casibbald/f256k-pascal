@@ -4,9 +4,9 @@ A small Pascal for the F256K2, in the spirit of Turbo Pascal 3.0: write a progra
 
 **Where it stands:** it works, on this computer and on a K2 in an emulator with the K2's real kernel. It has not been tried on a real K2 yet. Programs are written in the Editor of [Forge](https://github.com/casibbald/f256k-forge), the desktop for the K2: F5 runs them, and leads back to the mistake. [docs/EDITOR.md](docs/EDITOR.md) says how.
 
-**Where it goes:** all of Turbo Pascal 3 that makes sense on a K2 is there. Next comes as much of SuperPascal as one pass on a K2 allows: [docs/SUPERPASCAL.md](docs/SUPERPASCAL.md).
+**Where it goes:** all of Turbo Pascal 3 that makes sense on a K2 is there. The first comforts of newer Pascals are there as well: `Result`, `break`, `+=`, `inc`, `var x := 5`. Next comes as much of SuperPascal as one pass on a K2 allows: [docs/SUPERPASCAL.md](docs/SUPERPASCAL.md).
 
-- It compiles to 65C02 machine code, about 260 lines a second, straight into memory.
+- It compiles to 65C02 machine code, about 250 lines a second, straight into memory.
 - Turbo Pascal 3's language: whole numbers and reals, strings, arrays, records, sets, pointers, files, include files, procedures within procedures, recursion. Not there: `inline`, overlays, `chain`, and what calls CP/M.
 - The K2's own: colours, windows, a picture of 320 by 240 dots, sprites, sound, joystick. [docs/K2.md](docs/K2.md) lists it all.
 - A finished program goes onto the card as a `.pgz` of its own, which Forge starts like any other.
@@ -26,9 +26,10 @@ The real Turbo Pascal 3.00A runs here on a simulated Z80 with a small CP/M, so a
 | | |
 | --- | --- |
 | The programs in `programs/` | all the same |
-| Those programs, with one word spoilt by chance | 98 to 99 of 100 give the same mistake in the same line |
+| Those programs, with one word spoilt by chance | 97 to 98 of 100 give the same mistake in the same line; some are no mistake here any more |
 | Files of records, read and written in any order, and lines, boxes and circles | beside a model of them: no difference |
 | Programs made by chance, 100 to 300 lines each | of 6000, 5978 the same; 18 took too long to answer, 4 differ |
+| Programs made by chance with the newer things, beside Free Pascal | of 6000, none differs |
 | The compiler as the K2 runs it, beside the same C on this computer | no difference in several thousand programs |
 
 What is done differently on purpose, and what is left: [docs/DESIGN.md](docs/DESIGN.md).
@@ -59,7 +60,7 @@ make test-turbo
 | `src/run/` | the run-time, in 65C02 assembly: reals, strings, reading and writing, the K2's screen and keys |
 | `src/k2/` | the program for the K2, and its messages |
 | `tools/turbo.py`, `tools/check.py` | put programs to the real Turbo Pascal |
-| `tutor/` | an idea being tried: a tutor for the Editor that teaches and does not do the work. [Its plan](tutor/PLAN.md) |
+| `tutor/` | an idea being tried: a tutor for the Editor that teaches and does not do the work. [What it should be](tutor/PRD.md) |
 | `docs/OLD_PASCALS.md` | the old Pascals we looked at, and what each can teach us |
 
 No old compiler, manual or tutorial is in this repository, and none may be added: they belong to their owners.

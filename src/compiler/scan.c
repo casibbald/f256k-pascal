@@ -154,6 +154,8 @@ static void blanks(void) {
 		} else if (c == '(' && lin[at + 1] == '*') {
 			at += 2;
 			comment(1);
+		} else if (c == '/' && lin[at + 1] == '/') {
+			while (lin[at]) { at++; }
 		} else { return; }
 	}
 }
@@ -306,10 +308,10 @@ void next(void) {
 	switch (c) {
 	case '\'':
 	case '#': text(); return;
-	case '+': tok = T_PLUS; break;
-	case '-': tok = T_MINUS; break;
-	case '*': tok = T_STAR; break;
-	case '/': tok = T_SLASH; break;
+	case '+': tok = two('=', T_ADDTO, T_PLUS); return;
+	case '-': tok = two('=', T_SUBTO, T_MINUS); return;
+	case '*': tok = two('=', T_MULTO, T_STAR); return;
+	case '/': tok = two('=', T_DIVTO, T_SLASH); return;
 	case '=': tok = T_EQ; break;
 	case ')': tok = T_RPAR; break;
 	case '[': tok = T_LBRA; break;
@@ -328,6 +330,7 @@ void next(void) {
 		if (lin[at + 1] == ')') { at += 2; tok = T_RBRA; return; }
 		tok = two('.', T_RANGE, T_DOT);
 		return;
+	case '"': err(205); break;
 	default: tok = T_BAD; break;
 	}
 	at++;

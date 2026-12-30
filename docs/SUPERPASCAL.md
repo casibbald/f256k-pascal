@@ -17,7 +17,7 @@ The compiler reads the text once and writes machine code as it goes. It keeps na
 
 | | Used | Of |
 | --- | --- | --- |
-| The compiler | 36 KB | 52 KB, its variables and stack included |
+| The compiler | 39 KB | 52 KB, its variables and stack included |
 | Names and types | about 200 names of one's own | 8 KB |
 | A program with its data | | 40 KB |
 | The run-time | 7.0, 7.4 and 2.0 KB | 7.4, 8 and 4 KB |
@@ -36,16 +36,33 @@ In Forge's Editor, F5 or CTRL R. See [EDITOR.md](EDITOR.md).
 
 Files, include files, `getmem`, `mem[]`, colours and windows, pictures, sprites, sound, joystick, and finished programs as `.pgz`: [K2.md](K2.md). `inline`, overlays and what calls CP/M stay out.
 
-### 3. The small comforts of SuperPascal
+### 3. The small comforts of SuperPascal: the first half is done
+
+Done, in 2.4 KB of compiler and nothing in the run-time ([programs/find.pas](../programs/find.pas) shows most of it, [programs/comforts.pas](../programs/comforts.pas) all):
 
 | | |
 | --- | --- |
-| `//` remarks, `Result`, `exit(value)`, `break`, `continue`, `+=` and the like | nearly free |
-| `const` parameters, `array of integer` as a parameter, `high`, `low`, `length` | small |
+| `// remarks` | |
+| `+=` `-=` `*=` `/=` | `+=` also for strings. An index before it is worked out once |
+| `inc(x)`, `inc(x, 5)`, `dec` | also for letters and for the values of one's own types |
+| `break`, `continue` | in `for`, `while` and `repeat` |
+| `Result`, `exit(value)` | the function's own name still does it too |
+| `var lives: integer = 3;` | with procedures: anew at each call. Arrays and records too: `= (1, 2, 3)` |
+| `var total := 0;` | the type comes from the value |
+| `var` among the statements, `for var i := 1 to 10 do` | the name ends with its `begin ... end` or its loop |
+| `low`, `high`, `length` of an array | |
+| `string` alone | up to 255 letters, also for parameters and results |
+| `const` parameters | for now they are copied like others, and may be changed |
+
+None of these words is reserved, so an older program may use `result` or `inc` for something of its own. As in Turbo Pascal, both sides of `and` and `or` are always worked out. Newer Pascals stop when the answer is known.
+
+To come:
+
+| | |
+| --- | --- |
+| `array of integer` as a parameter, `const` parameters that are not copied | small |
 | `word`, `shortint`, `longint`, `cardinal` | `longint` needs routines of four bytes in the run-time |
 | Fixed point numbers, `Q8.8` and `Q12.12` | small, and what games want: far quicker than reals |
-| `var x: integer = 5;`, and `var` inside `begin ... end` | small |
-| `var x := 5;` (the type is found) | small: the value is read first anyway |
 | `for name in list do`, `x in [1, 2, 3]` for arrays and strings | small |
 | `peek`, `poke`, `peekw`, `pokew` | small |
 | `inttostr`, `strtoint`, `uppercase`, `trim`, `min`, `max`, `sign` and so on | some kilobytes of run-time: as a unit |

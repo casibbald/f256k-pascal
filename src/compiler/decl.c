@@ -170,7 +170,8 @@ static u8 type_spec(void) {
 		return t;
 	case T_STRING:
 		next();
-		need(T_LBRA, 8);
+		if (tok != T_LBRA) { return TY_STR; }   /* as long as one can be */
+		next();
 		if (constant() != TY_INT) { err(22); }
 		if (tval < 1 || tval > 255) { err(49); }
 		lo = tval;
@@ -432,57 +433,135 @@ static void type_list(void) {
 	if (pending) { err(42); }
 }
 
-static void variables(void) {
+/* Values that variables have from the beginning.  A var stands before the begin of its block, where nothing runs.  So the code for it is a piece on
+ * its own: begin jumps to the first one, each of them to the next, and the last one back. */
+static u16 first_value, last_value;     /* where the first is, 0: none;  and the last one's jump */
+
+static void value_begins(u8 here_) {
+	if (here_) { return; }
+	if (first_value) { patch(last_value, here); } else { first_value = here; }
+}
+static void value_ends(u8 here_) {
+	if (!here_) { last_value = jump(0); }
+}
+
+static u8 type_of_value(void) {         /* what a variable is that is made for E; 0: that cannot be */
+	u8 k = cls(E.t);
+	if (E.k == O_TEXT || k == K_STRING) { return TY_STR; }
+	if (k >= K_INT && k <= K_ENUM) { return host(E.t); }
+	if (E.t == TY_NIL || E.t == TY_SET || k == K_FILE || k == K_NONE) { return 0; }
+	return E.t;
+}
+
+/* = or := is in hand;  t: of which type, 0: that has to be found */
+static void value(struct sym* s, u8 t, u8 here_) {
+	struct opnd v;
+	u16 over, at;
+	u8 k = cls(t);
+	next();
+	if (k == K_FILE) { err(61); return; }
+	if (tok == T_LPAR && (k == K_ARRAY || k == K_RECORD)) { /* its bytes, and then they are copied */
+		over = here_ ? jump(0) : 0;
+		at = here;
+		typed(t);
+		if (error) { return; }
+		if (here_) { patch(over, here); }
+		value_begins(here_);
+		set(O_GLOB, t, at);
+	} else {
+		value_begins(here_);
+		s->kind = S_DEV;                /* (it cannot be used in its own value) */
+		expr();
+		if (error) { return; }
+		if (!t) { t = type_of_value(); }
+		if (!t) { err(61); return; }
+		conform(t);
+		if (error) { return; }
+	}
+	hidden(&v, t);
+	s->kind = S_VAR;
+	s->type = t;
+	s->val = v.v;
+	store(&v);
+	value_ends(here_);
+}
+
+static void group_of(u8 here_) {        /* some names, and what they are;  here_: among the statements */
 	struct sym* s;
 	struct sym* o;
 	u8 n, t;
+	n = name_list(0, S_VAR, &s);
+	if (tok == T_ASSIGN && !error) {
+		if (n != 1) { err(61); return; }
+		value(s, 0, here_);
+		return;
+	}
+	need(T_COLON, 2);
+	t = type_spec();
+	if (error) { return; }
+	if (tok == T_EQ || tok == T_ASSIGN) {
+		if (n != 1) { err(61); return; }
+		value(s, t, here_);
+		return;
+	}
+	if (tok == T_ABSOLUTE) {        /* in the place of another one */
+		next();
+		if (n != 1) { err(75); return; }
+		if (tok == T_INT) {
+			s->type = t;
+			s->val = (u16) tval;
+			s->flag = F_STATIC;
+			next();
+			return;
+		}
+		if (tok != T_ID) { err(75); return; }
+		o = find(0);
+		if (!o) { err(41); return; }
+		if (o->kind != S_VAR && o->kind != S_REF) { err(75); return; }
+		s->type = t;
+		s->kind = o->kind;
+		s->val = o->val;
+		s->flag = o->flag;
+		if (o->lev == 1) { s->flag = F_STATIC; } else if (o->lev != level) { err(75); }
+		next();
+		n = 0;
+	}
+	while (n) {
+		s->type = t;
+		s->val = room_for(types[t].size);
+		s = follow(s);
+		n--;
+	}
+}
+/* (oscar64: a continue in a do ... while goes back to the do, and does not ask whether to go on) */
+static void variables(void) {
 	next();
 	do {
-		n = name_list(0, S_VAR, &s);
-		if (tok == T_ASSIGN) { err(36); }
-		need(T_COLON, 2);
-		t = type_spec();
-		if (error) { return; }
-		if (tok == T_ABSOLUTE) {        /* in the place of another one */
-			next();
-			if (n != 1) { err(75); return; }
-			if (tok == T_INT) {
-				s->type = t;
-				s->val = (u16) tval;
-				s->flag = F_STATIC;
-				next();
-				need(T_SEMI, 1);
-				continue;
-			}
-			if (tok != T_ID) { err(75); return; }
-			o = find(0);
-			if (!o) { err(41); return; }
-			if (o->kind != S_VAR && o->kind != S_REF) { err(75); return; }
-			s->type = t;
-			s->kind = o->kind;
-			s->val = o->val;
-			s->flag = o->flag;
-			if (o->lev == 1) { s->flag = F_STATIC; } else if (o->lev != level) { err(75); }
-			next();
-			n = 0;
-		}
-		while (n) {
-			s->type = t;
-			s->val = room_for(types[t].size);
-			s = follow(s);
-			n--;
-		}
+		group_of(0);
 		need(T_SEMI, 1);
 	} while (more());
+}
+ENTRY void declare_here(void) {
+	next();
+	group_of(1);
 }
 
 /* ---- procedures ---- */
 static u16 params_size;
 
+static u8 named_type(void) {            /* only its name can stand here, or string;  its word stays in hand */
+	struct sym* y;
+	if (tok == T_STRING) { return TY_STR; }
+	if (tok != T_ID) { err(36); return 0; }
+	y = find(0);
+	if (!y) { err(36); return 0; }
+	if (y->kind != S_TYPE) { err(36); return 0; }
+	return y->type;
+}
+
 static void parameters(struct sym* self) {
 	struct sym* s;
-	struct sym* y;
-	u8 n, k;
+	u8 n, k, t;
 	u16 at = 0;
 	if (tok == T_LPAR) {
 		do {
@@ -491,20 +570,18 @@ static void parameters(struct sym* self) {
 			if (tok == T_VAR) {
 				k = S_REF;
 				next();
-			}
+			} else if (tok == T_CONST) { next(); }
 			n = name_list(0, k, &s);
 			if (error) { return; }
 			self->n += n;
 			need(T_COLON, 2);
-			if (tok != T_ID) { err(36); return; }
-			y = find(0);
-			if (!y) { err(36); return; }
-			if (y->kind != S_TYPE) { err(36); return; }
-			if (k != S_REF && cls(y->type) == K_FILE) { err(67); return; }
+			t = named_type();
+			if (error) { return; }
+			if (k != S_REF && cls(t) == K_FILE) { err(67); return; }
 			while (n) {
-				s->type = y->type;
+				s->type = t;
 				s->val = at;
-				at += k == S_REF ? 2 : types[y->type].size;
+				at += k == S_REF ? 2 : types[t].size;
 				s = follow(s);
 				n--;
 			}
@@ -518,7 +595,8 @@ static void parameters(struct sym* self) {
 static void procedure(struct sym* outer, u8 is_function) {
 	struct sym* self;
 	struct sym* p;
-	u16 mark, outer_locals = local_n, outer_exits = exits;
+	u16 mark, outer_locals = local_n, outer_exits = exits, outer_first = first_value, outer_last = last_value;
+	struct sym* outer_function = in_function;
 	u8 types_before, n, i, outer_labels = open_labels, outer_forwards = open_forwards, keep, k;
 
 	if (outer) {                            /* its own body comes later: until then a jump stands for it */
@@ -566,13 +644,11 @@ static void procedure(struct sym* outer, u8 is_function) {
 		if (is_function) {
 			need(T_COLON, 2);
 			if (error) { return; }
-			if (tok != T_ID) { err(36); return; }
-			p = find(0);
-			if (!p) { err(36); return; }
-			if (p->kind != S_TYPE) { err(36); return; }
-			k = cls(p->type);
+			types_before = named_type();
+			if (error) { return; }
+			k = cls(types_before);
 			if (k == K_ARRAY || k == K_RECORD || k == K_SET || k == K_FILE) { err(48); return; }
-			self->type = p->type;
+			self->type = types_before;
 			next();
 		}
 	}
@@ -598,6 +674,8 @@ static void procedure(struct sym* outer, u8 is_function) {
 		exits = 0;
 		open_labels = 0;
 		open_forwards = 0;
+		first_value = 0;
+		if (self->type) { in_function = self; }
 		deeper(5);
 		block(self);
 		deep -= 5;
@@ -609,6 +687,9 @@ static void procedure(struct sym* outer, u8 is_function) {
 	level--;
 	local_n = outer_locals;
 	exits = outer_exits;
+	first_value = outer_first;
+	last_value = outer_last;
+	in_function = outer_function;
 	open_labels = outer_labels;
 	open_forwards = outer_forwards;
 }
@@ -653,6 +734,10 @@ static void block(struct sym* self) {
 	} else {
 		code_main = here;
 	}
+	if (first_value) {
+		b3(0x4c, first_value);
+		patch(last_value, here);
+	}
 	do_compound();
 	if (open_labels) { err(40); return; }
 	chain_here(exits);
@@ -689,6 +774,7 @@ ENTRY u8 compile(u16 first, u16 top, u16 stop) {
 	pending = 0;
 	open_forwards = 0;
 	params_size = 0;
+	first_value = 0;
 	code_main = 0;
 	do_statements_begin();
 	expr_begin();

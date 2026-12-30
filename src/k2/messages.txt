@@ -70,6 +70,9 @@
 68 A file cannot be made of files.
 37 There must be a file without a type here: var f: file.
 202 There must be a file here.
+203 Break and continue belong inside a loop.
+204 Only a function can give something back with exit.
+205 A text begins and ends with the mark ', not with ".
 0 This is not right.
 --
 2 one cannot divide by zero.

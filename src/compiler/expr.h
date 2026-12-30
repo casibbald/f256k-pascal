@@ -30,4 +30,6 @@ void numbers(u8 what, u8 n);            /* n whole numbers with commas between, 
 #define MOST_WITH 9
 extern struct opnd withs[];
 extern u8 with_n;
+void apply(u8 op);                      /* E op the expression that comes now; op: T_PLUS to T_SLASH */
+extern struct sym* in_function;         /* whose body is being read, 0: none.  Its result is what Result means */
 #endif

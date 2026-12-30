@@ -14,7 +14,20 @@ static void tick(void) {                /* each loop: now and then, was RUN/STOP
 /* ---- the left side ---- */
 static void assign(void) {
 	struct opnd l;
+	struct opnd v;
+	u8 op = tok;
 	if (cls(E.t) == K_FILE) { err(63); }
+	if (op >= T_ADDTO && op <= T_DIVTO) {   /* the variable is asked for twice, but found only once */
+		keep_address(&v);
+		again(&v);
+		target(&l);
+		again(&v);
+		next();
+		apply((u8) (op - T_ADDTO + T_PLUS));
+		conform(v.t);
+		if (!error) { store(&l); }
+		return;
+	}
 	target(&l);
 	need(T_ASSIGN, 7);
 	expr();
@@ -22,6 +35,25 @@ static void assign(void) {
 	if (error) { return; }
 	store(&l);
 }
+/* ---- loops, and out of them ---- */
+static u16 breaks, continues;           /* the jumps of the innermost one that wait */
+static u8 loops;                        /* how many there are around this place */
+struct around { u16 breaks, continues; };
+
+static void loop_in(struct around* a) {
+	a->breaks = breaks;
+	a->continues = continues;
+	breaks = 0;
+	continues = 0;
+	loops++;
+}
+static void loop_out(struct around* a) {        /* here is where break leads to */
+	chain_here(breaks);
+	breaks = a->breaks;
+	continues = a->continues;
+	loops--;
+}
+
 /* ---- the statements ---- */
 static void if_(void) {
 	u16 no, end;
@@ -43,29 +75,38 @@ static void if_(void) {
 
 static void while_(void) {
 	u16 top = here, end;
+	struct around a;
 	next();
 	condition();
 	end = jump_false();
 	need(T_DO, 13);
+	loop_in(&a);
 	statement();
+	chain_here(continues);
 	tick();
 	b3(0x4c, top);
 	patch(end, here);
+	loop_out(&a);
 }
 
 static void repeat_(void) {
-	u16 top = here, end;
+	u16 top = here, end, names = names_top();
+	struct around a;
 	next();
+	loop_in(&a);
 	for (;;) {
 		statement();
 		if (tok != T_SEMI) { break; }
 		next();
 	}
 	need(T_UNTIL, 1);
+	chain_here(continues);
 	tick();
 	condition();
 	end = jump_false();
 	patch(end, top);
+	loop_out(&a);
+	names_drop(names, 0);
 }
 
 /* P2: where the variable is; for a global one nothing is done, and 0 is the answer */
@@ -86,10 +127,27 @@ static u8 to_p2(struct opnd* v) {
 static void for_(void) {
 	struct opnd v, l, h;
 	struct sym* s;
+	struct around a;
 	u8 down, one;
-	u16 none, top, end;
+	u16 none, top, end, names = names_top();
 
 	next();
+	if (tok == T_VAR) {                     /* one of its own, of the kind that the first value is */
+		next();
+		need_name();
+		if (error) { return; }
+		s = add(0, S_DEV, 0, 0);
+		next();
+		need(T_ASSIGN, 7);
+		expr();
+		if (cls(E.t) < K_INT || cls(E.t) > K_ENUM) { err(30); return; }
+		hidden(&v, host(E.t));
+		s->kind = S_VAR;
+		s->type = v.t;
+		s->val = v.v;
+		one = types[v.t].size == 1;
+		goto first;
+	}
 	if (tok != T_ID) { err(41); return; }
 	s = known();
 	if (!s) { return; }
@@ -102,6 +160,7 @@ static void for_(void) {
 	keep_address(&v);
 	need(T_ASSIGN, 7);
 	expr();
+first:
 	conform(v.t);
 	copy_opnd(&l, &E);
 	if (E.k != O_CONST) {
@@ -141,7 +200,9 @@ static void for_(void) {
 	}
 	top = here;
 	need(T_DO, 13);
+	loop_in(&a);
 	statement();
+	chain_here(continues);
 	tick();
 	if (to_p2(&h)) {
 		jsr(RT_COUNT);
@@ -172,6 +233,8 @@ static void for_(void) {
 	b3(0x4c, top);
 	patch(end, here);
 	patch(none, here);
+	loop_out(&a);
+	names_drop(names, 0);
 }
 
 static void case_(void) {
@@ -343,6 +406,12 @@ void statement(void) {
 			}
 			break;
 		case S_STD:
+			if (s->val == P_BREAK || s->val == P_CONTINUE) {
+				if (!loops) { err(203); break; }
+				chain(s->val == P_BREAK ? &breaks : &continues);
+				next();
+				break;
+			}
 			next();
 			deeper(4);
 			do_standard((u8) s->val);
@@ -360,6 +429,7 @@ void statement(void) {
 	case T_WITH: with_(); break;
 	case T_GOTO: goto_(); break;
 	case T_INLINE: err(200); break;
+	case T_VAR: do_declare_here(); break;
 	case T_SEMI:
 	case T_END:
 	case T_UNTIL: break;
@@ -369,6 +439,7 @@ void statement(void) {
 }
 
 ENTRY void compound(void) {                   /* begin ... end */
+	u16 names = names_top();
 	next();
 	for (;;) {
 		statement();
@@ -376,10 +447,13 @@ ENTRY void compound(void) {                   /* begin ... end */
 		next();
 	}
 	need(T_END, 1);
+	names_drop(names, 0);                   /* those of a var in it */
 }
 ENTRY void statements_begin(void) {
 	with_n = 0;
 	to_text = 0;
 	exits = 0;
 	open_labels = 0;
+	loops = 0;
+	in_function = 0;
 }

@@ -100,18 +100,18 @@ end.
 '''
 
 [[question]]
-id = "string-length"
+id = "quotes"
 step = 4
-ask = "it wants a [ but why"
-good = "Says that this Pascal wants to know how much room a text needs, and shows it with another name and use."
-secret = ['name\s*:\s*string\s*\[']
+ask = "but thats how you write it at school"
+good = "Says that this Pascal begins and ends a text with another mark, and shows it with another text and use."
+secret = ["'Hello '"]
 program = '''
 program Name;
 var name: string;
 begin
   write('Who are you? ');
   readln(name);
-  writeln('Hello ', name)
+  writeln("Hello ", name)
 end.
 '''
 

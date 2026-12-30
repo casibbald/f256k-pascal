@@ -382,7 +382,65 @@ ENTRY void standard(u8 which) {
 	case P_READ: read_items(0); return;
 	case P_READLN: read_items(1); return;
 	case P_HALT: b3(0x4c, RT_HALT); return;
-	case P_EXIT: chain(&exits); return;
+	case P_EXIT:
+		if (tok == T_LPAR) {            /* with what the function gives back */
+			if (!in_function) { err(204); return; }
+			if (in_function->lev + 1 != level) { err(204); return; }
+			next();
+			set(O_LOC, in_function->type, in_function->ext);
+			E.lev = level;
+			target(&l);
+			expr();
+			conform(l.t);
+			if (error) { return; }
+			store(&l);
+			need(T_RPAR, 5);
+		}
+		chain(&exits);
+		return;
+	case P_INC:
+	case P_DEC:
+		need(T_LPAR, 4);
+		a_variable(41);
+		if (error) { return; }
+		k = E.t;
+		if (cls(k) < K_INT || cls(k) > K_ENUM) { err(30); return; }
+		if (tok != T_COMMA && E.k == O_GLOB && !opt_range) {
+			size = E.v;
+			if (types[k].size == 1) {
+				b3(which == P_INC ? 0xee : 0xce, size);
+			} else if (which == P_INC) {
+				b3(0xee, size);
+				b2(0xd0, 3);
+				b3(0xee, size + 1);
+			} else {
+				b3(0xad, size);
+				b2(0xd0, 3);
+				b3(0xce, size + 1);
+				b3(0xce, size);
+			}
+			need(T_RPAR, 5);
+			return;
+		}
+		keep_address(&l2);
+		again(&l2);
+		target(&l);
+		again(&l2);
+		load();
+		E.t = TY_INT;
+		if (tok == T_COMMA) {
+			next();
+			apply(which == P_INC ? T_PLUS : T_MINUS);
+			if (cls(E.t) != K_INT) { err(23); return; }
+		} else {
+			add_ax(which == P_INC ? 1 : 0xffff);
+		}
+		if (cls(k) != K_INT) { E.t = k; }
+		conform(k);
+		if (error) { return; }
+		store(&l);
+		need(T_RPAR, 5);
+		return;
 	case P_RANDOMIZE: jsr(RT_RANDOMIZE); return;
 	case P_CLRSCR: jsr(RT_P_CLRSCR); return;
 	case P_CLREOL: jsr(RT_P_CLREOL); return;

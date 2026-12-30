@@ -53,6 +53,8 @@ On purpose:
 - Files that are still open at the end are closed. Erasing a file that is not there is error 1, and `seek` in a closed one error 4; there both pass.
 - A mistake in an included file is told with the line in that file, not counted on from the program's.
 
+Three things are answered in our own way: `break` outside a loop (203), `exit(value)` outside a function (204), and a text between `"` (205), where Turbo Pascal says that it does not know the word.
+
 Because it is not there: `inline`, `external`, overlays, `chain`, `execute` and what calls CP/M. The compiler then says so (numbers 200 to 202 are our own).
 
 Smaller limits: things can stand in one another less deeply, for instance 22 brackets or 22 `if ... begin`. Lines may have 255 letters instead of 127.
@@ -87,6 +89,7 @@ A small array (up to 128 whole numbers, or 256 letters) is reached by the 65C02'
 - `test_k2.py` runs the K2's own compiler and compares every byte it makes with what the same C makes here.
 - `test_card.py`: the whole K2 in an emulator, with its real kernel: chooses each program from the list, types into it, and reads the screen.
 - `turbo_mistakes.py`, `turbo_chance.py`: programs by chance, beside the real Turbo Pascal.
+- `free_chance.py`: programs by chance with what Turbo Pascal 3 has not, beside Free Pascal, if `fpc` is there.
 
 ## Faults of oscar64 that came up here
 
@@ -95,6 +98,8 @@ Besides those that Prince of Persia and Gods for the K2 list:
 - `for (i = from; i != at; i++) { n++; to[n] = line[i]; }` read its first letter from anywhere. Written as `do ... while` it is right.
 - Comparisons of two signed 16-bit values in a chain of `? :` were sometimes wrong. Compare without a sign, after turning the highest bit.
 - `(u16) list[i].x` is misread when `list` is a macro with a cast in it. Put brackets round what is cast.
+- `continue` in a `do ... while` goes back to the `do` and never asks whether to go on. In `for` and `while` it is right.
+- `inc` in `__asm` without a place becomes a wrong instruction. `lda #n` does it.
 - It writes no `.pgz` with parts that take turns: `scripts/deps.sh` adds that.
 - `if (a) { x = b ? f() : 0; }` with a pointer is refused; `(i16) list[i].x` is misread there too.
 - With a `startup` region of one's own, the loop that clears the memory jumps to the wrong place and clears everything up to `$FFFF`, the chips too: `-dNOBSSCLEAR`.

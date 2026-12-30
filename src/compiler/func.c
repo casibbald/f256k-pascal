@@ -120,6 +120,28 @@ ENTRY void function(u8 which) {
 		need(T_RPAR, 5);
 		return;
 	}
+	if (which == P_LOW || which == P_HIGH) {        /* of a type, or of a variable's */
+		at = here;
+		if (tok != T_ID) { err(41); return; }
+		s = known();
+		if (!s) { return; }
+		if (s->kind == S_TYPE) {
+			next();
+			k = s->type;
+		} else {
+			a_variable(41);
+			k = E.t;
+		}
+		if (error) { return; }
+		here = at;
+		if (cls(k) == K_ARRAY) {
+			k = types[k].index;
+		} else if (cls(k) != K_STRING && (cls(k) < K_INT || cls(k) > K_ENUM)) { err(30); return; }
+		set(O_CONST, cls(k) == K_STRING ? TY_INT : host(k), (u16) (which == P_LOW ? types[k].lo : types[k].hi));
+		need(T_RPAR, 5);
+		return;
+	}
+	at = here;
 	expr();
 	if (error) { return; }
 	k = cls(E.t);
@@ -223,6 +245,12 @@ ENTRY void function(u8 which) {
 		jsr(RT_UPPER);
 		break;
 	case P_LENGTH:
+		if (k == K_ARRAY && !letters(E.t)) {
+			here = at;
+			i = types[E.t].index;
+			set(O_CONST, TY_INT, (u16) (types[i].hi - types[i].lo + 1));
+			break;
+		}
 		if (!letters(E.t)) { err(33); return; }
 		string_address();
 		drop(E.tmp);

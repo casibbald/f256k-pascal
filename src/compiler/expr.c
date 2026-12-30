@@ -11,6 +11,9 @@ u8 ready;                        /* the first piece is read already */
 static void simple(void);
 
 /* ---- names ---- */
+struct sym* in_function;
+static struct sym result;               /* Result, as a variable */
+
 struct sym* known(void) {
 	struct sym* s;
 	u8 i = with_n;
@@ -24,7 +27,16 @@ struct sym* known(void) {
 	}
 	with_hit = 0;
 	s = find(0);
-	if (!s) { err(41); }
+	if (!s) { err(41); return 0; }
+	if (s->kind == S_STD && s->val == P_RESULT) {
+		if (!in_function) { err(41); return 0; }
+		result.kind = S_VAR;
+		result.type = in_function->type;
+		result.val = in_function->ext;
+		result.lev = (u8) (in_function->lev + 1);
+		result.flag = 0;
+		return &result;
+	}
 	return s;
 }
 
@@ -494,6 +506,19 @@ static void binary(u8 op, struct opnd* l) {
 	}
 	whole_op(op, l);
 	E.t = TY_INT;
+}
+
+void apply(u8 op) {
+	struct opnd l;
+	if (op == T_PLUS && letters(E.t)) {
+		first_string();
+		expr();
+		if (!error) { one_more(); }
+		return;
+	}
+	aside(&l);
+	expr();
+	binary(op, &l);
 }
 
 /* what the comparison is when the two change places */

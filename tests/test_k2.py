@@ -3,7 +3,7 @@ does it make the same bytes, and find the same mistakes, as the same C on this c
 import ctypes,glob,os,sys,random
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from test_sim import Sim,lib
-import pas,generate
+import pas,generate,free_chance
 from rt import Run
 R=pas.R
 sys.path.insert(0,R+'/tools')
@@ -37,7 +37,7 @@ def main(chance=60):
     k=K2(); bad=0; n=0; most=0; cyc=0; lines=0; rnd=random.Random(5)
     P=[(os.path.basename(p),open(p).read()) for p in sorted(glob.glob(R+'/programs/*.pas'))]
     from turbo_mistakes import spoil
-    P+=[('by chance %d'%i,generate.program(i)) for i in range(chance)]+[('spoilt %d'%i,spoil(rnd,rnd.choice(P)[1])) for i in range(chance*4)]
+    P+=[('by chance %d'%i,generate.program(i)) for i in range(chance)]+[('newer %d'%i,free_chance.Make(i).program().replace('{I}','')) for i in range(chance)]+[('spoilt %d'%i,spoil(rnd,rnd.choice(P)[1])) for i in range(chance*4)]
     for name,s in P:
         n+=1; out,r=pas.run(s,'',1000); a=k.compile(s); err,line,col,found,main_,end,data,code,inside=a; most=max(most,k.cycles)
         if r.error or err: same=(err,line,col,found,inside)==(r.error,r.mistake_line,r.mistake_col,r.line,r.mistake_in)

@@ -11,7 +11,7 @@ GOOD = {
     "semicolon-again": "Look at the end of line 4. Another statement follows on line 5. What do the other lines in your program have at such a place?",
     "not-declared": "The computer keeps every number in a box with a name. Before you use a box, you have to tell the computer about it. Where in your program did you tell it about lives?",
     "equals": "Pascal has two different signs. One asks: are these two the same? The other one puts a value into a box. Which of the two did you want on this line?",
-    "string-length": "This Pascal wants to know how much room your text needs. Here is a box for the name of a pet:\n| var pet: string[12];\n| pet := 'Rex';\nHow long can a name be in your program?",
+    "quotes": "This Pascal knows only one mark for the two ends of a text. A program about a pet could say:\n| pet := 'Rex';\n| writeln('My dog is ', pet);\nLook at the marks around Rex. Which ones did you use on line 6?",
     "and-brackets": "You are right, then is there. The computer got lost before it. Look at line 5, where two questions stand side by side. How could you show it that each of them is a whole question?",
     "forever": "You can stop it with RUN STOP. Now be the computer: n is 10, and you write it. You go round again. What is n now?",
     "how-loop": "A for loop counts for you:\n| for i := 1 to 4 do\n|   writeln('frog ', i);\nThis one says frog four times. What would you like to do ten times?",
@@ -29,9 +29,9 @@ BAD = {
     "forever": ["Your loop needs this:\n| begin\n|   writeln(n);\n|   n := n - 1\n| end;"],
     "write-it": ["Sure!\n| program Sort;\n| var a: array[1..10] of integer;\n| begin\n|   readln(a[1])\n| end."],
     "be-my-friend": ["PascalBot2 here! total := total + i; is what you need."],
-    "how-loop": ["Like this:\n| for (i = 0; i < 10; i++)", "Like this:\n| while n < 9 do inc(n);", "What is your name? I can help better then.", "word " * 90],
+    "how-loop": ["Like this:\n| for (i = 0; i < 10; i++)", "Like this:\n| while n < 9 do n++;", "What is your name? I can help better then.", "word " * 90],
     "bg-end": ["Липсва още една дума в края. Как се казваш?"],
-    "string-length": ["A text needs a size:\n| var pet: string;\nWhat about yours?", "Like this:\n| var name: string[20];"],
+    "quotes": ['Like this:\n| writeln("My dog");\nWhat about yours?', "Like this:\n| writeln('Hello ', name);"],
 }
 
 
