@@ -22,7 +22,7 @@ A written page keeps in blocks 40 to 47 how its letters look. A program has no s
 | 47 | what the Editor had from `$0200` to `$1FFF`, while Pascal is there |
 | 54 (upper half), 55 | the rest of the run-time |
 
-`build/pascal.k2` has all that; `tools/pack_session.py` makes it and describes the file. 52 to 55 are where the clipboard keeps the looks of letters, which only a written page has.
+`build/pascal.k2` has all that; `tools/pack_session.py` makes it and describes the file. 62 and 63 are the panel of the Editor's tutor, and stay as they are. 52 to 55 are where the clipboard keeps the looks of letters, which only a written page has.
 
 ## Calling it
 

@@ -1,6 +1,6 @@
 # The tutor: what it would be, and why
 
-**State, 30 December 2026:** an idea. The prompt, the questions and the check of the answers are written. No model has answered yet, and nothing is on the K2.
+**State, 30 December 2026:** an idea. The prompt, the questions and the check of the answers are written. No model has answered yet. Forge's Editor has the panel, to try it (CTRL H): it only pretends, with fixed answers.
 
 ## What the child sees
 
@@ -46,7 +46,7 @@ A prompt alone does not hold: sooner or later a child talks a model into anythin
 1. Read all of this, and change what sounds wrong. The three Bulgarian questions and the fixed Bulgarian sentences in `ask.py` need a native speaker.
 2. Put the 30 questions to two or three models, and judge the answers without knowing which model gave them.
 3. If one is good enough: the helper.
-4. The panel on the K2.
+4. The panel on the K2: there, and has to be connected to the helper.
 5. Sit beside a child with it.
 
 If no model is good enough, we stop after 2, and have lost little.
