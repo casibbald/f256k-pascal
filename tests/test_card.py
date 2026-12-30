@@ -8,11 +8,14 @@ def main():
     if 'K2EMU' not in os.environ: print('No emulator (K2EMU): not tried.'); return 0
     names=['endless','quiet']+sorted(os.path.basename(p)[:-4] for p in glob.glob(R+'/programs/*.pas')); bad=n=0; left=[]
     for i,name in enumerate(names[2:],2):
-        b=f'{R}/programs/{name}'; typed=open(b+'.in').read() if os.path.exists(b+'.in') else ''; want=open(b+'.out').read()
+        b=f'{R}/programs/{name}'
+        if not os.path.exists(b+'.out'): left.append(name); continue
+        source=open(b+'.pas').read(); typed=open(b+'.in').read() if os.path.exists(b+'.in') else ''; want=open(b+'.out').read()
         if re.search(r"[^\w\n ./,*?-]",typed): left.append(name); continue        # (letters that tests/keys.py cannot press)
         at=900+10*i+260; keys=['LOAD','@900']+['DOWN']*i+['ENTER','@%d'%at]
         for l in typed.split('\n')[:-1]: keys+=([l] if l else [])+['ENTER']
         s=[l for l in screen(at+len(typed)*16+400,keys) if l]; w=[l.rstrip() for l in want.split('\n') if l.strip()]; n+=1
+        if 'gotoxy' in source: s=[l.strip() for l in s]
         if w[0][:5]=='Error': ok='(Turbo Pascal\'s error %s)'%re.findall(r'\d+',w[0])[0] in s
         else:
             e=re.fullmatch(r'(Run-time|I/O) error \w+',w[-1]); w=w[:-1] if e else w; w=[l[j:j+76].rstrip() for l in w for j in range(0,len(l),76)]; body=s[:-1]

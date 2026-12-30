@@ -17,12 +17,12 @@ The compiler reads the text once and writes machine code as it goes. It keeps na
 
 | | Used | Of |
 | --- | --- | --- |
-| The compiler | 29.4 KB | 32 KB, its variables and stack included |
-| Names and types | about 200 names | 8 KB |
-| A program with its data | | 38 KB |
-| The run-time | 9 KB | 9.4 KB |
+| The compiler | 36 KB | 52 KB, its variables and stack included |
+| Names and types | about 200 names of one's own | 8 KB |
+| A program with its data | | 40 KB |
+| The run-time | 7.0, 7.4 and 2.0 KB | 7.4, 8 and 4 KB |
 
-**The compiler is nearly full, so making room comes first.** A program never uses the upper half of the Editor's clipboard (32 KB) either. The compiler is to be cut into two parts that take turns, declarations and statements, as Deluxe Paint for the K2 does with its five. That gives it room to grow to about 60 KB, and the names a second block.
+The compiler is in five parts, four of which take turns, so each new thing goes where there is room. The names need a second block before units come.
 
 ## The steps
 
@@ -32,14 +32,9 @@ Every step ends with something one can use, and with test programs. For Turbo Pa
 
 In Forge's Editor, F5 or CTRL R. See [EDITOR.md](EDITOR.md).
 
-### 2. All of Turbo Pascal 3
+### 2. All of Turbo Pascal 3, and the K2: done
 
-- Files: `text`, `file of`, `assign`, `reset`, `rewrite`, `append`, `eof`, `close`, with `{$I-}` and `ioresult`
-- Include files: `{$I name}`
-- `getmem`, `freemem`, `addr`, `ptr`, `mem[]`, `absolute` with a number
-- Colours and windows: `textcolor`, `window` and what belongs to them
-- The K2's own: pictures and lines, sprites (those that Deluxe Paint saves), sound, joystick, `keypressed` for games
-- Compiling to a `.pgz`, so that a finished program starts from Forge like any other
+Files, include files, `getmem`, `mem[]`, colours and windows, pictures, sprites, sound, joystick, and finished programs as `.pgz`: [K2.md](K2.md). `inline`, overlays and what calls CP/M stay out.
 
 ### 3. The small comforts of SuperPascal
 

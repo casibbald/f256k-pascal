@@ -176,175 +176,8 @@ wreal:  sta R
         jsr fldp
         lda FS
         sta SIGN
-        lda R
-        pha
-        lda R+1
-        pha
-        lda L
-        pha
-        lda L+1
-        pha
-        lda FAC
-        beq @zero
-        jsr digits
-        bra @have
-@zero:  ldx #13
-@z:     stz DIG,x
-        dex
-        bpl @z
-        stz DEX
-        stz SIGN
-@have:  pla
-        sta L+1
-        pla
-        sta L
-        pla
-        bne @expn
-        pla
-        cmp #25
-        bcs @expo
-        jmp @fixed
-@expn:  pla
-; with an exponent: as many digits as the field has room for, 1 to 10 behind the point
-@expo:  sec
-        lda L
-        sbc #6
-        tay
-        lda L+1
-        sbc #0
-        bmi @few
-        bne @many
-        bit SIGN
-        bpl @p
-        dey
-        beq @few
-        bmi @few
-@p:     cpy #1
-        bcc @few
-        cpy #10
-        bcc @n
-@many:  ldy #10
-        .byte $2C
-@few:   ldy #1
-@n:     sty R
-        tya
-        inc a
-        jsr rounded
-        lda R                           ; how long: digit, point, digits, E+00, sign
-        clc
-        adc #6
-        bit SIGN
-        bpl @l
-        inc a
-@l:     tay
-        jsr @width
-        jsr @digit0
-        lda #'.'
-        jsr putc
-        ldx #1
-@e:     jsr @digit
-        inx
-        dec R
-        bne @e
-        lda #'E'
-        jsr putc
-        ldx #'+'
-        lda DEX
-        bpl @ep
-        ldx #'-'
-        eor #$FF
-        inc a
-@ep:    pha
-        txa
-        jsr putc
-        pla
-        ldx #'0'-1
-        sec
-@t:     inx
-        sbc #10
-        bcs @t
-        adc #10
-        pha
-        txa
-        jsr putc
-        pla
-        ora #'0'
-        jmp putc
-@digit0: bit SIGN
-        bpl @dx
-        lda #'-'
-        jsr putc
-@dx:    ldx #0
-@digit: cpx #12
-        bcs @d0
-        lda DIG,x
-        .byte $2C
-@d0:    lda #0
-        ora #'0'
-        jmp putc
-@width: lda L
-        ldx L+1
-        jmp field
-; without: digits up to so many behind the point, but never more than eleven that count
-@fixed: sta R
-        clc
-        adc DEX
-        inc a
-        bmi @none                       ; (DEX is above -40, R below 25)
-        cmp #11
-        bcc @r
-        lda #11
-@r:     jsr rounded
-        bra @len
-@none:  ldx #12
-@nz:    stz DIG,x
-        dex
-        bpl @nz
-        lda #$FF                        ; all is zero
-        sta DEX
-@len:   lda DEX
-        bpl @i
-        lda #0
-@i:     inc a
-        ldy R
-        beq @j
-        sec
-        adc R
-@j:     bit SIGN
-        bpl @k
-        inc a
-@k:     tay
-        jsr @width
-        bit SIGN
-        bpl @w
-        lda #'-'
-        jsr putc
-@w:     ldx DEX
-        bmi @lead
-        inx
-        stx W
-        ldx #0
-@int:   jsr @digit
-        inx
-        cpx W
-        bne @int
-        bra @point
-@lead:  lda #'0'
-        jsr putc
-@point: lda R
-        beq @done
-        lda #'.'
-        jsr putc
-        ldx DEX
-@f:     inx
-        bmi @fz
-        jsr @digit
-        bra @fn
-@fz:    lda #'0'
-        jsr putc
-@fn:    dec R
-        bne @f
-@done:  rts
+        ldy #F_WREAL
+        jmp far
 SIGN:   .byte 0
 
 strbegin: pha                           ; str(...): what is written now goes to a string
@@ -427,6 +260,25 @@ rdkey:  jsr p_getkey
         rts
 rdchr:  sta P1                          ; one letter to AX
         stx P1+1
+        lda INF+1
+        beq @key
+        lda P1
+        pha
+        lda P1+1
+        pha
+        ldy #F_CHAR
+        jsr ftake
+        tax
+        pla
+        sta P1+1
+        pla
+        sta P1
+        lda iores
+        bne @no
+        txa
+        sta (P1)
+@no:    rts
+@key:
         ldy INPOS
         lda LINE,y
         cpy INLEN
@@ -438,6 +290,29 @@ rdchr:  sta P1                          ; one letter to AX
         rts
 rdstr:  sta P1                          ; the rest of the line to AX, at most L letters
         stx P1+1
+        lda INF+1
+        beq @key
+        lda P1
+        pha
+        lda P1+1
+        pha
+        lda L
+        pha
+        ldy #F_LINE
+        jsr ftake
+        pla
+        sta L
+        pla
+        sta R+1
+        pla
+        sta R
+        lda iores
+        bne @no
+        lda #<STRBUF
+        ldx #>STRBUF
+        jmp sasg
+@no:    rts
+@key:
         ldx INPOS
         ldy #0
 @a:     cpx INLEN
@@ -454,7 +329,17 @@ rdstr:  sta P1                          ; the rest of the line to AX, at most L 
         sta (P1)
         rts
 ; the next word of the line to STRBUF; none: do not come back to who called
-word:   ldx INPOS
+word:   lda INF+1
+        beq @key
+        ldy #F_WORD
+        jsr ftake
+        cmp #0
+        bne @s3
+        pla
+        pla
+        rts
+@s3:    jmp word3
+@key:   ldx INPOS
 @s:     cpx INLEN
         bcs @none
         lda LINE,x
@@ -478,7 +363,7 @@ word:   ldx INPOS
         rts
 @e:     stx INPOS
         sty STRBUF
-        lda #<STRBUF
+word3:  lda #<STRBUF
         sta P3
         lda #>STRBUF
         sta P3+1
@@ -488,10 +373,8 @@ rdbyte: sta RES
         jsr word
         jsr toint
         beq valb
-badread: lda #1
-        sta rt_error_io
-        lda #$10
-        jmp rterror
+badread: lda #$10
+        jmp ioerror
 valb:   lda L
         sta (RES)
         rts
@@ -547,6 +430,19 @@ valint: jsr valargs
 valreal: jsr valargs
         lda (P3)
         beq valok                       ; (nothing: all stays as it is)
+        lda #<STRBUF                    ; (where the string is may be out of sight, there)
+        sta R
+        lda #>STRBUF
+        sta R+1
+        lda #255
+        sta L
+        lda P3
+        ldx P3+1
+        jsr sasg
+        lda R
+        sta P3
+        lda R+1
+        sta P3+1
         jsr toreal
         bne valerr
         jsr valr
@@ -667,142 +563,8 @@ upper:  cmp #'a'
         and #$DF
 @a:     rts
 
-; the string at P3 as a real in FAC;  A as above
-toreal: jsr fzero
-        lda (P3)
-        bne @go
-        rts
-@go:    sta LEN
-        stz POINT
-        stz NEG
-        lda #1
-        sta AT
-        stz COUNT
-        jsr @look
-        cmp #'-'
-        bne @loop
-        dec NEG
-        inc AT
-@loop:  jsr @look
-        cmp #'.'
-        beq @point
-        sec
-        sbc #'0'
-        cmp #10
-        bcs @rest
-        pha                             ; FAC * 10 + the digit
-        ldy #c_ten
-        jsr mulc
-        jsr keep0
-        pla
-        ldx #0
-        jsr i2f
-        jsr arg0
-        jsr addaf
-        inc COUNT
-        lda POINT
-        beq @n
-        inc POINT
-@n:     inc AT
-        bra @loop
-@point: lda POINT
-        bne @bad
-        inc POINT                       ; 1, and one more for each digit behind it
-        inc AT
-        bra @loop
-@rest:  lda POINT
-        beq @s
-        lda #1
-        sec
-        sbc POINT
-        jsr scale
-@s:     jsr @look
-        cmp #0
-        beq @end
-        jsr upper
-        cmp #'E'
-        bne @bad
-        inc AT
-        stz ENEG
-        jsr @look
-        cmp #'+'
-        beq @sg
-        cmp #'-'
-        bne @e
-        dec ENEG
-@sg:    inc AT
-@e:     stz COUNT
-        ldx #0
-@ed:    phx
-        jsr @look
-        plx
-        sec
-        sbc #'0'
-        cmp #10
-        bcs @ee
-        sta W
-        inc AT
-        txa
-        asl
-        asl
-        stx W+1
-        adc W+1
-        asl
-        adc W
-        tax
-        inc COUNT
-        lda COUNT
-        cmp #2                          ; two digits at most
-        bcc @ed
-@ee:    lda COUNT
-        beq @bad
-        cpx #38                         ; from -38 to 37
-        bcc @in
-        bne @bad
-        bit ENEG
-        bpl @bad
-@in:    lda AT
-        dec a
-        cmp LEN
-        bne @bad
-        txa
-        bit ENEG
-        bpl @up
-        eor #$FF
-        inc a
-        bra @x
-@up:    pha                             ; will it be too large?
-        jsr tenarg
-        clc
-        lda ARG
-        adc FAC
-        ror
-        cmp #$C0
-        pla
-        bcs @bad
-@x:     jsr scale
-@end:   lda FAC
-        beq @fine
-        lda NEG
-        and #$80
-        sta FS
-@fine:  lda #0
-        rts
-@bad:   lda AT
-        rts
-@look:  ldy AT                          ; the letter at AT, 0 behind the last
-        lda LEN
-        cmp AT
-        lda #0
-        bcc @l
-        lda (P3),y
-@l:     rts
-LEN:    .byte 0
-AT:     .byte 0
-POINT:  .byte 0
-COUNT:  .byte 0
-NEG:    .byte 0
-ENEG:   .byte 0
+toreal: ldy #F_TOREAL                   ; the string STRBUF as a real in FAC;  A as above
+        jmp far
 
 ; ---- strings ----
 spush:  sta P1                          ; the string at AX onto the stack

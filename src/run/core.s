@@ -34,7 +34,7 @@ RES     = $5D
 SEED    = $5F                   ; four bytes
 SETP    = $63
 
-CODE    = $2600                 ; compiled programs begin here
+CODE    = $2000                 ; compiled programs begin here
 
 MULA    = $DE00                 ; the K2 multiplies and divides by itself
 MULB    = $DE02
@@ -53,7 +53,7 @@ rt_top:         .word 0
 rt_error_code:  .byte 0         ; 0: ended well
 rt_error_io:    .byte 0         ; 1: it was reading that went wrong
 rt_error_at:    .word 0         ; the instruction
-        .export rt_main,rt_codeend,rt_data,rt_top,rt_error_code,rt_error_io,rt_error_at,CODE,SP,DISP,P1,P2,R,L,T,TICK,STOPPED
+        .export far,iores,boot,rt_main,rt_codeend,rt_data,rt_top,rt_error_code,rt_error_io,rt_error_at,CODE,SP,DISP,P1,P2,R,L,T,TICK,STOPPED
         .export run,halt,poll,enter,leave,leavestr,mul,div,mod,shl,shr,index,err90,range,new,dispose,mark,release,memavail
         .export random,frandom,randomize,fillchar,move,pushval,copy,negate,push1,push2,swapr,forup,fordown,locadr,put1,put2,putr,count,inc1,inc2,dec1,dec2
 
@@ -87,6 +87,7 @@ run:    ldx #$F7
         stz FREE
         stz FREE+1
         stz STOPPED
+        stz deep
         stz rt_error_code
         stz rt_error_io
         lda #$35
@@ -94,16 +95,43 @@ run:    ldx #$F7
         sta SEED+1
         sta SEED+2
         sta SEED+3
+        stz iores
+        stz fopens
+        stz INF+1
+        ldy #F_BEGIN
+        jsr far
+        ldy #G_BEGIN
+        jsr far
+        jsr p_start
         jsr room
         jmp (rt_main)
 
-halt:   jmp p_exit
+; a program that was put on the card begins here (x_save in farfiles.s)
+boot:   ldx #$FF
+        txs
+        stz deep
+        ldy #F_BOOT
+        jsr far
+        jsr k_run
+        ldy #F_AFTER
+        jmp far
+
+halt:   jsr finish
+        jmp p_exit
 
 ; ---- errors ----
 ; The place is the last call that the program itself made: the 65C02's stack still knows it.
 err90:  lda #$90
 rterror: sta rt_error_code
         tsx
+        lda deep                        ; somewhere in far.s: the program is behind that
+        beq @next
+        tax
+        inx
+        inx
+        stz deep
+        lda #RUNS_IN
+        sta SLOT1
 @next:  inx
         cpx #$FF
         beq @none
@@ -132,7 +160,7 @@ rterror: sta rt_error_code
         sta rt_error_at
         lda P1+1
         sta rt_error_at+1
-        jmp p_exit
+        bra halt
 
 ; Every loop comes by here now and then: is it to stop?
 poll:   pha
@@ -147,6 +175,101 @@ poll:   pha
         rts
 stop:   lda #$C0                        ; not an error of the program's: somebody pressed RUN/STOP
         bra rterror
+
+; ---- the block that is only there when it is called (far.s): Y says what of it, A and X go there and come back ----
+F_SQRT   = 0
+F_EXP    = 2
+F_LN     = 4
+F_SIN    = 6
+F_COS    = 8
+F_ARCTAN = 10
+F_WREAL  = 12
+F_TOREAL = 14
+F_BEGIN  = 16
+F_OPEN   = 18
+F_CLOSE  = 20
+F_FLUSH  = 22
+F_ERASE  = 24
+F_RENAME = 26
+F_OLDNAME= 28
+F_EOF    = 30
+F_EOLN   = 32
+F_POS    = 34
+F_SIZE   = 36
+F_SEEK   = 38
+F_PUT    = 40
+F_GET    = 42
+F_LEFT   = 44
+F_SKIP   = 46
+F_CHAR   = 48
+F_WORD   = 50
+F_LINE   = 52
+F_ALL    = 54
+F_INCLUDE = 56
+F_KREAL = 58
+F_SCREEN = 60
+F_CLAIM = 62
+F_KOPEN = 64
+F_KREAD = 66
+F_KSHUT = 68
+F_TEXTCOLOR = 70
+F_GROUND = 72
+F_WINDOW = 74
+F_SAVE = 76
+F_BOOT = 78
+F_AFTER = 80
+; and those in gfx.s
+G_GRAPH = $80+0
+G_TEXT = $80+2
+G_CLEAR = $80+4
+G_PLOT = $80+6
+G_DRAW = $80+8
+G_CIRCLE = $80+10
+G_BOX = $80+12
+G_DOT = $80+14
+G_COLOUR = $80+16
+G_LOAD = $80+18
+G_SPRITE = $80+20
+G_HIDE = $80+22
+G_SOUND = $80+24
+G_QUIET = $80+26
+G_JOY = $80+28
+G_KEY = $80+30
+G_FRAME = $80+32
+G_BEGIN = $80+34
+G_END = $80+36
+far:    sta @a+1
+        tya
+        and #$7F
+        sta @go+1
+        stx @x+1
+        lda SLOT1
+        pha
+        lda #FARS
+        ldx #$20
+        cpy #$80
+        bcc @f
+        lda #G_BLOCK
+        ldx #$30
+@f:     sta SLOT1
+        stx @go+2
+        lda deep
+        pha
+        bne @a                          ; (this was called from there already)
+        tsx                             ; (for rterror)
+        stx deep
+@a:     lda #0
+@x:     ldx #0
+        jsr @go
+        sta @b+1
+        pla
+        sta deep
+        pla
+        sta SLOT1
+@b:     lda #0
+        rts
+@go:    jmp ($2000)
+deep:   .byte 0
 
 ; is there still room between the stack and the heap?
 room:   clc

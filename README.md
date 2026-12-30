@@ -4,16 +4,19 @@ A small Pascal for the F256K2, in the spirit of Turbo Pascal 3.0: write a progra
 
 **Where it stands:** it works, on this computer and on a K2 in an emulator with the K2's real kernel. It has not been tried on a real K2 yet. Programs are written in the Editor of [Forge](https://github.com/casibbald/f256k-forge), the desktop for the K2: F5 runs them, and leads back to the mistake. [docs/EDITOR.md](docs/EDITOR.md) says how.
 
-**Where it goes:** the rest of Turbo Pascal 3, then as much of SuperPascal as one pass on a K2 allows: [docs/SUPERPASCAL.md](docs/SUPERPASCAL.md).
+**Where it goes:** all of Turbo Pascal 3 that makes sense on a K2 is there. Next comes as much of SuperPascal as one pass on a K2 allows: [docs/SUPERPASCAL.md](docs/SUPERPASCAL.md).
 
-- It compiles to 65C02 machine code, about 270 lines a second, straight into memory.
-- Nearly all of Turbo Pascal 3's language: whole numbers and reals, strings, arrays, records, sets, pointers, procedures within procedures, recursion. **Not yet:** files, `inline`, include files, and anything for the K2's colours, pictures and sound.
+- It compiles to 65C02 machine code, about 260 lines a second, straight into memory.
+- Turbo Pascal 3's language: whole numbers and reals, strings, arrays, records, sets, pointers, files, include files, procedures within procedures, recursion. Not there: `inline`, overlays, `chain`, and what calls CP/M.
+- The K2's own: colours, windows, a picture of 320 by 240 dots, sprites, sound, joystick. [docs/K2.md](docs/K2.md) lists it all.
+- A finished program goes onto the card as a `.pgz` of its own, which Forge starts like any other.
 - It stops at the first mistake, shows the line, and says in a plain sentence what is wrong. An array index that is too large is noticed too.
 - RUN/STOP stops a program, also one that never ends.
 
 | | |
 | --- | --- |
 | ![The programs on the card](docs/images/list.png) | ![A sentence about a mistake](docs/images/mistake.png) |
+| ![A small game: programs/catch.pas](docs/images/catch.png) | ![programs/picture.pas](docs/images/picture.png) |
 | ![A program that asks](docs/images/birthday.png) | ![A mistake while it runs](docs/images/wrong_at_run.png) |
 
 ## How we know that it is right
@@ -24,6 +27,7 @@ The real Turbo Pascal 3.00A runs here on a simulated Z80 with a small CP/M, so a
 | --- | --- |
 | The programs in `programs/` | all the same |
 | Those programs, with one word spoilt by chance | 98 to 99 of 100 give the same mistake in the same line |
+| Files of records, read and written in any order, and lines, boxes and circles | beside a model of them: no difference |
 | Programs made by chance, 100 to 300 lines each | of 6000, 5978 the same; 18 took too long to answer, 4 differ |
 | The compiler as the K2 runs it, beside the same C on this computer | no difference in several thousand programs |
 

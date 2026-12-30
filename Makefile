@@ -7,9 +7,9 @@ IN_TIME  = perl -e 'alarm 120; exec @ARGV'
 K2C      = $(IN_TIME) $(OSCAR64) -tm=f256k -n -Os -i=src/k2 -i=build
 CARD    := build/card/Applications/Programming/Pascal
 WARN    := -std=gnu99 -Wall -Wextra -Werror
-CORE    := $(addprefix src/compiler/,scan.c names.c gen.c expr.c stmt.c decl.c)
-HEADERS := $(wildcard src/compiler/*.h) tests/sim65.h build/run.h
-RUN     := $(addprefix src/run/,core.s k2.s text.s real.s consts.s)
+CORE    := $(addprefix src/compiler/,scan.c names.c gen.c expr.c decl.c stmt.c std.c func.c)
+HEADERS := $(wildcard src/compiler/*.h) tests/sim65.h build/run.h build/words.h
+RUN     := $(addprefix src/run/,core.s k2.s files.s text.s real.s far.s farfiles.s consts.s gfx.s)
 HOST    := tests/host.c tests/sim65.c $(CORE)
 comma   := ,
 # our names must not mix with those of the C library
@@ -22,7 +22,7 @@ all: test build/card.done
 help:
 	@echo "make              build it and test it"
 	@echo "make toolchain    fetch and build the compiler for the K2 (once)"
-	@echo "make test         the run-time's reals; all of programs/; the K2's own compiler beside this computer's"
+	@echo "make test         the run-time's reals; all of programs/; pictures and files; the K2's own compiler beside this computer's"
 	@echo "make test-turbo   put many programs to the real Turbo Pascal and to ours (needs it in originals/turbo)"
 	@echo "make test-card    all of programs/ on a whole K2 in an emulator (tests/k2.sh says what it needs)"
 	@echo "build/card        what goes onto the K2's SD card"
@@ -44,34 +44,43 @@ build/pascal.so: $(HOST) $(HEADERS)
 	$(HOSTCC) $(WARN) -O2 $(SHARED) -DLIBRARY -Isrc/compiler -Ibuild -o $@ $(HOST)
 
 # (the module clears no memory of its own, as oscar64 gets that wrong here: a jump in its beginning goes nowhere)
-build/compiler.pgz: src/k2/compiler.c $(wildcard src/k2/*.h) $(CORE) $(HEADERS) | $(OSCAR64)
+build/compiler.pgz: src/k2/compiler.c $(wildcard src/k2/*.h) $(CORE) $(HEADERS) tools/check_parts.py | $(OSCAR64)
+	rm -f $@
 	$(K2C) -dNOBSSCLEAR -i=src/compiler -o=$@ $< | grep -v uninitialized; test -s $@
+	$(PYTHON) tools/check_parts.py build/compiler.map build/compiler.asm
 build/messages.h: src/k2/messages.txt tools/make_messages.py | .venv
 	@mkdir -p build
 	$(PYTHON) tools/make_messages.py $< $@
 build/shell.pgz: src/k2/shell.c src/k2/share.h build/messages.h build/run.h | $(OSCAR64)
 	$(K2C) -i=$(F256LIB) -o=$@ $<
+build/words.h: tools/make_words.py src/compiler/names.h src/compiler/pas.h
+	@mkdir -p build
+	$(PYTHON) tools/make_words.py src/compiler/names.h src/compiler/pas.h $@
 build/words.bin: build/pascal
 	build/pascal -w $@
 build/pascal.pgz: build/shell.pgz build/compiler.pgz build/run.h build/words.bin tools/pack.py
 	$(PYTHON) tools/pack.py build/shell.pgz build/run.bin build/run.h build/compiler.pgz build/words.bin $@
 build/pascal.k2: build/compiler.pgz build/run.h build/words.bin src/k2/session.s src/k2/messages.txt src/k2/messages_bg.txt tools/pack_session.py tools/pack.py
 	$(PYTHON) tools/pack_session.py build/run.bin build/run.h build/compiler.pgz build/words.bin src/k2/session.s src/k2/messages.txt src/k2/messages_bg.txt $@
-build/card.done: build/pascal.pgz build/pascal.k2 $(wildcard programs/*.pas)
+programs/catch.bin: programs/catch.txt tools/make_sprites.py
+	$(PYTHON) tools/make_sprites.py $< $@
+build/card.done: build/pascal.pgz build/pascal.k2 $(wildcard programs/*.pas programs/*.inc programs/*.bin)
 	@mkdir -p $(CARD)/Examples
 	cp build/pascal.pgz build/pascal.k2 $(CARD)/
-	cp programs/*.pas $(CARD)/Examples/
+	cp programs/*.pas programs/*.inc programs/*.bin $(CARD)/Examples/
 	touch $@
 build/start.pgz: tests/start.c | $(OSCAR64)
 	$(K2C) -i=$(F256LIB) -o=$@ $<
-build/card.img: build/pascal.pgz build/start.pgz tests/card.py $(wildcard programs/*.pas)
+build/card.img: build/pascal.pgz build/start.pgz tests/card.py $(wildcard programs/*.pas programs/*.inc programs/*.bin)
 	$(PYTHON) tests/card.py build/pascal.pgz $@
 
 test: build/pascal build/pascal.so build/compiler.pgz build/words.bin
 	$(PYTHON) tests/test_sim.py
 	$(PYTHON) tests/test_real.py
 	$(PYTHON) tests/test_programs.py
+	$(PYTHON) tests/test_gfx.py 60
 	$(PYTHON) tests/test_k2.py
+	$(PYTHON) tests/stack.py
 	build/pascal programs/hello.pas < /dev/null
 
 test-card: build/card.img

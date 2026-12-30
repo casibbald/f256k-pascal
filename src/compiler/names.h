@@ -4,7 +4,7 @@
 extern char tname[];
 extern u8 tname_len;
 extern struct sym* tsym;
-extern u8 opt_index, opt_range;
+extern u8 opt_index, opt_range, opt_io;
 void err(u8 n);
 void next(void);
 void need(u8 t, u8 n);
@@ -30,14 +30,20 @@ u16 names_top(void);
 void names_drop(u16 mark, u8 keep);     /* forget all names made since; keep: so many of them stay to be asked for, without their names */
 void names_begin(void);
 u8 new_type(u8 kind, u8 base, u16 size, i16 lo, i16 hi);
+void number_name(void);                 /* the number in hand as a name, for labels */
 u8 host(u8 t);                          /* of what it is a part, for whole numbers and the like */
 
 /* the built-in ones */
 enum {
 	P_WRITE, P_WRITELN, P_READ, P_READLN, P_STR, P_VAL, P_DELETE, P_INSERT, P_HALT, P_EXIT, P_NEW, P_DISPOSE, P_MARK, P_RELEASE,
-	P_FILLCHAR, P_MOVE, P_RANDOMIZE, P_DELAY, P_CLRSCR, P_GOTOXY, P_CLREOL, P_LOWVIDEO, P_NORMVIDEO, P_FUNCTIONS,
+	P_FILLCHAR, P_MOVE, P_RANDOMIZE, P_DELAY, P_CLRSCR, P_GOTOXY, P_CLREOL, P_LOWVIDEO, P_NORMVIDEO,
+	P_ASSIGN, P_RESET, P_REWRITE, P_APPEND, P_CLOSE, P_FLUSH, P_ERASE, P_RENAME, P_SEEK, P_BLOCKREAD, P_BLOCKWRITE, P_GETMEM, P_FREEMEM, P_INSLINE, P_DELLINE,
+	P_GRAPHMODE, P_TEXTMODE, P_CLEARPICTURE, P_PLOT, P_DRAW, P_CIRCLE, P_FILLBOX, P_SETCOLOR, P_SPRITE, P_HIDESPRITE, P_SOUND, P_NOSOUND, P_WAITFRAME,
+	P_TEXTCOLOR, P_TEXTBACKGROUND, P_WINDOW, P_LOADSPRITES,
+	P_FUNCTIONS,
 	P_ABS = P_FUNCTIONS, P_ARCTAN, P_CHR, P_CONCAT, P_COPY, P_COS, P_EOF, P_EOLN, P_EXP, P_FRAC, P_HI, P_INT, P_KEYPRESSED, P_LENGTH, P_LN, P_LO,
 	P_MEMAVAIL, P_ODD, P_ORD, P_POS, P_PRED, P_RANDOM, P_ROUND, P_SIN, P_SIZEOF, P_SQR, P_SQRT, P_SUCC, P_SWAP, P_TRUNC, P_UPCASE, P_PI,
+	P_FILEPOS, P_FILESIZE, P_IORESULT, P_MAXAVAIL, P_PTR, P_ADDR, P_GETDOTCOLOR, P_JOYSTICK, P_KEYDOWN, P_WHEREX, P_WHEREY,
 	P_NOTYET
 };
 enum { D_KBD, D_CON };

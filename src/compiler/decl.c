@@ -148,7 +148,6 @@ static u8 type_spec(void) {
 		if (!s) { err(36); return 0; }
 		if (s->kind == S_TYPE) {
 			next();
-			if (s->type == TY_TEXT) { err(200); }
 			return s->type;
 		}
 		break;
@@ -199,7 +198,18 @@ static u8 type_spec(void) {
 		t = new_type(K_SET, k, 0, types[k].lo, types[k].hi);
 		types[t].size = (u16) ((types[k].hi >> 3) - (types[k].lo >> 3) + 1);
 		return t;
-	case T_FILE: err(200); return 0;
+	case T_FILE:
+		next();
+		k = 0;
+		lo = 128;                       /* without a type: the blocks of CP/M */
+		if (tok == T_OF) {
+			next();
+			k = type_spec();
+			if (error) { return 0; }
+			if (cls(k) == K_FILE) { err(68); return 0; }
+			lo = (i16) (types[k].size);
+		}
+		return new_type(K_FILE, k, FILE_SIZE, lo, 0);
 	}
 	/* a part of the whole numbers, or of something else that can be counted */
 	if (tok != T_INT && tok != T_REAL && tok != T_STR && tok != T_MINUS && tok != T_PLUS && tok != T_ID && tok != T_CARET) { err(36); return 0; }
@@ -435,7 +445,16 @@ static void variables(void) {
 		if (error) { return; }
 		if (tok == T_ABSOLUTE) {        /* in the place of another one */
 			next();
-			if (tok != T_ID || n != 1) { err(tok == T_INT ? 200 : 75); return; }
+			if (n != 1) { err(75); return; }
+			if (tok == T_INT) {
+				s->type = t;
+				s->val = (u16) tval;
+				s->flag = F_STATIC;
+				next();
+				need(T_SEMI, 1);
+				continue;
+			}
+			if (tok != T_ID) { err(75); return; }
 			o = find(0);
 			if (!o) { err(41); return; }
 			if (o->kind != S_VAR && o->kind != S_REF) { err(75); return; }
@@ -481,6 +500,7 @@ static void parameters(struct sym* self) {
 			y = find(0);
 			if (!y) { err(36); return; }
 			if (y->kind != S_TYPE) { err(36); return; }
+			if (k != S_REF && cls(y->type) == K_FILE) { err(67); return; }
 			while (n) {
 				s->type = y->type;
 				s->val = at;
@@ -633,7 +653,7 @@ static void block(struct sym* self) {
 	} else {
 		code_main = here;
 	}
-	compound();
+	do_compound();
 	if (open_labels) { err(40); return; }
 	chain_here(exits);
 	if (!self) {
@@ -660,7 +680,7 @@ static void block(struct sym* self) {
 	w2(params);
 }
 
-u8 compile(u16 first, u16 top, u16 stop) {
+ENTRY u8 compile(u16 first, u16 top, u16 stop) {
 	here = first;
 	data_top = top;
 	stop_at = stop;
@@ -670,7 +690,7 @@ u8 compile(u16 first, u16 top, u16 stop) {
 	open_forwards = 0;
 	params_size = 0;
 	code_main = 0;
-	statements_begin();
+	do_statements_begin();
 	expr_begin();
 	scan_begin();
 	next();

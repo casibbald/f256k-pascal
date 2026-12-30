@@ -7,6 +7,7 @@ i16 tval;
 u8 error, mistake_col;
 u16 error_line, mistake_line, line;
 u8 opt_index, opt_range;                /* {$R-}, {$R+} */
+u8 opt_io;                              /* {$I-}, {$I+} */
 char tname[128];
 u8 tname_len;
 struct sym* tsym;                       /* what the name means, 0: nothing */
@@ -16,6 +17,10 @@ static u8 at;                           /* the next letter of it */
 static u16 before_line;                 /* where the word before ended */
 static u8 before_col, word_col, ended;
 static u16 word_line;
+u8 included;                            /* 1: the lines come from an included file; 2: the next ones will */
+static u16 main_line;                   /* and this is the line of the program that asked for it */
+char include_name[66];                  /* its length first */
+u16 mistake_in;                         /* the line in it that is wrong */
 
 void err(u8 n) {
 	if (error) { return; }
@@ -33,6 +38,13 @@ void err(u8 n) {
 		mistake_line = before_line;
 		mistake_col = before_col;
 	}
+	mistake_in = 0;
+	if (included == 1) {                    /* the line to show is the one that asked for the file */
+		mistake_in = n == 255 ? error_line : mistake_line;
+		mistake_line = main_line;
+		error_line = main_line;
+		mistake_col = 0;
+	}
 	tok = T_EOF;
 }
 
@@ -46,7 +58,20 @@ static u8 letter(char c) {              /* what a name is made of: 1 letter, 2 d
 static char upper(char c) { return c >= 'a' && c <= 'z' ? (char) (c - 32) : c; }
 
 static u8 next_line(void) {             /* 0: that was all */
-	if (!src_line(lin)) {
+	u8 more;
+	if (included == 2) {
+		included = 1;
+		main_line = line;
+		line = 0;
+	}
+	more = src_line(lin);
+	if (!more && included) {
+		included = 0;
+		line = main_line;
+		src_back();
+		more = src_line(lin);
+	}
+	if (!more) {
 		lin[0] = 0;
 		at = 0;
 		ended = 1;
@@ -57,12 +82,37 @@ static u8 next_line(void) {             /* 0: that was all */
 	return 1;
 }
 
+static void include(void) {             /* {$I name}: its lines come behind this one */
+	u8 n = 0;
+	char c;
+	while (lin[at] == ' ') { at++; }
+	for (;;) {
+		c = lin[at];
+		if (!c || c == '}' || c == '*' || c == ' ') { break; }
+		if (n != 64) {
+			n++;
+			include_name[n] = c;
+		}
+		at++;
+	}
+	include_name[0] = (char) n;
+	if (included) { err(201); return; }
+	word_line = line;                       /* (if it is not there, this is the line) */
+	word_col = 0;
+	if (!src_include(include_name)) { err(90); return; }
+	included = 2;
+}
 static void directive(void) {           /* {$R+} and the like */
 	char c;
 	at++;
 	for (;;) {
 		c = upper(lin[at]);
-		if (c == 'I' && lin[at + 1] != '+' && lin[at + 1] != '-') { err(201); return; }
+		if (c == 'I' && lin[at + 1] != '+' && lin[at + 1] != '-') {
+			at++;
+			include();
+			return;
+		}
+		if (c == 'I') { opt_io = lin[at + 1] == '+'; }
 		if (c == 'R') {
 			if (lin[at + 1] == '+') { opt_index = 1; opt_range = 1; }
 			if (lin[at + 1] == '-') { opt_index = 0; opt_range = 0; }
@@ -317,4 +367,7 @@ void scan_begin(void) {
 	word_col = 0;
 	opt_index = 1;
 	opt_range = 0;
+	opt_io = 1;
+	included = 0;
+	mistake_in = 0;
 }

@@ -1,9 +1,10 @@
 """Our Pascal, asked as tools/turbo.py asks the real one, and answering in the same words."""
-import ctypes,os,re
+import atexit,ctypes,glob,os,re,shutil,tempfile
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')
-class Result(ctypes.Structure): _fields_=[(n,ctypes.c_int) for n in 'error line mistake_line mistake_col run_error run_io run_line size out_n'.split()]+[('cycles',ctypes.c_uint64),('main',ctypes.c_uint16)]
+class Result(ctypes.Structure): _fields_=[(n,ctypes.c_int) for n in 'error line mistake_line mistake_col run_error run_io run_line size out_n mistake_in'.split()]+[('cycles',ctypes.c_uint64),('main',ctypes.c_uint16)]
 L=ctypes.CDLL(R+'/build/pascal.so'); L.pascal.argtypes=[ctypes.c_char_p,ctypes.c_char_p,ctypes.c_char_p,ctypes.c_int,ctypes.c_uint64,ctypes.POINTER(Result)]
 assert L.pascal_load((R+'/build/run.bin').encode())
+FILES=tempfile.mkdtemp(); atexit.register(shutil.rmtree,FILES,True); L.pascal_files.argtypes=[ctypes.c_char_p]; L.pascal_files(FILES.encode()); [shutil.copy(p,FILES) for p in glob.glob(R+'/programs/*.inc')]       # what the programs read and write
 OUT=ctypes.create_string_buffer(1<<20)
 def memory(at,n): b=ctypes.create_string_buffer(n+1); L.pascal_code(b,n); return b.raw[:n]
 def run(source,keys='',cycles=3_000_000_000):

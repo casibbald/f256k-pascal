@@ -7,7 +7,7 @@
 struct opnd withs[MOST_WITH];
 u8 with_n;
 static u8 with_hit;                     /* 1 and up: known() found a field of this one */
-static u8 ready;                        /* the first piece is read already */
+u8 ready;                        /* the first piece is read already */
 static void simple(void);
 
 /* ---- names ---- */
@@ -28,7 +28,7 @@ struct sym* known(void) {
 	return s;
 }
 
-static u8 plain(u8 t) {                 /* does it fit into AX? */
+u8 plain(u8 t) {                 /* does it fit into AX? */
 	u8 k = cls(t);
 	return (k >= K_INT && k <= K_ENUM) || k == K_PTR;
 }
@@ -65,6 +65,10 @@ static void index_into(i16 lo, i16 hi, u16 size, u8 element) {  /* E [ expressio
 	}
 	load();
 	n = (u16) ((u16) hi - (u16) lo + 1);
+	if (!n) {                               /* mem[..] */
+		set(O_ADR, element, (u16) (off - (u16) lo));
+		return;
+	}
 	if (opt_index && (size == 1 || size == 2) && plain(element) && n && n <= (u16) (size == 1 ? 256 : 128)
 		&& (l.k == O_GLOB || (l.k == O_LOC && off + n * size <= 256))) {
 		if (lo) {                       /* few enough: the place fits into Y */
@@ -186,7 +190,7 @@ void variable(struct sym* s) {
 }
 
 /* ---- kinds ---- */
-static u8 letters(u8 t) {               /* a string, or what can pass for one */
+u8 letters(u8 t) {               /* a string, or what can pass for one */
 	u8 k = cls(t);
 	if (k == K_STRING || k == K_CHAR) { return 1; }
 	return k == K_ARRAY && cls(types[t].base) == K_CHAR;
@@ -635,7 +639,7 @@ void rest_of_text(void) {
 	ready = 1;
 	expr();
 }
-static void real_constant(u8* v) {
+void real_constant(u8* v) {
 	u8 i;
 	jsr(RT_FLIT);
 	for (i = 0; i != 6; i++) { b1(v[i]); }
@@ -794,7 +798,9 @@ static void factor(void) {
 		case S_STD:
 			if (s->val < P_FUNCTIONS) { err(41); break; }
 			next();
-			function((u8) s->val);
+			deeper(4);
+			do_function((u8) s->val);
+			deep -= 4;
 			break;
 		case S_TYPE:                    /* integer(x) */
 			if (!plain(s->type) || cls(s->type) == K_PTR) { err(30); break; }
@@ -828,7 +834,7 @@ static void term(void) {
 }
 
 /* a string for what comes behind it: onto the stack */
-static void first_string(void) {
+void first_string(void) {
 	if (cls(E.t) == K_CHAR) {
 		load();
 		jsr(RT_SCHR);
@@ -838,7 +844,7 @@ static void first_string(void) {
 	}
 	set(O_STK, TY_STR, 0);
 }
-static void one_more(void) {
+void one_more(void) {
 	if (!letters(E.t)) { err(44); return; }
 	if (cls(E.t) == K_CHAR) {
 		load();
@@ -965,206 +971,76 @@ void call(struct sym* s) {
 	set(n == K_REAL ? O_FAC : n == K_STRING ? O_STK : O_AX, n == K_STRING ? TY_STR : k, 0);
 }
 
-static const u16 real_functions[] = { RT_ARCTAN, RT_COS, RT_EXP, RT_FRAC, RT_INT, RT_LN, RT_SIN, RT_SQRT };
-static const u8 real_which[] = { P_ARCTAN, P_COS, P_EXP, P_FRAC, P_INT, P_LN, P_SIN, P_SQRT };
-static const u8 pi_bytes[6] = { 0x82, 0x21, 0xa2, 0xda, 0x0f, 0x49 };
-
-void function(u8 which) {
-	struct opnd l;
+/* ---- variables that are given a value ---- */
+void target(struct opnd* l) {    /* E is a variable: remember where; a computed address waits on the stack */
+	copy_opnd(l, &E);
+	if (E.k == O_IDX) {
+		b1(0x5a);
+		l->k = O_HWY;
+		return;
+	}
+	if (E.k == O_ADR) {
+		add_ax(E.v);
+		push_ax(l);
+	}
+}
+struct sym* a_variable(u8 n) {   /* reads one: E;  mistake n if it is something else */
 	struct sym* s;
-	u8 k, i;
-	u16 at;
+	if (tok != T_ID) { err(41); return 0; }
+	s = known();
+	if (!s) { return 0; }
+	if (s->kind != S_VAR && s->kind != S_REF && s->kind != S_FIELD) { err(n); return 0; }
+	next();
+	variable(s);
+	return s;
+}
 
-	switch (which) {                        /* those that may stand alone */
-	case P_PI: real_constant((u8*) pi_bytes); return;
-	case P_KEYPRESSED: jsr(RT_P_KEYHIT); set(O_AX, TY_BOOL, 0); return;
-	case P_MEMAVAIL: jsr(RT_MEMAVAIL); set(O_AX, TY_INT, 0); return;
-	case P_EOF:
-	case P_EOLN:
-		if (tok == T_LPAR) {
-			next();
-			if (tok == T_ID) { next(); }
-			need(T_RPAR, 5);
-		}
-		jsr(which == P_EOF ? RT_EOF : RT_EOLN);
-		set(O_AX, TY_BOOL, 0);
-		return;
-	case P_RANDOM:
-		if (tok != T_LPAR) {
-			jsr(RT_FRANDOM);
-			set(O_FAC, TY_REAL, 0);
-			return;
-		}
-		break;
-	case P_NOTYET: err(200); return;
-	}
-	need(T_LPAR, 4);
-	if (which == P_SIZEOF) {
-		at = here;
-		if (tok != T_ID) { err(41); return; }
-		s = known();
-		if (!s) { return; }
-		if (s->kind == S_TYPE) {
-			next();
-			k = s->type;
-		} else if (s->kind == S_VAR || s->kind == S_REF || s->kind == S_FIELD) {
-			next();
-			variable(s);
-			k = E.t;
-		} else { err(41); return; }
-		if (!error) { here = at; }
-		set(O_CONST, TY_INT, types[k].size);
-		need(T_RPAR, 5);
-		return;
-	}
-	expr();
-	if (error) { return; }
-	k = cls(E.t);
-	for (i = 0; i != 8; i++) {
-		if (real_which[i] == which) {
-			if (!is_number(E.t)) { err(26); return; }
-			to_real();
-			jsr(real_functions[i]);
-			need(T_RPAR, 5);
-			return;
-		}
-	}
-	switch (which) {
-	case P_ABS:
-	case P_SQR:
-		if (!is_number(E.t)) { err(26); return; }
+/* a variable once more, whose address was put into a hidden one if it had to be computed */
+void again(struct opnd* v) {
+	u8 t;
+	copy_opnd(&E, v);
+	if (E.k == O_ADR) {
+		t = E.t;
+		E.k = E.tmp;
+		E.tmp = 0;
+		E.t = TY_NIL;
 		load();
-		if (k == K_REAL) {
-			jsr(which == P_ABS ? RT_FABS : RT_SQR);
-			break;
-		}
-		E.t = TY_INT;
-		if (which == P_ABS) {
-			b2(0xe0, 0x80);
-			b2(0x90, 3);
-			jsr(RT_NEGATE);
-		} else {
-			ax_to(RT_R);
-			jsr(RT_MUL);
-		}
-		break;
-	case P_ROUND:
-	case P_TRUNC:
-		if (!is_number(E.t)) { err(26); return; }
-		to_real();
-		jsr(which == P_ROUND ? RT_ROUND : RT_TRUNC);
-		set(O_AX, TY_INT, 0);
-		break;
-	case P_CHR:
-		if (k != K_INT) { err(23); return; }
-		if (E.k == O_CONST) {
-			E.v &= 255;
-		} else {
-			load();
-			b2(0xa2, 0);
-		}
-		E.t = TY_CHAR;
-		break;
-	case P_ORD:
-	case P_ODD:
-	case P_HI:
-	case P_LO:
-	case P_SWAP:
-	case P_RANDOM:
-		if (which == P_ORD) {
-			if (!plain(E.t)) { err(31); return; }
-			if (E.k != O_CONST) { load(); }
-			E.t = TY_INT;
-			break;
-		}
-		if (k != K_INT) { err(23); return; }
-		load();
-		E.t = TY_INT;
-		if (which == P_ODD) {
-			b2(0x29, 1);
-			b2(0xa2, 0);
-			E.t = TY_BOOL;
-		} else if (which == P_HI) {
-			b1(0x8a);
-			b2(0xa2, 0);
-		} else if (which == P_LO) {
-			b2(0xa2, 0);
-		} else if (which == P_SWAP) {
-			b2(0x85, RT_L);
-			b1(0x8a);
-			b2(0xa6, RT_L);
-		} else {
-			jsr(RT_RANDOM);
-		}
-		break;
-	case P_PRED:
-	case P_SUCC:
-		if (!plain(E.t) || k == K_PTR) { err(31); return; }
-		if (E.k == O_CONST) {
-			E.v = (u16) (which == P_SUCC ? E.v + 1 : E.v - 1);
-		} else {
-			load();
-			add_ax(which == P_SUCC ? 1 : 0xffff);
-		}
-		if (k == K_INT) { E.t = TY_INT; }
-		break;
-	case P_UPCASE:
-		if (!letters(E.t)) { err(44); return; }
-		conform(TY_CHAR);
-		load();
-		jsr(RT_UPPER);
-		break;
-	case P_LENGTH:
-		if (!letters(E.t)) { err(33); return; }
-		string_address();
-		drop(E.tmp);
-		jsr(RT_SLEN);
-		set(O_AX, TY_INT, 0);
-		break;
-	case P_CONCAT:
-		if (!letters(E.t)) { err(33); return; }
-		first_string();
-		while (tok == T_COMMA) {
-			next();
-			expr();
-			if (!letters(E.t)) { err(33); return; }
-			one_more();
-		}
-		break;
-	case P_COPY:
-		if (!letters(E.t)) { err(33); return; }
-		first_string();
-		need(T_COMMA, 3);
+		set(O_ADR, t, 0);
+	}
+}
+void keep_address(struct opnd* v) {
+	struct opnd h;
+	u8 t = E.t;
+	if (E.k == O_IDX) { address(); }
+	copy_opnd(v, &E);
+	if (E.k != O_ADR) { return; }
+	address();
+	hidden(&h, TY_NIL);
+	set(O_AX, TY_NIL, 0);
+	store(&h);
+	v->k = O_ADR;
+	v->t = t;
+	v->tmp = h.k;
+	v->lev = h.lev;
+	v->v = h.v;
+}
+
+void numbers(u8 what, u8 n) {
+	u8 i;
+	for (i = 0; i != n; i++) {
+		if (i) { need(T_COMMA, 3); }
 		whole(23);
 		load();
-		push_ax(&l);
-		need(T_COMMA, 3);
-		whole(23);
-		pair(&l, RT_R);
-		jsr(RT_SCOPY);
-		set(O_STK, TY_STR, 0);
-		break;
-	case P_POS:
-		if (!letters(E.t)) { err(33); return; }
-		string_address();
-		i = E.tmp;
-		push_ax(&l);
-		need(T_COMMA, 3);
-		expr();
-		if (!letters(E.t)) { err(33); return; }
-		string_address();
-		pull_to(RT_R);
-		drop(E.tmp);
-		drop(i);
-		jsr(RT_SPOS);
-		set(O_AX, TY_INT, 0);
-		break;
-	default: err(41);
+		jsr(RT_PUSH2);
 	}
-	need(T_RPAR, 5);
+	jsr(RT_GCALL);
+	b1(what);
+	b1(n);
 }
 
 /* ---- constants ---- */
+const u8 pi_bytes[6] = { 0x82, 0x21, 0xa2, 0xda, 0x0f, 0x49 };
+
 void whole_to_real(i16 v) {             /* into treal */
 	u16 n = (u16) v;
 	u8 e = 0x90, i;

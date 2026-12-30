@@ -1,0 +1,273 @@
+/* func.c: the built-in functions. */
+#include "expr.h"
+
+static const u16 real_functions[] = { RT_ARCTAN, RT_COS, RT_EXP, RT_FRAC, RT_INT, RT_LN, RT_SIN, RT_SQRT };
+static const u8 real_which[] = { P_ARCTAN, P_COS, P_EXP, P_FRAC, P_INT, P_LN, P_SIN, P_SQRT };
+
+ENTRY void function(u8 which) {
+	struct opnd l;
+	struct sym* s;
+	u8 k, i;
+	u16 at;
+
+	switch (which) {                        /* those that may stand alone */
+	case P_PI: real_constant((u8*) pi_bytes); return;
+	case P_KEYPRESSED: jsr(RT_P_KEYHIT); set(O_AX, TY_BOOL, 0); return;
+	case P_MEMAVAIL:
+	case P_MAXAVAIL: jsr(RT_MEMAVAIL); set(O_AX, TY_INT, 0); return;
+	case P_EOF:
+	case P_EOLN:
+	case P_FILEPOS:
+	case P_FILESIZE:
+		i = 0;                          /* 1: of a file */
+		if (tok == T_LPAR) {
+			next();
+			if (tok != T_ID) { err(41); return; }
+			s = known();
+			if (!s) { return; }
+			i = s->kind != S_DEV;
+			if (i) {
+				a_variable(202);
+				if (error) { return; }
+				if (cls(E.t) != K_FILE) { err(202); return; }
+				if (which == P_EOLN && types[E.t].lo) { err(202); return; }
+				if (which >= P_FILEPOS && !types[E.t].lo) { err(64); return; }
+				address();
+			} else { next(); }
+			need(T_RPAR, 5);
+		}
+		if (which >= P_FILEPOS) {
+			if (!i) { err(202); return; }
+			jsr(which == P_FILEPOS ? RT_FFILEPOS : RT_FFILESIZE);
+			set(O_AX, TY_INT, 0);
+			return;
+		}
+		jsr(which == P_EOF ? (i ? RT_FEOF : RT_EOF) : (i ? RT_FEOLN : RT_EOLN));
+		set(O_AX, TY_BOOL, 0);
+		return;
+	case P_GETDOTCOLOR:
+	case P_JOYSTICK:
+		need(T_LPAR, 4);
+		if (which == P_JOYSTICK) { numbers(0x9c, 1); } else { numbers(0x8e, 2); }
+		need(T_RPAR, 5);
+		set(O_AX, TY_INT, 0);
+		return;
+	case P_KEYDOWN:
+		need(T_LPAR, 4);
+		expr();
+		conform(TY_CHAR);
+		if (error) { return; }
+		load();
+		jsr(RT_PUSH2);
+		jsr(RT_GCALL);
+		b1(0x9e);
+		b1(1);
+		need(T_RPAR, 5);
+		set(O_AX, TY_BOOL, 0);
+		return;
+	case P_WHEREX:
+	case P_WHEREY:
+		b3(0xad, which == P_WHEREX ? RT_K_COLUMN : RT_K_ROW);
+		b1(0x1a);
+		b2(0xa2, 0);
+		set(O_AX, TY_INT, 0);
+		return;
+	case P_IORESULT:
+		jsr(RT_IORESULT);
+		set(O_AX, TY_INT, 0);
+		return;
+	case P_RANDOM:
+		if (tok != T_LPAR) {
+			jsr(RT_FRANDOM);
+			set(O_FAC, TY_REAL, 0);
+			return;
+		}
+		break;
+	case P_NOTYET: err(200); return;
+	}
+	need(T_LPAR, 4);
+	if (which == P_SIZEOF) {
+		at = here;
+		if (tok != T_ID) { err(41); return; }
+		s = known();
+		if (!s) { return; }
+		if (s->kind == S_TYPE) {
+			next();
+			k = s->type;
+		} else if (s->kind == S_VAR || s->kind == S_REF || s->kind == S_FIELD) {
+			next();
+			variable(s);
+			k = E.t;
+		} else { err(41); return; }
+		if (!error) { here = at; }
+		set(O_CONST, TY_INT, types[k].size);
+		need(T_RPAR, 5);
+		return;
+	}
+	if (which == P_ADDR) {
+		if (tok != T_ID) { err(41); return; }
+		s = known();
+		if (!s) { return; }
+		if (s->kind == S_PROC) {        /* (one that is only announced has a jump there) */
+			next();
+			set(O_CONST, TY_INT, s->val);
+		} else {
+			a_variable(41);
+			if (error) { return; }
+			address();
+			set(O_AX, TY_INT, 0);
+		}
+		need(T_RPAR, 5);
+		return;
+	}
+	expr();
+	if (error) { return; }
+	k = cls(E.t);
+	for (i = 0; i != 8; i++) {
+		if (real_which[i] == which) {
+			if (!is_number(E.t)) { err(26); return; }
+			to_real();
+			jsr(real_functions[i]);
+			need(T_RPAR, 5);
+			return;
+		}
+	}
+	switch (which) {
+	case P_PTR:
+		if (k != K_INT) { err(23); return; }
+		if (E.k != O_CONST) { load(); }
+		E.t = TY_NIL;
+		break;
+	case P_ABS:
+	case P_SQR:
+		if (!is_number(E.t)) { err(26); return; }
+		load();
+		if (k == K_REAL) {
+			jsr(which == P_ABS ? RT_FABS : RT_SQR);
+			break;
+		}
+		E.t = TY_INT;
+		if (which == P_ABS) {
+			b2(0xe0, 0x80);
+			b2(0x90, 3);
+			jsr(RT_NEGATE);
+		} else {
+			ax_to(RT_R);
+			jsr(RT_MUL);
+		}
+		break;
+	case P_ROUND:
+	case P_TRUNC:
+		if (!is_number(E.t)) { err(26); return; }
+		to_real();
+		jsr(which == P_ROUND ? RT_ROUND : RT_TRUNC);
+		set(O_AX, TY_INT, 0);
+		break;
+	case P_CHR:
+		if (k != K_INT) { err(23); return; }
+		if (E.k == O_CONST) {
+			E.v &= 255;
+		} else {
+			load();
+			b2(0xa2, 0);
+		}
+		E.t = TY_CHAR;
+		break;
+	case P_ORD:
+	case P_ODD:
+	case P_HI:
+	case P_LO:
+	case P_SWAP:
+	case P_RANDOM:
+		if (which == P_ORD) {
+			if (!plain(E.t)) { err(31); return; }
+			if (E.k != O_CONST) { load(); }
+			E.t = TY_INT;
+			break;
+		}
+		if (k != K_INT) { err(23); return; }
+		load();
+		E.t = TY_INT;
+		if (which == P_ODD) {
+			b2(0x29, 1);
+			b2(0xa2, 0);
+			E.t = TY_BOOL;
+		} else if (which == P_HI) {
+			b1(0x8a);
+			b2(0xa2, 0);
+		} else if (which == P_LO) {
+			b2(0xa2, 0);
+		} else if (which == P_SWAP) {
+			b2(0x85, RT_L);
+			b1(0x8a);
+			b2(0xa6, RT_L);
+		} else {
+			jsr(RT_RANDOM);
+		}
+		break;
+	case P_PRED:
+	case P_SUCC:
+		if (!plain(E.t) || k == K_PTR) { err(31); return; }
+		if (E.k == O_CONST) {
+			E.v = (u16) (which == P_SUCC ? E.v + 1 : E.v - 1);
+		} else {
+			load();
+			add_ax(which == P_SUCC ? 1 : 0xffff);
+		}
+		if (k == K_INT) { E.t = TY_INT; }
+		break;
+	case P_UPCASE:
+		if (!letters(E.t)) { err(44); return; }
+		conform(TY_CHAR);
+		load();
+		jsr(RT_UPPER);
+		break;
+	case P_LENGTH:
+		if (!letters(E.t)) { err(33); return; }
+		string_address();
+		drop(E.tmp);
+		jsr(RT_SLEN);
+		set(O_AX, TY_INT, 0);
+		break;
+	case P_CONCAT:
+		if (!letters(E.t)) { err(33); return; }
+		first_string();
+		while (tok == T_COMMA) {
+			next();
+			expr();
+			if (!letters(E.t)) { err(33); return; }
+			one_more();
+		}
+		break;
+	case P_COPY:
+		if (!letters(E.t)) { err(33); return; }
+		first_string();
+		need(T_COMMA, 3);
+		whole(23);
+		load();
+		push_ax(&l);
+		need(T_COMMA, 3);
+		whole(23);
+		pair(&l, RT_R);
+		jsr(RT_SCOPY);
+		set(O_STK, TY_STR, 0);
+		break;
+	case P_POS:
+		if (!letters(E.t)) { err(33); return; }
+		string_address();
+		i = E.tmp;
+		push_ax(&l);
+		need(T_COMMA, 3);
+		expr();
+		if (!letters(E.t)) { err(33); return; }
+		string_address();
+		pull_to(RT_R);
+		drop(E.tmp);
+		drop(i);
+		jsr(RT_SPOS);
+		set(O_AX, TY_INT, 0);
+		break;
+	default: err(41);
+	}
+	need(T_RPAR, 5);
+}

@@ -14,6 +14,19 @@ u8 constant(void);                      /* its type; the value in tval, treal or
 void whole_to_real(i16 v);              /* into treal */
 void rest_of_text(void);                /* an expression that begins with the string in tstr, behind which the next word is read already */
 void expr_begin(void);
+/* pieces that the built-in ones use too */
+u8 plain(u8 t);                         /* does it fit into AX? */
+u8 letters(u8 t);                       /* a string, or what can pass for one */
+void real_constant(u8* v);
+extern const u8 pi_bytes[];
+void first_string(void);                /* E, a string for what comes behind it: onto the stack */
+void one_more(void);                    /* E behind that */
+void target(struct opnd* l);            /* E is a variable: remember where; a computed address waits on the stack */
+struct sym* a_variable(u8 n);           /* reads one: E;  mistake n if it is something else */
+void again(struct opnd* v);             /* a variable once more, whose address was put into a hidden one if it had to be computed */
+void keep_address(struct opnd* v);
+extern u8 ready;                        /* the first piece of the next expression is read already, it is E */
+void numbers(u8 what, u8 n);            /* n whole numbers with commas between, for something in far.s or gfx.s */
 #define MOST_WITH 9
 extern struct opnd withs[];
 extern u8 with_n;

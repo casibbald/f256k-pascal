@@ -34,6 +34,7 @@ struct sym {
 	u8 len;
 	char name[1];           /* and behind it, for constants: the real, or length and letters */
 };
+#define FILE_SIZE       68      /* a file variable: src/run/files.s.  Its type's lo: 0 a text, else the bytes of a record; its base: of what, or 0 */
 #define F_FORWARD       1       /* its body is still to come */
 #define F_PLACED        2       /* it has an address */
 #define F_OPEN          4       /* a function whose body is being read: its name can be given a value */
@@ -49,7 +50,7 @@ struct type {
 	u16 size;
 	i16 lo, hi;             /* the smallest and largest;  string: hi is its length */
 };
-enum { TY_NONE, TY_INT, TY_BYTE, TY_CHAR, TY_BOOL, TY_REAL, TY_STR, TY_NIL, TY_SET, TY_TEXT, TY_FIRST };
+enum { TY_NONE, TY_INT, TY_BYTE, TY_CHAR, TY_BOOL, TY_REAL, TY_STR, TY_NIL, TY_SET, TY_TEXT, TY_MEM, TY_WORD, TY_FIRST };
 
 /* ---- an operand ---- */
 enum {
@@ -84,14 +85,36 @@ extern u16 error_line;          /* where it was noticed, as Turbo Pascal counts 
 extern u16 mistake_line;        /* the line to show: where the last word before that ended, or the wrong word itself */
 extern u8 mistake_col;
 extern u16 line;
+extern u16 mistake_in;          /* not 0: the line is that of an {$I name}, and this one in that file is wrong; include_name: its name, the length first */
+extern char include_name[];
+extern u8 included;
 
 /* Compiles what src_line() gives, to addresses from first on.  0, or the number of the mistake.  When stop is not 0, it ends as soon as the
  * code comes to that address: so the line of a run-time error is found. */
 u8 compile(u16 first, u16 top, u16 stop);
 extern u16 code_main;
 
+/* ---- the parts ----
+ * On the K2 the compiler is larger than its place.  scan.c, names.c, gen.c and expr.c are always there; decl.c, stmt.c, std.c and func.c take
+ * turns (src/k2/compiler.c).  Who calls from one of them, or from the first four, into another one of them does it by these. */
+#ifdef PARTS
+#define ENTRY __noinline         /* (or it would be written out in who calls it) */
+void do_compound(void);
+void do_statements_begin(void);
+void do_standard(u8 which);
+void do_function(u8 which);
+#else
+#define ENTRY
+#define do_compound compound
+#define do_statements_begin statements_begin
+#define do_standard standard
+#define do_function function
+#endif
+
 /* ---- wanted from outside ---- */
 u8 src_line(char* to);                          /* the next line, at most 255 letters and a 0;  0: there is none */
+u8 src_include(const char* name);              /* length and letters: from now on src_line gives the lines of this file;  0: it is not there */
+void src_back(void);                            /* again those of the program, behind the {$I name} */
 void code_put(u16 at, u8 b);
 u8 code_get(u16 at);
 u8 text_to_real(const u8* text, u8* to);        /* length and letters;  0: it is too large */

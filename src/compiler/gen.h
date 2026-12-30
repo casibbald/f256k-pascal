@@ -2,8 +2,8 @@
 #define GEN_H
 #include "names.h"
 #include "run.h"                        /* where everything in the run-time is */
-#if RT_END > RT_CODE
-#error the run-time is too long: move CODE in src/run/core.s
+#if RT_LOW_END > 0x2000 || RT_FAR_END > 0x4000 || RT_GFX_END > 0x4000
+#error the run-time is too long
 #endif
 
 void b1(u8 a);

@@ -3,22 +3,25 @@
 ; It lies in block 44, seen at $A000, beside the words that the compiler knows.  Whoever calls has $2000 to $9FFF in blocks 1 to 4, puts block 44 to
 ; $A000, calls s_compile or s_run, and puts back what was there.  The program's text is in block 32 on, with a 0 at its end.  The call takes the place of
 ; $0200 to $1FFF by the run-time for as long as it lasts; that and the zero page are again as they were when it comes back.  See docs/EDITOR.md.
-        .org $AE00
-s_compile: jmp compile                  ; $AE00
-s_run:  jmp run                         ; $AE03
-what:   .byte 0                         ; $AE06  0: well;  1: a mistake;  2: it was stopped;  3: something went wrong while it ran
-number: .byte 0                         ; $AE07  the number of the mistake
-line:   .word 0                         ; $AE08  where, both from 1
-column: .byte 0                         ; $AE0A
-says:   .word 0                         ; $AE0B  what is wrong, in words, a 0 behind them; a block's place at $A000
-row:    .byte 0                         ; $AE0D  the row of the program's window (0 to 26) where it wrote last
-lists:  .word 0,0                       ; $AE0E  the sentences: for mistakes, and for what goes wrong; tools/pack_session.py
+        .org $A700
+s_compile: jmp compile                  ; $A700
+s_run:  jmp run                         ; $A703
+what:   .byte 0                         ; $A706  0: well;  1: a mistake;  2: it was stopped;  3: something went wrong while it ran
+number: .byte 0                         ; $A707  the number of the mistake
+line:   .word 0                         ; $A708  where, both from 1
+column: .byte 0                         ; $A70A
+says:   .word 0                         ; $A70B  what is wrong, in words, a 0 behind them; a block's place at $A000
+row:    .byte 0                         ; $A70D  the row of the program's window (0 to 26) where it wrote last
+lists:  .word 0,0,0                     ; $A70E  the sentences: for mistakes, for what goes wrong, and with files; tools/pack_session.py
+folder: .res 66                         ; $A714  the caller's: where files are whose names have no / at the beginning. Its length, itself, a / at its end
+tiles:  .byte 0                         ; $A756  1: the program had something in blocks 16 to 31, where the caller's letters are
+s_save: jmp save                        ; $A757  puts what was compiled on the card as a program that starts by itself
+given:  .res 66                         ; $A75A  under this path, its length first
 SLOT1   = $09
 SLOT2   = $0A
 SESSION = 44                    ; blocks: this one,
 LOW     = 45                    ; the run-time up to $1FFF,
 KEPT    = 47                    ; and what the caller had there
-TAIL    = $A800                 ; the rest of the run-time, six pages, for $2000 to $25FF of a program that runs
 
 P_STOP  = K_PAR+8
 P_ERROR = K_PAR+10
@@ -26,6 +29,7 @@ P_LINE  = K_PAR+11
 P_COLUMN = K_PAR+13
 P_FOUND = K_PAR+14
 P_MAIN  = K_PAR+16
+P_IN    = K_PAR+22
 
 ; pages from A to Y, X of them
 pages:  sta @from+2
@@ -56,12 +60,6 @@ swap_in: lda $F0
         ldy #$02
         ldx #30
         jsr pages
-        lda #RUNS_IN
-        sta SLOT1
-        lda #>TAIL
-        ldy #$20
-        ldx #6
-        jsr pages
         ldx #1
         stx SLOT1
         inx
@@ -87,6 +85,7 @@ swap_out: lda #KEPT
         rts
 
 compile: jsr swap_in
+        jsr set_folder
         jsr K_COMPILE
         ldx #5
 @a:     lda P_MAIN,x
@@ -105,8 +104,20 @@ compile: jsr swap_in
         ldy #0
         bra told
 
-run:    jsr swap_in
-        ldx #1
+set_folder: lda SLOT1
+        pha
+        lda #FARS
+        sta SLOT1
+        ldx #65
+@f:     lda folder,x
+        sta FOLDER,x
+        dex
+        bpl @f
+        pla
+        sta SLOT1
+        rts
+
+variables: ldx #1
 @a:     lda program,x
         sta MAIN,x
         lda program+2,x
@@ -118,9 +129,19 @@ run:    jsr swap_in
         stz TOP
         lda #$C0
         sta TOP+1
+        rts
+
+run:    jsr swap_in
+        jsr variables
         stz K_COLUMN
         stz K_ROW
         jsr K_RUN
+        lda #FARS
+        sta SLOT1
+        lda TOUCHED
+        sta tiles
+        lda #1
+        sta SLOT1
         lda K_ROW
         sta row
         lda ERROR_CODE
@@ -130,10 +151,7 @@ run:    jsr swap_in
         lda #2                          ; it was stopped
         sta what
         bra swap_out
-@b:     ldx ERROR_IO
-        beq @c
-        lda #1
-@c:     pha
+@b:     pha
         lda ERROR_AT                    ; in which line?  Compile it again, up to there.
         sta P_STOP
         lda ERROR_AT+1
@@ -147,7 +165,32 @@ run:    jsr swap_in
         sta column
         pla
         ldx #3
+        ldy ERROR_IO
+        beq @d
         ldy #2
+@d:     iny
+        iny
+save:   jsr swap_in
+        jsr set_folder                  ; (it still finds its files there)
+        jsr variables
+        ldx #65
+@a:     lda given,x
+        sta STRBUF,x
+        dex
+        bpl @a
+        ldy #F_SAVE
+        jsr FAR
+        lda IORES
+        bne @b
+        jmp swap_out
+@b:     stz IORES
+        ldy #1
+        sty ERROR_IO
+        stz P_IN
+        stz P_IN+1
+        ldx #3
+        ldy #4
+        bra told
 ; A: the number;  X: what it is;  Y: its list of sentences
 told:   sta number
         stx what
@@ -166,7 +209,65 @@ told:   sta number
         sta says
         lda @s+2
         sta says+1
-        jmp swap_out
+        lda P_IN                        ; in a file that this line asks for: which one, and its line, come first
+        ora P_IN+1
+        beq @out
+        ldx #0
+        ldy #0
+@name:  cpy STRBUF
+        beq @num
+        iny
+        lda STRBUF,y
+        sta talk,x
+        inx
+        cpx #24
+        bne @name
+@num:   lda #' '
+        sta talk,x
+        inx
+        lda P_IN
+        sta $DE06
+        lda P_IN+1
+        sta $DE07
+        ldy #0
+@d:     lda #10                         ; the K2 divides
+        sta $DE04
+        stz $DE05
+        lda $DE16
+        ora #'0'
+        pha
+        iny
+        lda $DE14
+        pha
+        lda $DE15
+        sta $DE07
+        pla
+        sta $DE06
+        ora $DE07
+        bne @d
+@e:     pla
+        sta talk,x
+        inx
+        dey
+        bne @e
+        lda #':'
+        sta talk,x
+        inx
+        lda #' '
+        sta talk,x
+        inx
+@rest:  jsr @s
+        sta talk,x
+        beq @said
+        inx
+        cpx #75
+        bne @rest
+        stz talk,x
+@said:  lda #<talk
+        sta says
+        lda #>talk
+        sta says+1
+@out:   jmp swap_out
 @s:     lda $FFFF
         inc @s+1
         bne @r
@@ -174,4 +275,5 @@ told:   sta number
 @r:     cmp #0
         rts
 kernel: .word 0
+talk:   .res 76
 program: .word 0,0,0

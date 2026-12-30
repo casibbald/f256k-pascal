@@ -10,8 +10,11 @@
 #include "run.h"
 
 static const char* source;
-static int more;
+static const char* program_source;      /* while the lines come from an included file */
+static char* include_text;
+static int more, program_more;
 static sim65 cpu;
+#define PROGRAM(a) (cpu.far[RT_RUNS_IN * 8192 + (a) - 0x2000])
 static int stray;                       /* code was put where none belongs */
 
 u8 src_line(char* to) {
@@ -26,11 +29,34 @@ u8 src_line(char* to) {
 	to[n] = 0;
 	return 1;
 }
+static const char* files = ".";          /* the folder for all files */
+u8 src_include(const char* name) {
+	char p[600];
+	FILE* f;
+	size_t n;
+	snprintf(p, sizeof(p), "%s/%.*s", files, (unsigned char) name[0], name + 1);
+	f = fopen(p, "rb");
+	if (!f) { return 0; }
+	free(include_text);
+	include_text = calloc(1, 65537);
+	n = fread(include_text, 1, 65536, f);
+	(void) n;
+	fclose(f);
+	program_source = source;
+	program_more = more;
+	source = include_text;
+	more = 1;
+	return 1;
+}
+void src_back(void) {
+	source = program_source;
+	more = program_more;
+}
 void code_put(u16 at, u8 b) {
 	if (at < RT_CODE || at >= 0xc000) { stray++; }
-	cpu.mem[at] = b;
+	else { PROGRAM(at) = b; }
 }
-u8 code_get(u16 at) { return cpu.mem[at]; }
+u8 code_get(u16 at) { return PROGRAM(at); }
 
 /* ---- decimal to real, as Turbo Pascal does it: each step cut off after 40 bits ---- */
 typedef struct { int e; uint64_t m; } real;     /* m has 40 bits, the first one set;  e = 0: zero */
@@ -97,11 +123,47 @@ u8 text_to_real(const u8* text, u8* to) {
 	return 1;
 }
 
+/* ---- files: in the folder FILES, or in this one ---- */
+static FILE* open_file;
+static void path_of(char* to, const uint8_t* name) {    /* no way out of the folder */
+	char s[260];
+	memcpy(s, name + 1, name[0]);
+	s[name[0]] = 0;
+	snprintf(to, 600, "%s/%s", files, strstr(s, "..") ? "" : s);
+}
+static void file_hook(int h) {          /* as k_fopen and what follows in farfiles.s */
+	char a[600], b[600];
+	uint8_t* text = cpu.mem + RT_STRBUF;
+	int bad = 0;
+	size_t n;
+	path_of(a, text);
+	switch (h) {
+	case 6:
+		open_file = fopen(a, cpu.a ? "wb" : "rb");
+		bad = !open_file;
+		break;
+	case 7: cpu.a = (uint8_t) fread(text + 1, 1, 240, open_file); break;
+	case 8:
+		n = cpu.a;
+		bad = fwrite(text + 1, 1, n, open_file) != n;
+		break;
+	case 9: fclose(open_file); break;
+	case 10: bad = remove(a) != 0; break;
+	case 11:
+		path_of(b, &cpu.far[RT_FARS * 8192 + RT_OLDNAME - 0x2000]);
+		bad = rename(b, a) != 0;
+		break;
+	}
+	cpu.p = (uint8_t) ((cpu.p & ~1) | bad);
+}
+void pascal_files(const char* folder) { files = strdup(folder); }
+
 /* ---- compile, load, run ---- */
 struct result {
 	int error, line, mistake_line, mistake_col;     /* of the compiler */
 	int run_error, run_io, run_line;                /* 0: ended well; -1: it took too long; -2: it ran wild;  -3: no more keys */
 	int size, out_n;
+	int mistake_in;
 	uint64_t cycles;
 	uint16_t main;
 };
@@ -113,7 +175,7 @@ int pascal_load(const char* path) {
 	if (!f) { return 0; }
 	run_time_n = (int) fread(run_time, 1, sizeof(run_time), f);
 	fclose(f);
-	memcpy(tens, run_time + RT_TENS - RT_START, sizeof(tens));
+	memcpy(tens, run_time + (RT_LOW_END - RT_START) + (RT_TENS - 0x2000), sizeof(tens));
 	return 1;
 }
 
@@ -128,12 +190,19 @@ int pascal(const char* text, const char* keys, char* out, int most, uint64_t cyc
 	r->line = error_line;
 	r->mistake_line = mistake_line;
 	r->mistake_col = mistake_col;
+	r->mistake_in = mistake_in;
 	if (stray) { fprintf(stderr, "code was put where none belongs\n"); abort(); }
 	if (r->error) { return 0; }
 	r->size = here - RT_CODE;
-	memcpy(code_made, cpu.mem + RT_CODE, (size_t) r->size);
+	memcpy(code_made, &PROGRAM(RT_CODE), (size_t) r->size);
 	r->main = code_main;
-	memcpy(cpu.mem + RT_START, run_time, (size_t) run_time_n);
+	h = RT_LOW_END - RT_START;
+	memcpy(cpu.mem + RT_START, run_time, (size_t) h);
+	memcpy(cpu.far + RT_FARS * 8192, run_time + h, RT_FAR_END - 0x2000);
+	h += RT_FAR_END - 0x2000;
+	memcpy(cpu.far + RT_G_BLOCK * 8192 + 0x1000, run_time + h, (size_t) (run_time_n - h));
+	cpu.banks = 1;
+	for (h = 0; h < 5; h++) { cpu.mem[9 + h] = (uint8_t) (RT_RUNS_IN + h); }
 #define PUT(a, v) (cpu.mem[a] = (u8) (v), cpu.mem[(a) + 1] = (u8) ((v) >> 8))
 	PUT(RT_MAIN, code_main);
 	PUT(RT_CODEEND, here);
@@ -152,6 +221,15 @@ int pascal(const char* text, const char* keys, char* out, int most, uint64_t cyc
 	cpu.hook[RT_P_CLRSCR] = 4;
 	cpu.hook[RT_P_GOTOXY] = 4;
 	cpu.hook[RT_P_CLREOL] = 4;
+	cpu.hook[RT_P_START] = 4;
+	cpu.hook[RT_P_INSLINE] = 4;
+	cpu.hook[RT_P_DELLINE] = 4;
+	cpu.hook[RT_P_FOPEN] = 6;
+	cpu.hook[RT_P_FREAD] = 7;
+	cpu.hook[RT_P_FWRITE] = 8;
+	cpu.hook[RT_P_FCLOSE] = 9;
+	cpu.hook[RT_P_FDELETE] = 10;
+	cpu.hook[RT_P_FRENAME] = 11;
 	for (;;) {
 		h = cpu.cycles < cycles ? sim_run(&cpu, cycles - cpu.cycles) : 0;
 		if (h == 0) { r->run_error = -1; break; }
@@ -172,7 +250,7 @@ int pascal(const char* text, const char* keys, char* out, int most, uint64_t cyc
 		} else if (h == 3) {
 			cpu.a = *keys != 0;
 			cpu.x = 0;
-		}
+		} else if (h > 5) { file_hook(h); }
 		cpu.pc = (uint16_t) (cpu.mem[0x100 + (uint8_t) (cpu.s + 1)] + cpu.mem[0x100 + (uint8_t) (cpu.s + 2)] * 256 + 1);
 		cpu.s = (uint8_t) (cpu.s + 2);
 	}
@@ -186,6 +264,7 @@ int pascal(const char* text, const char* keys, char* out, int most, uint64_t cyc
 	}
 	return 1;
 }
+const uint8_t* pascal_memory(void) { return cpu.far; }
 void pascal_code(u8* to, int n) { memcpy(to, code_made, (size_t) n); }   /* as it was compiled, before it ran */
 
 #ifndef LIBRARY
@@ -213,10 +292,15 @@ int main(int argc, char** argv) {
 	snprintf(path, sizeof(path), "%s", argv[0]);
 	for (i = (int) strlen(path); i && path[i - 1] != '/'; i--) { }
 	strcpy(path + i, "run.bin");
+	{
+		char* s = strrchr(argv[1 + size], '/');
+		if (s) { files = strndup(argv[1 + size], (size_t) (s - argv[1 + size])); }
+	}
 	if (!pascal_load(path)) { fprintf(stderr, "no %s\n", path); return 2; }
 	if (argc > 2 + size) { keys = argv[2 + size]; }
 	else if (!size) { typed[fread(typed, 1, sizeof(typed) - 1, stdin)] = 0; keys = typed; }
 	pascal(whole(argv[1 + size]), keys, out, sizeof(out), 20000000000ull, &r);
+	if (r.error && r.mistake_in) { printf("In %.*s, line %d:\n", include_name[0], include_name + 1, r.mistake_in); }
 	if (r.error) { printf("Error %d, line %d (look at line %d, letter %d)\n", r.error, r.line, r.mistake_line, r.mistake_col + 1); return 1; }
 	if (size) { printf("%d bytes, main at $%04X, %llu cycles\n", r.size, r.main, (unsigned long long) r.cycles); return 0; }
 	for (i = 0; i < r.out_n; i++) { if (out[i] != 13) { putchar(out[i]); } }

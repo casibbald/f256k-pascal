@@ -1,19 +1,27 @@
 """Shell, run-time and compiler in one program for the K2:   python tools/pack.py SHELL.pgz RUN.bin RUN.h COMPILER.pgz WORDS.bin OUT.pgz
 
-The compiler goes to block 40 on, the end of the run-time (what lies above $2000) to block 11, the words it knows to block 44: see src/run/k2.s.  A piece that begins below
+The compiler goes to blocks 40 to 42, its parts that take turns to 43 and 52 on, src/run/far.s to block 55, the words it knows to block 44: see src/run/k2.s.  A piece that begins below
 $8000 and goes on above it is cut there, because the K2's loader would lose the rest."""
 import re,sys
+PARTS=(43,52,53,54)      # as in src/k2/share.h
 def pgz(p):
     d=open(p,'rb').read(); i=1
     while i<len(d):
         a,n=int.from_bytes(d[i:i+3],'little'),int.from_bytes(d[i+3:i+6],'little'); yield a,d[i+6:i+6+n]; i+=6+n
+def compiler_at(p):
+    """its pieces, and where in all of the K2's memory: tools of oscar64 put part n at n * 65536 (scripts/deps.sh)"""
+    for a,b in pgz(p):
+        if b: yield (a-0x2000+40*8192 if a<0x10000 else PARTS[(a>>16)-1]*8192+(a&0xFFFF)-0x8000),b
+def pieces(run,head):
+    """the run-time: what is always there; far.s in its block; gfx.s in the upper half of its own"""
+    at={k:int(v,16) for k,v in re.findall(r'#define RT_(\w+) (0x\w+)',open(head).read())}; assert at['START']==0x280; r=open(run,'rb').read(); a=at['LOW_END']-0x280; b=a+at['FAR_END']-0x2000; c=b+at['GFX_END']-0x3000; assert c==len(r); return [(0x280,r[:a]),(at['FARS']*8192,r[a:b]),(at['G_BLOCK']*8192+0x1000,r[b:])]
 def main(a):
     shell,run,head,compiler,words,out=sys.argv[1:]
-    start=int(re.search(r'RT_START (0x\w+)',open(head).read())[1],16); r=open(run,'rb').read(); n=0x2000-start; parts=[]; go=0
+    parts=[]; go=0
     for a,b in pgz(shell):
         if b: parts.append((a,b))
         else: go=a
-    parts+=[(start,r[:n]),(11*8192,r[n:])]+[(a-0x2000+40*8192,b) for a,b in pgz(compiler) if b]+[(44*8192,open(words,'rb').read())]; o=bytearray(b'Z')
+    parts+=pieces(run,head)+list(compiler_at(compiler))+[(44*8192,open(words,'rb').read())]; o=bytearray(b'Z')
     for a,b in parts:
         for a,b in ([(a,b[:0x8000-a]),(0x8000,b[0x8000-a:])] if a<0x8000<a+len(b) else [(a,b)]): o+=a.to_bytes(3,'little')+len(b).to_bytes(3,'little')+b
     o+=go.to_bytes(3,'little')+bytes(3); open(out,'wb').write(o); print(out+':',len(o),'bytes')

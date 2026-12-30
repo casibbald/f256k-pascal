@@ -1,0 +1,602 @@
+/* std.c: the built-in procedures. */
+#include "expr.h"
+#include "stmt.h"
+
+static void a_string(void) {            /* a string variable */
+	a_variable(41);
+	if (error) { return; }
+	if (cls(E.t) != K_STRING) { err(34); }
+}
+static void comma(void) { need(T_COMMA, 3); }
+static void close(void) { need(T_RPAR, 5); }
+
+/* ---- files ---- */
+static struct opnd ff;                  /* the file variable that a statement began with */
+static u8 ff_base;                      /* of what it is made: a type, 0 if it has none */
+static u16 ff_record;                   /* bytes of one, 0: a text */
+
+/* Does the statement begin with a file variable?  Then it is read over, and the comma behind it.  Any other variable is read too: 2 */
+static u8 first_file(void) {
+	struct sym* s;
+	struct type* t;
+	if (tok != T_ID) { return 0; }
+	s = known();
+	if (!s) { return 0; }
+	if (s->kind != S_VAR && s->kind != S_REF && s->kind != S_FIELD) { return 0; }
+	next();
+	variable(s);
+	if (error) { return 0; }
+	t = &types[E.t];
+	if (t->kind != K_FILE) { return 2; }
+	ff_base = t->base;
+	ff_record = (u16) t->lo;
+	keep_address(&ff);
+	return 1;
+}
+static void file_ax(void) {             /* its address to AX */
+	again(&ff);
+	address();
+}
+static void file_to(u8 zp) {            /* its address to zp; AX stays */
+	if (ff.k == O_ADR) {
+		if (ff.tmp == O_GLOB) {
+			b3(0xac, ff.v);
+			b2(0x84, zp);
+			b3(0xac, ff.v + 1);
+			b2(0x84, zp + 1);
+		} else {
+			b1(0x48);
+			b1(0xda);
+			file_ax();
+			ax_to(zp);
+			b1(0xfa);
+			b1(0x68);
+		}
+	} else {
+		variable_to(zp, &ff);
+	}
+}
+static void io_check(void) {            /* did it go well?  {$I-}: the program asks itself */
+	if (opt_io) { jsr(RT_IOCHECK); }
+}
+static u8 is_file(void) {               /* a file must come */
+	if (first_file() == 1) { return 1; }
+	err(202);
+	return 0;
+}
+/* a variable to read from the file, or write to it, as it is */
+static void whole_record(u8 write) {
+	a_variable(41);
+	if (error) { return; }
+	if (E.t != ff_base && (!plain(E.t) || host(E.t) != host(ff_base) || types[E.t].size != types[ff_base].size)) { err(44); return; }
+	address();
+	ax_to(RT_L);
+	file_to(RT_R);
+	ax_const(ff_record);
+	jsr(write ? RT_FWRITE : RT_FREAD);
+}
+
+/* ---- write and str ---- */
+u8 to_text;                             /* str */
+static u8 to_file;
+static void out(u16 routine) {
+	if (to_text || to_file) { jsr(RT_STRBEGIN); }
+	jsr(routine);
+}
+static void item(void) {
+	struct opnd l;
+	u8 k, tmp, wide;
+	if (tok == T_STR && !to_text && !ready) {       /* the most common: its letters behind the call */
+		u8 i, n;
+		n = tstr[0];
+		next();
+		if ((tok == T_COMMA || tok == T_RPAR) && n != 1) {
+			out(RT_WLIT);
+			b1(n);
+			for (i = 0; i != n; ) {
+				i++;
+				b1(tstr[i]);
+			}
+			return;
+		}
+		rest_of_text();
+	} else {
+		expr();
+	}
+	if (error) { return; }
+	k = cls(E.t);
+	if (k == K_RECORD || (k == K_ARRAY && cls(types[E.t].base) != K_CHAR)) { err(62); return; }
+	if (to_text && !is_number(E.t)) { err(26); return; }
+	if (k == K_ENUM || k == K_SET || k == K_PTR) { err(66); return; }
+	wide = tok == T_COLON;
+	if (tok == T_ASSIGN) { err(41); return; }       /* (":=" is read as a width and "=") */
+	if (k == K_STRING || k == K_ARRAY) {
+		string_address();
+		tmp = E.tmp;
+		if (!wide) {
+			drop(tmp);
+			out(RT_WSTR);
+			return;
+		}
+		push_ax(&l);
+		next();
+		whole(23);
+		pair(&l, RT_R);
+		drop(tmp);
+		out(RT_WSTRW);
+		return;
+	}
+	load();
+	if (k == K_REAL) {
+		jsr(RT_FPUSH);
+		if (!wide) {
+			const_to(RT_L, 18);
+			ax_const(0xffff);
+			out(RT_WREAL);
+			return;
+		}
+		next();
+		whole(23);
+		load();
+		if (tok == T_COLON) {
+			push_ax(&l);
+			next();
+			whole(23);
+			pair(&l, RT_L);
+		} else {
+			ax_to(RT_L);
+			ax_const(0xffff);
+		}
+		out(RT_WREAL);
+		return;
+	}
+	if (!wide) {
+		out(k == K_INT ? RT_WINT : k == K_CHAR ? RT_WCHR : RT_WBOOL);
+		return;
+	}
+	push_ax(&l);
+	next();
+	whole(23);
+	pair(&l, RT_R);
+	out(k == K_INT ? RT_WINTW : k == K_CHAR ? RT_WCHRW : RT_WBOOLW);
+}
+
+/* the word in hand is a device: read over it.  Its number + 1, or 0 */
+static u8 device(void) {
+	struct sym* s;
+	if (tok != T_ID) { return 0; }
+	s = tsym;
+	if (!s) { return 0; }
+	if (s->kind != S_DEV) { return 0; }
+	next();
+	if (tok == T_COMMA) { next(); } else if (tok != T_RPAR) { err(3); }
+	return (u8) (s->val + 1);
+}
+
+static void read_items(u8 end) {
+	struct opnd l;
+	u8 k, dev = D_CON + 1, d, got = 0;      /* 1: from a file;  2: the first variable is read already */
+	u8 any = 0;
+	if (tok == T_LPAR) {
+		next();
+		d = device();
+		if (d) { dev = d; } else { got = first_file(); }
+		if (got == 1) {
+			any = tok == T_COMMA;
+			if (any) { next(); }
+			if (ff_record && (end || !ff_base)) { err(ff_base ? 64 : 65); return; }
+			if (ff_record) {
+				while (any) {
+					whole_record(0);
+					any = tok == T_COMMA;
+					if (any) { next(); }
+				}
+				close();
+				io_check();
+				return;
+			}
+			if (!any) { close(); }
+		} else {
+			any = !d || tok != T_RPAR;
+			if (!any) { next(); }
+		}
+	}
+	if (dev == D_CON + 1 && got != 1) {
+		k = got ? E.k : O_CONST;
+		if (k == O_IDX) { b1(0x5a); }
+		if (k == O_ADR) {
+			b1(0xda);
+			b1(0x48);
+		}
+		jsr(RT_RDLINE);
+		if (end) { jsr(RT_NL); }
+		if (k == O_IDX) { b1(0x7a); }
+		if (k == O_ADR) {
+			b1(0x68);
+			b1(0xfa);
+		}
+	}
+	while (any) {
+		if (got != 2) { a_variable(41); } else { got = 0; }
+		if (error) { return; }
+		k = cls(E.t);
+		if (dev == D_KBD + 1) {
+			if (k != K_CHAR) { err(200); return; }
+			target(&l);
+			jsr(RT_RDKEY);
+			set(O_AX, TY_CHAR, 0);
+			store(&l);
+		} else {
+			if (k == K_STRING) {
+				address();
+				b2(0xa0, (u8) (types[E.t].hi));
+				b2(0x84, RT_L);
+				if (got) { file_to(RT_INF); }
+				jsr(RT_RDSTR);
+			} else {
+				d = types[E.t].size == 1;
+				if (k != K_INT && k != K_CHAR && k != K_REAL) { err(66); return; }
+				address();
+				if (got) { file_to(RT_INF); }
+				jsr(k == K_REAL ? RT_RDREAL : k == K_CHAR ? RT_RDCHR : d ? RT_RDBYTE : RT_RDINT);
+			}
+		}
+		if (tok != T_COMMA) {
+			close();
+			break;
+		}
+		next();
+	}
+	if (got && end) {
+		file_to(RT_INF);
+		jsr(RT_FRDLN);
+	}
+	if (dev == D_CON + 1) { io_check(); }
+}
+
+static void write_items(u8 end) {
+	u8 k = device(), got = 0;
+	if (!k) { got = first_file(); }
+	to_file = got == 1;
+	if (to_file) {
+		if (ff_record && (end || !ff_base)) { err(ff_base ? 64 : 65); return; }
+		if (tok == T_COMMA) { next(); } else { k = 1; }
+	}
+	ready = got == 2;
+	if (!(k && tok == T_RPAR)) {
+		for (;;) {
+			if (to_file && ff_record) {
+				whole_record(1);
+			} else {
+				item();
+				if (to_file && !error) {
+					file_ax();
+					jsr(RT_FEND);
+				}
+			}
+			if (tok != T_COMMA || error) { break; }
+			next();
+		}
+	}
+	close();
+	if (to_file) {
+		if (end) {
+			file_ax();
+			jsr(RT_FNL);
+		}
+		io_check();
+	} else if (end) { jsr(RT_NL); }
+	to_file = 0;
+}
+
+/* ---- what one does with files ---- */
+static void with_file(u8 which) {
+	struct opnd l;
+	u8 tmp = 0, k;
+	if (!is_file()) { return; }
+	switch (which) {
+	case P_ASSIGN:
+	case P_RENAME:
+		comma();
+		expr();
+		if (error) { return; }
+		if (!letters(E.t)) { err(33); return; }
+		string_address();
+		tmp = E.tmp;
+		file_to(RT_R);
+		jsr(which == P_ASSIGN ? RT_FASSIGN : RT_FRENAME);
+		drop(tmp);
+		break;
+	case P_RESET:
+	case P_REWRITE:
+	case P_APPEND:
+		if (which == P_APPEND && ff_record) { err(202); return; }
+		file_ax();
+		jsr(RT_FOPEN);
+		b1((u8) (which - P_RESET));
+		w2(ff_record);
+		break;
+	case P_SEEK:
+		if (!ff_record) { err(64); return; }
+		comma();
+		whole(23);
+		load();
+		file_to(RT_R);
+		jsr(RT_FSEEK);
+		break;
+	case P_BLOCKREAD:
+	case P_BLOCKWRITE:
+		if (!ff_record || ff_base) { err(37); return; }
+		comma();
+		a_variable(41);
+		if (error) { return; }
+		address();
+		push_ax(&l);
+		comma();
+		whole(23);
+		load();
+		pull_to(RT_L);
+		file_to(RT_R);
+		jsr(which == P_BLOCKREAD ? RT_FBLREAD : RT_FBLWRITE);
+		if (tok == T_COMMA) {           /* how many there were */
+			next();
+			push_ax(&l);
+			a_variable(24);
+			if (error) { return; }
+			if (cls(E.t) != K_INT || types[E.t].size != 2) { err(24); return; }
+			address();
+			ax_to(RT_P2);
+			b1(0x68);
+			b2(0x92, RT_P2);
+			b1(0x68);
+			b2(0xa0, 1);
+			b2(0x91, RT_P2);
+		}
+		break;
+	default:
+		file_ax();
+		k = which;
+		jsr(k == P_CLOSE ? RT_FCLOSE : k == P_FLUSH ? RT_FFLUSH : RT_FERASE);
+	}
+	io_check();
+}
+
+/* ---- the K2's own: what each is in core.s (G_... and F_...), and how many numbers it wants.  From P_GRAPHMODE on ---- */
+static const u8 own_what[] = { 0x80, 0x82, 0x84, 0x86, 0x88, 0x8a, 0x8c, 0x90, 0x94, 0x96, 0x98, 0x9a, 0xa0, 70, 72, 74 };
+static const u8 own_n[] = { 0, 0, 0, 3, 5, 4, 5, 4, 4, 1, 1, 0, 0, 1, 1, 4 };
+
+/* ---- the built-in procedures ---- */
+ENTRY void standard(u8 which) {
+	struct opnd l, l2;
+	u8 k, tmp;
+	u16 size;
+
+	switch (which) {
+	case P_WRITE:
+	case P_WRITELN:
+		if (tok == T_LPAR) {
+			next();
+			write_items(which == P_WRITELN);
+		} else if (which == P_WRITELN) { jsr(RT_NL); }
+		return;
+	case P_READ: read_items(0); return;
+	case P_READLN: read_items(1); return;
+	case P_HALT: b3(0x4c, RT_HALT); return;
+	case P_EXIT: chain(&exits); return;
+	case P_RANDOMIZE: jsr(RT_RANDOMIZE); return;
+	case P_CLRSCR: jsr(RT_P_CLRSCR); return;
+	case P_CLREOL: jsr(RT_P_CLREOL); return;
+	case P_INSLINE: jsr(RT_P_INSLINE); return;
+	case P_DELLINE: jsr(RT_P_DELLINE); return;
+	case P_LOWVIDEO:
+	case P_NORMVIDEO:
+		ax_const(which == P_LOWVIDEO ? 7 : 15);
+		jsr(RT_PUSH2);
+		jsr(RT_GCALL);
+		b1(70);
+		b1(1);
+		return;
+	case P_NOTYET: err(200); return;
+	}
+	if (which >= P_FUNCTIONS) { err(41); return; }
+	if (which >= P_GRAPHMODE && which <= P_WINDOW) {
+		k = own_n[(u8) (which - P_GRAPHMODE)];
+		if (k) { need(T_LPAR, 4); }
+		numbers(own_what[(u8) (which - P_GRAPHMODE)], k);
+		if (k) { close(); }
+		return;
+	}
+	need(T_LPAR, 4);
+	if (error) { return; }
+	if (which >= P_ASSIGN && which <= P_BLOCKWRITE) {
+		with_file(which);
+		close();
+		return;
+	}
+	switch (which) {
+	case P_STR:
+		to_text = 1;
+		item();
+		to_text = 0;
+		comma();
+		a_string();
+		if (error) { return; }
+		k = (u8) (types[E.t].hi);
+		address();
+		ax_to(RT_R);
+		b2(0xa9, k);
+		b2(0x85, RT_L);
+		jsr(RT_STREND);
+		break;
+	case P_VAL:
+		expr();
+		if (error) { return; }
+		if (cls(E.t) != K_STRING && cls(E.t) != K_CHAR) { err(33); return; }
+		string_address();
+		tmp = E.tmp;
+		push_ax(&l);
+		comma();
+		a_variable(27);
+		if (error) { return; }
+		k = (u8) (types[E.t].size);
+		if (!is_number(E.t) || k == 1) { err(27); return; }
+		address();
+		push_ax(&l);
+		comma();
+		a_variable(24);
+		if (error) { return; }
+		if (cls(E.t) != K_INT || types[E.t].size != 2) { err(24); return; }
+		address();
+		pull_to(RT_L);
+		pull_to(RT_R);
+		drop(tmp);
+		jsr(k == 2 ? RT_VALINT : RT_VALREAL);
+		break;
+	case P_DELETE:
+		a_string();
+		address();
+		push_ax(&l);
+		comma();
+		whole(23);
+		load();
+		push_ax(&l2);
+		comma();
+		whole(23);
+		pair(&l2, RT_R);
+		pull_to(RT_L);
+		jsr(RT_SDELETE);
+		break;
+	case P_INSERT:
+		expr();
+		if (error) { return; }
+		if (cls(E.t) != K_STRING && cls(E.t) != K_CHAR) { err(33); return; }
+		string_address();
+		tmp = E.tmp;
+		push_ax(&l);
+		comma();
+		a_string();
+		if (error) { return; }
+		k = (u8) (types[E.t].hi);
+		address();
+		push_ax(&l2);
+		comma();
+		whole(23);
+		pair(&l2, RT_R);
+		pull_to(RT_L);
+		b2(0xa0, k);
+		b2(0x84, RT_T);
+		jsr(RT_SINSERT);
+		drop(tmp);
+		break;
+	case P_NEW:
+	case P_MARK:
+		a_variable(28);
+		if (error) { return; }
+		if (cls(E.t) != K_PTR) { err(28); return; }
+		target(&l);
+		if (which == P_NEW) {
+			ax_const(types[types[l.t].base].size);
+			jsr(RT_NEW);
+		} else {
+			jsr(RT_MARK);
+		}
+		set(O_AX, l.t, 0);
+		store(&l);
+		break;
+	case P_GETMEM:
+		a_variable(28);
+		if (error) { return; }
+		if (cls(E.t) != K_PTR) { err(28); return; }
+		target(&l);
+		comma();
+		whole(23);
+		load();
+		jsr(RT_NEW);
+		set(O_AX, l.t, 0);
+		store(&l);
+		break;
+	case P_FREEMEM:
+		expr();
+		if (error) { return; }
+		if (cls(E.t) != K_PTR) { err(28); return; }
+		load();
+		push_ax(&l);
+		comma();
+		whole(23);
+		load();
+		ax_to(RT_R);
+		b1(0x68);
+		b1(0xfa);
+		jsr(RT_DISPOSE);
+		break;
+	case P_DISPOSE:
+	case P_RELEASE:
+		expr();
+		if (error) { return; }
+		if (cls(E.t) != K_PTR) { err(28); return; }
+		size = types[types[E.t].base].size;
+		load();
+		if (which == P_DISPOSE) {
+			const_to(RT_R, size);
+			jsr(RT_DISPOSE);
+		} else {
+			jsr(RT_RELEASE);
+		}
+		break;
+	case P_FILLCHAR:
+	case P_MOVE:
+		a_variable(41);
+		if (error) { return; }
+		address();
+		push_ax(&l);
+		comma();
+		if (which == P_MOVE) {
+			a_variable(41);
+			if (error) { return; }
+			address();
+		} else {
+			whole(23);
+			load();
+		}
+		push_ax(&l2);
+		comma();
+		if (which == P_MOVE) {
+			whole(23);
+		} else {
+			expr();
+			if (cls(E.t) != K_INT && cls(E.t) != K_CHAR) { err(31); }
+		}
+		pair(&l2, RT_L);
+		pull_to(RT_R);
+		jsr(which == P_MOVE ? RT_MOVE : RT_FILLCHAR);
+		break;
+	case P_LOADSPRITES:
+		expr();
+		if (error) { return; }
+		if (!letters(E.t)) { err(33); return; }
+		string_address();
+		drop(E.tmp);
+		const_to(RT_R, RT_STRBUF);
+		b2(0xa0, 64);
+		b2(0x84, RT_L);
+		jsr(RT_SASG);
+		numbers(0x92, 0);
+		io_check();
+		break;
+	case P_DELAY:
+		whole(23);
+		load();
+		jsr(RT_P_DELAY);
+		break;
+	case P_GOTOXY:
+		whole(23);
+		load();
+		push_ax(&l);
+		comma();
+		whole(23);
+		pair(&l, RT_R);
+		jsr(RT_P_GOTOXY);
+		break;
+	}
+	close();
+}

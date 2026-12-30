@@ -60,11 +60,18 @@
 97 Too many with, one in another.
 98 The program is too large for the memory.
 99 This is too much for me: too many names, or too much inside each other.
+90 This file is not on the card, or it is too large.
 200 Turbo Pascal has this, but this Pascal does not have it yet.
-201 Another file cannot be read in here yet.
+201 A file that is read in here cannot read in another one.
+63 A file cannot be used this way.
+64 This is not possible with a text file.
+65 This is only possible with blockread and blockwrite.
+67 A file as a parameter needs the word var before it.
+68 A file cannot be made of files.
+37 There must be a file without a type here: var f: file.
+202 There must be a file here.
 0 This is not right.
 --
-1 a whole number was wanted, but something else was typed.
 2 one cannot divide by zero.
 3 there is no square root of a number below zero.
 4 there is no logarithm of zero or less.
@@ -75,3 +82,16 @@
 146 the number is too large for a whole one.
 255 the memory is full. Does a procedure call itself for ever?
 0 something went wrong.
+--
+1 there is no such file on the card.
+2 this file is open for writing, not for reading.
+3 this file is open for reading, not for writing.
+4 this file is not open, or it has no name yet.
+16 a number was wanted, but something else came.
+145 the file has no such place.
+153 the file has nothing more to read.
+240 the card does not take it, or does not give it.
+241 this file cannot be made on the card.
+242 the file is too large.
+243 too many files are open: eight at most.
+0 something went wrong with a file.

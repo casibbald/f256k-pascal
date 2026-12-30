@@ -116,3 +116,4 @@ tens:
         .byte $7E,$B9,$C3,$CC,$CC,$4C    ; atn
         .byte $7F,$A7,$AA,$AA,$AA,$AA    ; atn
         .byte $81,$00,$00,$00,$00,$00    ; atn
+far_end:

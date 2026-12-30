@@ -12,20 +12,9 @@ static void tick(void) {                /* each loop: now and then, was RUN/STOP
 }
 
 /* ---- the left side ---- */
-static void target(struct opnd* l) {    /* E is a variable: remember where; a computed address waits on the stack */
-	copy_opnd(l, &E);
-	if (E.k == O_IDX) {
-		b1(0x5a);
-		l->k = O_HWY;
-		return;
-	}
-	if (E.k == O_ADR) {
-		add_ax(E.v);
-		push_ax(l);
-	}
-}
 static void assign(void) {
 	struct opnd l;
+	if (cls(E.t) == K_FILE) { err(63); }
 	target(&l);
 	need(T_ASSIGN, 7);
 	expr();
@@ -33,351 +22,6 @@ static void assign(void) {
 	if (error) { return; }
 	store(&l);
 }
-static struct sym* a_variable(u8 n) {   /* reads one: E;  mistake n if it is something else */
-	struct sym* s;
-	if (tok != T_ID) { err(41); return 0; }
-	s = known();
-	if (!s) { return 0; }
-	if (s->kind != S_VAR && s->kind != S_REF && s->kind != S_FIELD) { err(n); return 0; }
-	next();
-	variable(s);
-	return s;
-}
-static void a_string(void) {            /* a string variable */
-	a_variable(41);
-	if (error) { return; }
-	if (cls(E.t) != K_STRING) { err(34); }
-}
-static void comma(void) { need(T_COMMA, 3); }
-static void close(void) { need(T_RPAR, 5); }
-
-/* ---- write and str ---- */
-static u8 to_text;
-static void out(u16 routine) {
-	if (to_text) { jsr(RT_STRBEGIN); }
-	jsr(routine);
-}
-static void item(void) {
-	struct opnd l;
-	u8 k, tmp, wide;
-	if (tok == T_STR && !to_text) {         /* the most common: its letters behind the call */
-		u8 i, n;
-		n = tstr[0];
-		next();
-		if ((tok == T_COMMA || tok == T_RPAR) && n != 1) {
-			jsr(RT_WLIT);
-			b1(n);
-			for (i = 0; i != n; ) {
-				i++;
-				b1(tstr[i]);
-			}
-			return;
-		}
-		rest_of_text();
-	} else {
-		expr();
-	}
-	if (error) { return; }
-	k = cls(E.t);
-	if (k == K_RECORD || (k == K_ARRAY && cls(types[E.t].base) != K_CHAR)) { err(62); return; }
-	if (to_text && !is_number(E.t)) { err(26); return; }
-	if (k == K_ENUM || k == K_SET || k == K_PTR) { err(66); return; }
-	wide = tok == T_COLON;
-	if (tok == T_ASSIGN) { err(41); return; }       /* (":=" is read as a width and "=") */
-	if (k == K_STRING || k == K_ARRAY) {
-		string_address();
-		tmp = E.tmp;
-		if (!wide) {
-			drop(tmp);
-			jsr(RT_WSTR);
-			return;
-		}
-		push_ax(&l);
-		next();
-		whole(23);
-		pair(&l, RT_R);
-		drop(tmp);
-		jsr(RT_WSTRW);
-		return;
-	}
-	load();
-	if (k == K_REAL) {
-		jsr(RT_FPUSH);
-		if (!wide) {
-			const_to(RT_L, 18);
-			ax_const(0xffff);
-			out(RT_WREAL);
-			return;
-		}
-		next();
-		whole(23);
-		load();
-		if (tok == T_COLON) {
-			push_ax(&l);
-			next();
-			whole(23);
-			pair(&l, RT_L);
-		} else {
-			ax_to(RT_L);
-			ax_const(0xffff);
-		}
-		out(RT_WREAL);
-		return;
-	}
-	if (!wide) {
-		out(k == K_INT ? RT_WINT : k == K_CHAR ? RT_WCHR : RT_WBOOL);
-		return;
-	}
-	push_ax(&l);
-	next();
-	whole(23);
-	pair(&l, RT_R);
-	out(k == K_INT ? RT_WINTW : k == K_CHAR ? RT_WCHRW : RT_WBOOLW);
-}
-
-/* the word in hand is a device: read over it.  Its number + 1, or 0 */
-static u8 device(void) {
-	struct sym* s;
-	if (tok != T_ID) { return 0; }
-	s = tsym;
-	if (!s) { return 0; }
-	if (s->kind != S_DEV) { return 0; }
-	next();
-	if (tok == T_COMMA) { next(); } else if (tok != T_RPAR) { err(3); }
-	return (u8) (s->val + 1);
-}
-
-static void read_items(u8 end) {
-	struct opnd l;
-	u8 k, dev = D_CON + 1, d;
-	u8 any = 0;
-	if (tok == T_LPAR) {
-		next();
-		d = device();
-		if (d) { dev = d; }
-		any = !d || tok != T_RPAR;
-		if (!any) { next(); }
-	}
-	if (dev == D_CON + 1) {
-		jsr(RT_RDLINE);
-		if (end) { jsr(RT_NL); }
-	}
-	if (!any) { return; }
-	for (;;) {
-		a_variable(41);
-		if (error) { return; }
-		k = cls(E.t);
-		if (dev == D_KBD + 1) {
-			if (k != K_CHAR) { err(200); return; }
-			target(&l);
-			jsr(RT_RDKEY);
-			set(O_AX, TY_CHAR, 0);
-			store(&l);
-		} else {
-			if (k == K_STRING) {
-				address();
-				b2(0xa0, (u8) (types[E.t].hi));
-				b2(0x84, RT_L);
-				jsr(RT_RDSTR);
-			} else {
-				d = types[E.t].size == 1;
-				if (k != K_INT && k != K_CHAR && k != K_REAL) { err(66); return; }
-				address();
-				jsr(k == K_REAL ? RT_RDREAL : k == K_CHAR ? RT_RDCHR : d ? RT_RDBYTE : RT_RDINT);
-			}
-		}
-		if (tok != T_COMMA) { break; }
-		next();
-	}
-	close();
-}
-
-/* ---- the built-in procedures ---- */
-static void standard(u8 which) {
-	struct opnd l, l2;
-	u8 k, tmp;
-	u16 size;
-
-	switch (which) {
-	case P_WRITE:
-	case P_WRITELN:
-		if (tok == T_LPAR) {
-			next();
-			k = device();
-			if (!(k && tok == T_RPAR)) {
-				for (;;) {
-					item();
-					if (tok != T_COMMA) { break; }
-					next();
-				}
-			}
-			close();
-		}
-		if (which == P_WRITELN) { jsr(RT_NL); }
-		return;
-	case P_READ: read_items(0); return;
-	case P_READLN: read_items(1); return;
-	case P_HALT: b3(0x4c, RT_HALT); return;
-	case P_EXIT: chain(&exits); return;
-	case P_RANDOMIZE: jsr(RT_RANDOMIZE); return;
-	case P_CLRSCR: jsr(RT_P_CLRSCR); return;
-	case P_CLREOL: jsr(RT_P_CLREOL); return;
-	case P_LOWVIDEO:
-	case P_NORMVIDEO: return;
-	case P_NOTYET: err(200); return;
-	}
-	if (which >= P_FUNCTIONS) { err(41); return; }
-	need(T_LPAR, 4);
-	if (error) { return; }
-	switch (which) {
-	case P_STR:
-		to_text = 1;
-		item();
-		to_text = 0;
-		comma();
-		a_string();
-		if (error) { return; }
-		k = (u8) (types[E.t].hi);
-		address();
-		ax_to(RT_R);
-		b2(0xa9, k);
-		b2(0x85, RT_L);
-		jsr(RT_STREND);
-		break;
-	case P_VAL:
-		expr();
-		if (error) { return; }
-		if (cls(E.t) != K_STRING && cls(E.t) != K_CHAR) { err(33); return; }
-		string_address();
-		tmp = E.tmp;
-		push_ax(&l);
-		comma();
-		a_variable(27);
-		if (error) { return; }
-		k = (u8) (types[E.t].size);
-		if (!is_number(E.t) || k == 1) { err(27); return; }
-		address();
-		push_ax(&l);
-		comma();
-		a_variable(24);
-		if (error) { return; }
-		if (cls(E.t) != K_INT || types[E.t].size != 2) { err(24); return; }
-		address();
-		pull_to(RT_L);
-		pull_to(RT_R);
-		drop(tmp);
-		jsr(k == 2 ? RT_VALINT : RT_VALREAL);
-		break;
-	case P_DELETE:
-		a_string();
-		address();
-		push_ax(&l);
-		comma();
-		whole(23);
-		load();
-		push_ax(&l2);
-		comma();
-		whole(23);
-		pair(&l2, RT_R);
-		pull_to(RT_L);
-		jsr(RT_SDELETE);
-		break;
-	case P_INSERT:
-		expr();
-		if (error) { return; }
-		if (cls(E.t) != K_STRING && cls(E.t) != K_CHAR) { err(33); return; }
-		string_address();
-		tmp = E.tmp;
-		push_ax(&l);
-		comma();
-		a_string();
-		if (error) { return; }
-		k = (u8) (types[E.t].hi);
-		address();
-		push_ax(&l2);
-		comma();
-		whole(23);
-		pair(&l2, RT_R);
-		pull_to(RT_L);
-		b2(0xa0, k);
-		b2(0x84, RT_T);
-		jsr(RT_SINSERT);
-		drop(tmp);
-		break;
-	case P_NEW:
-	case P_MARK:
-		a_variable(28);
-		if (error) { return; }
-		if (cls(E.t) != K_PTR) { err(28); return; }
-		target(&l);
-		if (which == P_NEW) {
-			ax_const(types[types[l.t].base].size);
-			jsr(RT_NEW);
-		} else {
-			jsr(RT_MARK);
-		}
-		set(O_AX, l.t, 0);
-		store(&l);
-		break;
-	case P_DISPOSE:
-	case P_RELEASE:
-		expr();
-		if (error) { return; }
-		if (cls(E.t) != K_PTR) { err(28); return; }
-		size = types[types[E.t].base].size;
-		load();
-		if (which == P_DISPOSE) {
-			const_to(RT_R, size);
-			jsr(RT_DISPOSE);
-		} else {
-			jsr(RT_RELEASE);
-		}
-		break;
-	case P_FILLCHAR:
-	case P_MOVE:
-		a_variable(41);
-		if (error) { return; }
-		address();
-		push_ax(&l);
-		comma();
-		if (which == P_MOVE) {
-			a_variable(41);
-			if (error) { return; }
-			address();
-		} else {
-			whole(23);
-			load();
-		}
-		push_ax(&l2);
-		comma();
-		if (which == P_MOVE) {
-			whole(23);
-		} else {
-			expr();
-			if (cls(E.t) != K_INT && cls(E.t) != K_CHAR) { err(31); }
-		}
-		pair(&l2, RT_L);
-		pull_to(RT_R);
-		jsr(which == P_MOVE ? RT_MOVE : RT_FILLCHAR);
-		break;
-	case P_DELAY:
-		whole(23);
-		load();
-		jsr(RT_P_DELAY);
-		break;
-	case P_GOTOXY:
-		whole(23);
-		load();
-		push_ax(&l);
-		comma();
-		whole(23);
-		pair(&l, RT_R);
-		jsr(RT_P_GOTOXY);
-		break;
-	}
-	close();
-}
-
 /* ---- the statements ---- */
 static void if_(void) {
 	u16 no, end;
@@ -424,35 +68,6 @@ static void repeat_(void) {
 	patch(end, top);
 }
 
-/* a variable once more, whose address was put into a hidden one if it had to be computed */
-static void again(struct opnd* v) {
-	u8 t;
-	copy_opnd(&E, v);
-	if (E.k == O_ADR) {
-		t = E.t;
-		E.k = E.tmp;
-		E.tmp = 0;
-		E.t = TY_NIL;
-		load();
-		set(O_ADR, t, 0);
-	}
-}
-static void keep_address(struct opnd* v) {
-	struct opnd h;
-	u8 t = E.t;
-	if (E.k == O_IDX) { address(); }
-	copy_opnd(v, &E);
-	if (E.k != O_ADR) { return; }
-	address();
-	hidden(&h, TY_NIL);
-	set(O_AX, TY_NIL, 0);
-	store(&h);
-	v->k = O_ADR;
-	v->t = t;
-	v->tmp = h.k;
-	v->lev = h.lev;
-	v->v = h.v;
-}
 /* P2: where the variable is; for a global one nothing is done, and 0 is the answer */
 static u8 to_p2(struct opnd* v) {
 	if (v->k == O_GLOB) { return 0; }
@@ -650,16 +265,6 @@ static void with_(void) {
 	with_n = before;
 }
 
-void number_name(void) {                /* the number in hand as a name, for labels */
-	u16 v = (u16) tval;
-	u8 n = 5, i;
-	for (i = 5; i; ) {
-		i--;
-		tname[i] = (char) ('0' + (u8) (v % 10));
-		v /= 10;
-	}
-	tname_len = n;
-}
 static struct sym* a_label(void) {
 	struct sym* s;
 	if (tok == T_INT) { number_name(); } else if (tok != T_ID) { err(40); return 0; }
@@ -739,7 +344,9 @@ void statement(void) {
 			break;
 		case S_STD:
 			next();
-			standard((u8) s->val);
+			deeper(4);
+			do_standard((u8) s->val);
+			deep -= 4;
 			break;
 		default: err(41);
 		}
@@ -761,7 +368,7 @@ void statement(void) {
 	deep -= 4;
 }
 
-void compound(void) {                   /* begin ... end */
+ENTRY void compound(void) {                   /* begin ... end */
 	next();
 	for (;;) {
 		statement();
@@ -770,7 +377,7 @@ void compound(void) {                   /* begin ... end */
 	}
 	need(T_END, 1);
 }
-void statements_begin(void) {
+ENTRY void statements_begin(void) {
 	with_n = 0;
 	to_text = 0;
 	exits = 0;

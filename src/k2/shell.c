@@ -97,6 +97,8 @@ static void screen_start(void) {
 	u8 i;
 	u16 at;
 	POKE_MEMMAP(MMU_IO_CTRL, MMU_IO_PAGE_0);
+	for (at = 0xd900u; at != 0xdb00u; at += 8) { POKE(at, 0); }     /* no sprites, no picture */
+	POKE(VKY_BM0_CTRL, 0);
 	POKE(VKY_MSTR_CTRL_0, VKY_TEXT);
 	POKE(VKY_MSTR_CTRL_1, VKY_DBL_Y);
 	POKE(VKY_BRDR_CTRL, 0);
@@ -412,17 +414,39 @@ static const char* sentence(const u8* list, u8 n) {
 
 static void show_mistake(void) {
 	u16 line = PAR16(P_LINE);
-	u8 x;
+	u8 x, i;
 	clear();
 	x = say(LEFT, TOP, "Something is wrong in line ", YELLOW);
 	say_number(x, TOP, line, YELLOW);
 	if (line > 1) { show_source(line - 1, TOP + 3, 0, 0); }
 	show_source(line, TOP + 4, PAR8(P_COLUMN), 1);
+	if (PAR16(P_IN)) {                      /* in a file that this line asks for */
+		x = say(LEFT, TOP + 6, "In ", YELLOW);
+		for (i = 0; i != PEEK(RT_STRBUF); i++) {
+			put(x, TOP + 6, PEEK(RT_STRBUF + 1 + i), YELLOW);
+			x++;
+		}
+		x = say(x, TOP + 6, ", line ", YELLOW);
+		say_number(x, TOP + 6, PAR16(P_IN), YELLOW);
+	}
 	say(LEFT, TOP + 7, sentence(mistakes, PAR8(P_ERROR)), WHITE);
 	x = say(LEFT, TOP + 9, "(Turbo Pascal's error ", GREY);
 	x = say_number(x, TOP + 9, PAR8(P_ERROR), GREY);
 	say(x, TOP + 9, ")", GREY);
 	say(LEFT, BOTTOM - 1, "Any key: back", GREY);
+}
+
+static void set_folder(void) {          /* the program finds its files beside itself; RT_FOLDER lies in a block of its own */
+	u8 n = length_of(path), i = 0;
+	while (n && path[n - 1] != '/') { n--; }
+	if (n > 65) { n = 0; }
+	POKE_MEMMAP(SLOT_A000, RT_FARS);
+	POKE(RT_FOLDER + 0x8000u, n);
+	while (i != n) {
+		POKE(RT_FOLDER + 0x8001u + i, path[i]);
+		i++;
+	}
+	POKE_MEMMAP(SLOT_A000, 5);
 }
 
 static void run_it(void) {
@@ -439,6 +463,7 @@ static void run_it(void) {
 		key();
 		return;
 	}
+	set_folder();
 	say(LEFT, TOP + 1, "Compiling", GREY);
 	compile_it(0);
 	if (PAR8(P_ERROR)) {
@@ -458,21 +483,22 @@ static void run_it(void) {
 	go_run();
 	kernelReset();                          /* (the kernel's answers come here again) */
 	POKE(VKY_CRSR_CTRL, 0);
-	e = PEEK(RT_ERROR_CODE);
-	if (e == 0xc0) { x = say(LEFT, BOTTOM, "Stopped.  ", YELLOW); }
-	else if (!e) { x = say(LEFT, BOTTOM, "The program has ended.  ", GREY); }
+	e = PEEK(RT_ERROR_CODE);               /* (the screen still has the program's 16 colours) */
+	if (e == 0xc0) { x = say(LEFT, BOTTOM, "Stopped.  ", 0xe0); }
+	else if (!e) { x = say(LEFT, BOTTOM, "The program has ended.  ", 0x70); }
 	else {
 		line = PEEKW(RT_ERROR_AT);
 		compile_it(line);
-		clear_line(BOTTOM, WHITE);
-		x = say(LEFT, BOTTOM, "Line ", RED);
-		x = say_number(x, BOTTOM, PAR16(P_FOUND), RED);
-		x = say(x, BOTTOM, ": ", RED);
-		x = say(x, BOTTOM, sentence(accidents, PEEK(RT_ERROR_IO) ? 1 : e), RED);
+		clear_line(BOTTOM, 0xf0);
+		x = say(LEFT, BOTTOM, "Line ", 0xc0);
+		x = say_number(x, BOTTOM, PAR16(P_FOUND), 0xc0);
+		x = say(x, BOTTOM, ": ", 0xc0);
+		x = say(x, BOTTOM, sentence(PEEK(RT_ERROR_IO) ? troubles : accidents, e), 0xc0);
 		x += 2;
 	}
-	say(x, BOTTOM, "Any key: back", GREY);
+	say(x, BOTTOM, "Any key: back", 0x70);
 	key();
+	screen_start();
 }
 
 static u8 told(int argc, char* argv[]) {        /* the program that this one is to run: behind its own name */

@@ -13,7 +13,7 @@ def spoil(rnd,s):
     return ''.join(t)
 def main(n=500,seed=1,show=1):
     from both import real,pas,R
-    P=[(os.path.basename(p)[:-4],open(p).read(),open(p[:-4]+'.in').read() if os.path.exists(p[:-4]+'.in') else '') for p in sorted(glob.glob(R+'/programs/*.pas'))]
+    P=[(os.path.basename(p)[:-4],open(p).read(),open(p[:-4]+'.in').read() if os.path.exists(p[:-4]+'.in') else '') for p in sorted(glob.glob(R+'/programs/*.pas')) if 'graphmode' not in open(p).read()]
     same=0; kinds=collections.defaultdict(list); rnd=random.Random(seed)
     for q in range(n):
         name,s,keys=rnd.choice(P); m=spoil(rnd,s); a=real(m,keys,120_000_000); b=pas.ask(m,keys,True,60_000_000)

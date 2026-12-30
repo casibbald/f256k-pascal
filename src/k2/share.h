@@ -13,12 +13,19 @@
 #define P_MAIN          16              /* the program: where it begins, ends, and where its variables are */
 #define P_END           18
 #define P_DATA          20
+#define P_TEXT          0               /* for an included file: from where on to look for the end of the text; and back: where the file begins, block 0: nowhere */
+#define P_IN            22              /* not 0: the mistake is in this line of an included file; its name is in STRBUF then */
 
 /* blocks of 8 KB: places that Forge's editor does not need while it has a program; see docs/EDITOR.md.  Also in src/run/k2.s. */
 #define RUN_BLOCK       11              /* to 15: $2000 to $BFFF of a program that runs */
 #define SOURCE_BLOCK    32              /* the program's text, up to 64 KB, a 0 at the end */
-#define COMPILER_BLOCK  40              /* to 43 */
+#define COMPILER_BLOCK  40              /* to 42: what is always there, at $2000 */
+#define DECL_BLOCK      43              /* its parts that take turns at $8000, in the order of their numbers in compiler.c */
+#define STMT_BLOCK      52
+#define STD_BLOCK       53
+#define FUNC_BLOCK      54              /* only its lower half: the upper one is src/run/gfx.s.  55: src/run/far.s */
 #define WORDS_BLOCK     44              /* the words that the compiler knows from the beginning */
 #define NAMES_BLOCK     46
+#define SLOT_8000       0x000c
 #define SLOT_A000       0x000d
 #endif

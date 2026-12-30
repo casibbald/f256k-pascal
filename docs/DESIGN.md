@@ -17,21 +17,27 @@ Forge's plan for its Pascal decides the main things: the language of Turbo Pasca
 
 ## Memory on the K2
 
-`$0280` to `$1FFF` always stays. The rest changes between three parts (blocks of 8 KB):
+`$0280` to `$1FFF` always stays. The rest changes between the parts (blocks of 8 KB):
 
 | | Blocks | Size |
 | --- | --- | --- |
-| The run-time, which also leads from one part to another | 0, its end in 11 | 9 KB |
-| What one sees, in `pascal.pgz`: list, messages, the card | 1 to 5 | 8 KB |
-| The program that runs: `$2600` to `$BFFF` | 11 to 15 | 38 KB |
-| The program's text | 32 to 39 | 64 KB |
-| The compiler | 40 to 43 | 30 KB with its variables, and 2.4 KB of stack |
-| The words the compiler knows from the beginning | 44 | 1 KB |
-| Its names and types | 46 | 8 KB: room for about 200 names of one's own |
+| The run-time, which also leads from one part to another | 0 | 7 KB |
+| Its rest: `far.s` with the larger functions and the card, seen at `$2000` while it is called | 55 | 8 KB |
+| and `gfx.s` with pictures and sprites, at `$3000` | 54, upper half | 2 KB |
+| What one sees, in `pascal.pgz`: list, messages, the card | 1 to 5 | |
+| The program that runs: `$2000` to `$BFFF` | 11 to 15 | 40 KB |
+| Its picture and its sprites, or its files | 16 to 31, 46 | 136 KB |
+| The program's text, and included files behind it | 32 to 39 | 64 KB |
+| The compiler: what is always there, with its variables and stack | 40 to 42 | 24 KB |
+| its parts that take turns at `$8000` | 43, 52, 53, 54 (lower half) | 28 KB |
+| The words the compiler knows from the beginning | 44 | 2 KB |
+| Its names, about 200 of one's own | 46 | 8 KB |
 
 These places were chosen so that Forge's Editor can stay in memory beside it: [EDITOR.md](EDITOR.md).
 
-A program's code begins at `$2600`, its global variables end at `$BFFF`. Between them the stack grows upwards and the heap downwards.
+A program's code begins at `$2000`, its global variables end at `$BFFF`. Between them the stack grows upwards and the heap downwards.
+
+**The parts of the compiler.** `scan.c`, `names.c`, `gen.c` and `expr.c` are always there. `decl.c`, `stmt.c`, `std.c` and `func.c` lie at the same place in different blocks. `compiler.c` has the few calls that lead from one to another; `tools/check_parts.py` looks after every build whether anybody goes another way. `tests/stack.py` measures how deep it all gets.
 
 The 65C02's stack has only 256 bytes. When it gets full in deep recursion, `enter` puts it aside, and `leave` brings it back.
 
@@ -44,8 +50,10 @@ On purpose:
 - `mod` below zero. There `-5 mod 7` is 5 and `7 mod -2` is -1, which fits no rule. Here `a mod b` is always `a - (a div b) * b`: -5 and 1.
 - Arrays are checked, as above. All global variables begin as 0 or empty; there they are what lay in memory.
 - Zero is zero, also when a minus stands before it.
+- Files that are still open at the end are closed. Erasing a file that is not there is error 1, and `seek` in a closed one error 4; there both pass.
+- A mistake in an included file is told with the line in that file, not counted on from the program's.
 
-Because it is not there yet: files, `inline`, `external`, overlays, `absolute` with a number, `{$I file}`, `getmem`, `addr` and what else belongs to CP/M. The compiler then says so (numbers 200 and 201 are our own).
+Because it is not there: `inline`, `external`, overlays, `chain`, `execute` and what calls CP/M. The compiler then says so (numbers 200 to 202 are our own).
 
 Smaller limits: things can stand in one another less deeply, for instance 22 brackets or 22 `if ... begin`. Lines may have 255 letters instead of 127.
 
@@ -60,7 +68,7 @@ Left over:
 
 | | Cycles | |
 | --- | --- | --- |
-| Compiling | 23,000 a line | 270 lines a second |
+| Compiling | 24,200 a line | 260 lines a second |
 | `bubble.pas`: 8 numbers | 15,300 | 2.4 ms |
 | `primes.pas`: up to 200 | 97,800 | 16 ms |
 | `fibonacci.pas`, which calls itself 1200 times | 667,000 | 0.11 s |
@@ -87,6 +95,8 @@ Besides those that Prince of Persia and Gods for the K2 list:
 - `for (i = from; i != at; i++) { n++; to[n] = line[i]; }` read its first letter from anywhere. Written as `do ... while` it is right.
 - Comparisons of two signed 16-bit values in a chain of `? :` were sometimes wrong. Compare without a sign, after turning the highest bit.
 - `(u16) list[i].x` is misread when `list` is a macro with a cast in it. Put brackets round what is cast.
+- It writes no `.pgz` with parts that take turns: `scripts/deps.sh` adds that.
+- `if (a) { x = b ? f() : 0; }` with a pointer is refused; `(i16) list[i].x` is misread there too.
 - With a `startup` region of one's own, the loop that clears the memory jumps to the wrong place and clears everything up to `$FFFF`, the chips too: `-dNOBSSCLEAR`.
 
 And one of our own: an index that goes round beyond `$FFFF` is harmless on a 65C02, but some K2s have a 65816, where it comes out in the next 64 KB.

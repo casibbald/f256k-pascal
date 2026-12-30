@@ -3,7 +3,7 @@
 TURBO_FOLDER holds TURBO.COM, which you must own (tools/disks.py takes it from a disk image).  Prints what the program wrote, with what
 was typed, or "Error N, line L" when it does not compile, or "Run-time error NN" when it stops.  KEYS is a file with what is typed, line by
 line; PROGRAM.in is taken when there is one."""
-import os,re,shutil,sys,tempfile
+import glob,os,re,shutil,sys,tempfile
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from cpm import CPM
 CLEAN=lambda s: re.sub(r'[\x00-\x09\x0b-\x1f]','',s)
@@ -12,6 +12,7 @@ def ask(folder,source,keys='',lines=False,limit=400_000_000):
     with tempfile.TemporaryDirectory() as disk:
         for n in('TURBO.COM','TURBO.MSG','TURBO.OVR'):
             if os.path.exists(os.path.join(folder,n)): shutil.copy(os.path.join(folder,n),disk)
+        for p in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','programs','*.inc')): open(disk+'/'+os.path.basename(p).upper(),'wb').write(open(p,'rb').read().replace(b'\n',b'\r\n')+b'\x1a')
         with open(disk+'/TRY.PAS','w',newline='',encoding='latin1') as f: f.write(source.replace('\r','').replace('\n','\r\n')+'\x1a')
         s=CPM(disk,'TURBO.COM','NWTRY\rR'+keys.replace('\n','\r'),limit=limit).run()
     s=s[s.find('Compiling'):]; m=re.search(r'Error (\d+)',s)
