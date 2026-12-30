@@ -4,7 +4,7 @@
 
 u8 tok, tstr[256], treal[6];
 i16 tval;
-u8 error, mistake_col;
+u8 twide, error, mistake_col;
 u16 error_line, mistake_line, line;
 u8 opt_index, opt_range;                /* {$R-}, {$R+} */
 u8 opt_io;                              /* {$I-}, {$I+} */
@@ -180,19 +180,22 @@ static void number(void) {
 			at++;
 		}
 		tval = (i16) v;
+		twide = 0;
 		tok = T_INT;
 		return;
 	}
 	d = 0;                                  /* too large? */
 	while (letter(lin[at]) == 2) {
-		if (v > 3276) { d = 1; }
-		v = (u16) (v * 10 + (u8) (lin[at] - '0'));
-		if (v > 32767) { d = 1; }
+		if (v > 6553) { d = 1; }
+		n = (u8) (lin[at] - '0');
+		v = (u16) (v * 10 + n);
+		if (v < n) { d = 1; }
 		at++;
 	}
 	if ((lin[at] != '.' || lin[at + 1] == '.' || lin[at + 1] == ')') && upper(lin[at]) != 'E') {
 		if (d) { err(56); return; }
 		tval = (i16) v;
+		twide = v > 32767;
 		tok = T_INT;
 		return;
 	}
@@ -312,6 +315,7 @@ void next(void) {
 	case '-': tok = two('=', T_SUBTO, T_MINUS); return;
 	case '*': tok = two('=', T_MULTO, T_STAR); return;
 	case '/': tok = two('=', T_DIVTO, T_SLASH); return;
+	case '@': tok = T_AT; break;
 	case '=': tok = T_EQ; break;
 	case ')': tok = T_RPAR; break;
 	case '[': tok = T_LBRA; break;

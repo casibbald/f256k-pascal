@@ -17,7 +17,7 @@ The compiler reads the text once and writes machine code as it goes. It keeps na
 
 | | Used | Of |
 | --- | --- | --- |
-| The compiler | 39 KB | 52 KB, its variables and stack included |
+| The compiler | 41 KB | 52 KB, its variables and stack included |
 | Names and types | about 200 names of one's own | 8 KB |
 | A program with its data | | 40 KB |
 | The run-time | 7.0, 7.4 and 2.0 KB | 7.4, 8 and 4 KB |
@@ -36,9 +36,9 @@ In Forge's Editor, F5 or CTRL R. See [EDITOR.md](EDITOR.md).
 
 Files, include files, `getmem`, `mem[]`, colours and windows, pictures, sprites, sound, joystick, and finished programs as `.pgz`: [K2.md](K2.md). `inline`, overlays and what calls CP/M stay out.
 
-### 3. The small comforts of SuperPascal: the first half is done
+### 3. The small comforts of SuperPascal: most is done
 
-Done, in 2.4 KB of compiler and nothing in the run-time ([programs/find.pas](../programs/find.pas) shows most of it, [programs/comforts.pas](../programs/comforts.pas) all):
+Done, in 5 KB of compiler and 150 bytes of run-time ([programs/find.pas](../programs/find.pas) shows most of it, [programs/comforts.pas](../programs/comforts.pas) all):
 
 | | |
 | --- | --- |
@@ -52,6 +52,11 @@ Done, in 2.4 KB of compiler and nothing in the run-time ([programs/find.pas](../
 | `var` among the statements, `for var i := 1 to 10 do` | the name ends with its `begin ... end` or its loop |
 | `low`, `high`, `length` of an array | |
 | `string` alone | up to 255 letters, also for parameters and results |
+| `word` | 0 to 65535. When one of two numbers is a word, both are taken without a sign, and so is the result: `w - 1` is 65535 when `w` is 0 |
+| `@x`, `pointer`, `p + 3`, `p - q`, `inc(p)`, `p[i]`, `p < q` | a step is as long as what `p` points to, as in C. [programs/pointers.pas](../programs/pointers.pas) |
+| `pplace(x)` | a number or another pointer, taken as a pointer of that type |
+| `for x in a do`, `for var x in a do` | the things in an array or the letters of a string, which must be variables |
+| `peek`, `poke`, `peekw`, `pokew` | |
 | `const` parameters | for now they are copied like others, and may be changed |
 
 None of these words is reserved, so an older program may use `result` or `inc` for something of its own. As in Turbo Pascal, both sides of `and` and `or` are always worked out. Newer Pascals stop when the answer is known.
@@ -61,10 +66,9 @@ To come:
 | | |
 | --- | --- |
 | `array of integer` as a parameter, `const` parameters that are not copied | small |
-| `word`, `shortint`, `longint`, `cardinal` | `longint` needs routines of four bytes in the run-time |
+| `longint`, `cardinal` | need routines of four bytes in the run-time |
+| `shortint` | one byte with a sign: each place that reads a byte has to know it. `integer` does the same work |
 | Fixed point numbers, `Q8.8` and `Q12.12` | small, and what games want: far quicker than reals |
-| `for name in list do`, `x in [1, 2, 3]` for arrays and strings | small |
-| `peek`, `poke`, `peekw`, `pokew` | small |
 | `inttostr`, `strtoint`, `uppercase`, `trim`, `min`, `max`, `sign` and so on | some kilobytes of run-time: as a unit |
 | `{$IFDEF}` | small |
 | Texts with values in them | becomes a list of pieces, as `write` has already |
@@ -105,6 +109,10 @@ To come:
 - `ansistring` and `unicodestring`, dynamic arrays and interfaces that count who uses them: each works, but all together they take the run-time and the time that a game needs. Dynamic arrays may still come in step 7 if they are missed.
 - Regular expressions in the language: at most as a unit.
 - Optimising over the whole program, `{$UNROLL}` and register choices.
+
+## Compiling itself
+
+What that takes, with measurements: [SELFHOST.md](SELFHOST.md). In short: units, and nothing from steps 5 to 7.
 
 ## And the Rust compiler
 

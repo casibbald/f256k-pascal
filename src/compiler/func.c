@@ -85,7 +85,7 @@ ENTRY void function(u8 which) {
 		break;
 	case P_NOTYET: err(200); return;
 	}
-	need(T_LPAR, 4);
+	if (which != P_AT) { need(T_LPAR, 4); }
 	if (which == P_SIZEOF) {
 		at = here;
 		if (tok != T_ID) { err(41); return; }
@@ -104,7 +104,7 @@ ENTRY void function(u8 which) {
 		need(T_RPAR, 5);
 		return;
 	}
-	if (which == P_ADDR) {
+	if (which == P_ADDR || which == P_AT) {
 		if (tok != T_ID) { err(41); return; }
 		s = known();
 		if (!s) { return; }
@@ -116,6 +116,10 @@ ENTRY void function(u8 which) {
 			if (error) { return; }
 			address();
 			set(O_AX, TY_INT, 0);
+		}
+		if (which == P_AT) {
+			E.t = TY_NIL;
+			return;
 		}
 		need(T_RPAR, 5);
 		return;
@@ -137,7 +141,7 @@ ENTRY void function(u8 which) {
 		if (cls(k) == K_ARRAY) {
 			k = types[k].index;
 		} else if (cls(k) != K_STRING && (cls(k) < K_INT || cls(k) > K_ENUM)) { err(30); return; }
-		set(O_CONST, cls(k) == K_STRING ? TY_INT : host(k), (u16) (which == P_LOW ? types[k].lo : types[k].hi));
+		set(O_CONST, cls(k) == K_STRING ? TY_INT : whole_type(k), (u16) (which == P_LOW ? types[k].lo : types[k].hi));
 		need(T_RPAR, 5);
 		return;
 	}
@@ -168,8 +172,9 @@ ENTRY void function(u8 which) {
 			jsr(which == P_ABS ? RT_FABS : RT_SQR);
 			break;
 		}
-		E.t = TY_INT;
+		E.t = whole_type(E.t);
 		if (which == P_ABS) {
+			if (E.t == TY_WORD) { break; }
 			b2(0xe0, 0x80);
 			b2(0x90, 3);
 			jsr(RT_NEGATE);
@@ -184,6 +189,12 @@ ENTRY void function(u8 which) {
 		to_real();
 		jsr(which == P_ROUND ? RT_ROUND : RT_TRUNC);
 		set(O_AX, TY_INT, 0);
+		break;
+	case P_PEEK:
+	case P_PEEKW:
+		if (k != K_INT) { err(23); return; }
+		load();
+		set(O_ADR, which == P_PEEK ? TY_BYTE : TY_WORD, 0);
 		break;
 	case P_CHR:
 		if (k != K_INT) { err(23); return; }
@@ -236,7 +247,7 @@ ENTRY void function(u8 which) {
 			load();
 			add_ax(which == P_SUCC ? 1 : 0xffff);
 		}
-		if (k == K_INT) { E.t = TY_INT; }
+		if (k == K_INT) { E.t = whole_type(E.t); }
 		break;
 	case P_UPCASE:
 		if (!letters(E.t)) { err(44); return; }

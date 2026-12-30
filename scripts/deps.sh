@@ -37,3 +37,38 @@ grep -q "the parts that take turns" "$linker" || perl -0pi -e 's|(bool Linker::W
 			}
 $2|s' "$linker"
 grep -q "the parts that take turns" "$linker" || { echo "$linker: it does not look as it did" >&2; exit 1; }
+
+# It looks for functions that call themselves along every way through the program there is.  With a compiler, where nearly everything calls
+# everything, that takes hours.  Whom a function reaches at all can be told by visiting each one once, and the answer is the same.
+calls=third_party/oscar64/oscar64/GlobalAnalyzer.cpp
+grep -q "each one once" "$calls" || perl -0pi -e 's|(void GlobalAnalyzer::MarkRecursions\(void\)\n\{).*?\n\}\n|$1
+	ExpandingArray<Declaration*>	all, seen;		// each one once
+	for (int i = 0; i < mFunctions.Size(); i++)
+		all.Push(mFunctions[i]);
+	for (int i = 0; i < all.Size(); i++)
+	{
+		Declaration* root = all[i];
+		seen.SetSize(0);
+		seen.Push(root);
+		for (int j = 0; j < seen.Size(); j++)
+			for (int k = 0; k < seen[j]->mCalled.Size(); k++)
+			{
+				Declaration* to = seen[j]->mCalled[k];
+				if (to == root)
+					root->mFlags \|= DTF_FUNC_RECURSIVE;
+				else if (!(to->mFlags & DTF_FUNC_ANALYZING))
+				{
+					to->mFlags \|= DTF_FUNC_ANALYZING;
+					seen.Push(to);
+				}
+			}
+		for (int j = 0; j < seen.Size(); j++)
+		{
+			seen[j]->mFlags &= ~DTF_FUNC_ANALYZING;
+			if (!all.Contains(seen[j]))
+				all.Push(seen[j]);
+		}
+	}
+}
+|s' "$calls"
+grep -q "each one once" "$calls" || { echo "$calls: it does not look as it did" >&2; exit 1; }

@@ -4,7 +4,7 @@
 ; The fraction is between a half and one, so its first bit is always set; in its place stands the sign.
 ; Every result is cut off, not rounded, after 40 bits: Turbo Pascal does it so, and only thus do both print the same digits.
 
-        .export fld,fst,fpush,flit,i2f,i2push,fadd,fsub,fmul,fdiv,fcmp,fneg,fabs,trunc,round,int,frac,sqrt,sqr,exp,ln,sin,cos,arctan,tens
+        .export fld,fst,fpush,flit,i2f,i2push,u2f,u2push,fadd,fsub,fmul,fdiv,fcmp,fneg,fabs,trunc,round,int,frac,sqrt,sqr,exp,ln,sin,cos,arctan,tens
 
 fld:    sta P1                          ; from AX
         stx P1+1
@@ -116,13 +116,15 @@ fone:   lda #$81
         stz FS
         rts
 
+u2f:    stz FS                          ; the whole number AX, from 0 to 65535
+        bra i2fa
 i2f:    stz FS                          ; the whole number AX
         cpx #$80
-        bcc @a
+        bcc i2fa
         jsr negate
         ldy #$80
         sty FS
-@a:     sta FM+3
+i2fa:   sta FM+3
         stx FM+4
         stz FM
         stz FM+1
@@ -144,15 +146,23 @@ i2f:    stz FS                          ; the whole number AX
         bpl @e
 @d:     sty FAC
         rts
-i2push: pha                             ; the same, onto the stack; the one in hand stays
+u2push: ldy #1
+        bra i2pu
+i2push: ldy #0                          ; the same, onto the stack; the one in hand stays
+i2pu:   sty W2
+        pha
         ldy #6
 @a:     lda FAC,y
         sta T,y
         dey
         bpl @a
         pla
+        ldy W2
+        bne @u
         jsr i2f
-        jsr fpush
+        bra @p
+@u:     jsr u2f
+@p:     jsr fpush
         ldy #6
 @b:     lda T,y
         sta FAC,y

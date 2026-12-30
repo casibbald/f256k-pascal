@@ -85,7 +85,7 @@ static void out(u16 routine) {
 }
 static void item(void) {
 	struct opnd l;
-	u8 k, tmp, wide;
+	u8 k, tmp, wide, word;
 	if (tok == T_STR && !to_text && !ready) {       /* the most common: its letters behind the call */
 		u8 i, n;
 		n = tstr[0];
@@ -126,6 +126,7 @@ static void item(void) {
 		out(RT_WSTRW);
 		return;
 	}
+	word = E.t == TY_WORD;
 	load();
 	if (k == K_REAL) {
 		jsr(RT_FPUSH);
@@ -151,14 +152,14 @@ static void item(void) {
 		return;
 	}
 	if (!wide) {
-		out(k == K_INT ? RT_WINT : k == K_CHAR ? RT_WCHR : RT_WBOOL);
+		out(word ? RT_WUINT : k == K_INT ? RT_WINT : k == K_CHAR ? RT_WCHR : RT_WBOOL);
 		return;
 	}
 	push_ax(&l);
 	next();
 	whole(23);
 	pair(&l, RT_R);
-	out(k == K_INT ? RT_WINTW : k == K_CHAR ? RT_WCHRW : RT_WBOOLW);
+	out(word ? RT_WUINTW : k == K_INT ? RT_WINTW : k == K_CHAR ? RT_WCHRW : RT_WBOOLW);
 }
 
 /* the word in hand is a device: read over it.  Its number + 1, or 0 */
@@ -236,9 +237,10 @@ static void read_items(u8 end) {
 			} else {
 				d = types[E.t].size == 1;
 				if (k != K_INT && k != K_CHAR && k != K_REAL) { err(66); return; }
+				if (E.t == TY_WORD) { d = 2; }
 				address();
 				if (got) { file_to(RT_INF); }
-				jsr(k == K_REAL ? RT_RDREAL : k == K_CHAR ? RT_RDCHR : d ? RT_RDBYTE : RT_RDINT);
+				jsr(d == 2 ? RT_RDWORD : k == K_REAL ? RT_RDREAL : k == K_CHAR ? RT_RDCHR : d ? RT_RDBYTE : RT_RDINT);
 			}
 		}
 		if (tok != T_COMMA) {
@@ -369,7 +371,7 @@ static const u8 own_n[] = { 0, 0, 0, 3, 5, 4, 5, 4, 4, 1, 1, 0, 0, 1, 1, 4 };
 ENTRY void standard(u8 which) {
 	struct opnd l, l2;
 	u8 k, tmp;
-	u16 size;
+	u16 size, step;
 
 	switch (which) {
 	case P_WRITE:
@@ -404,8 +406,11 @@ ENTRY void standard(u8 which) {
 		a_variable(41);
 		if (error) { return; }
 		k = E.t;
-		if (cls(k) < K_INT || cls(k) > K_ENUM) { err(30); return; }
-		if (tok != T_COMMA && E.k == O_GLOB && !opt_range) {
+		step = 1;
+		if (cls(k) == K_PTR) {
+			step = types[types[k].base].size;
+		} else if (cls(k) < K_INT || cls(k) > K_ENUM) { err(30); return; }
+		if (tok != T_COMMA && E.k == O_GLOB && !opt_range && step == 1) {
 			size = E.v;
 			if (types[k].size == 1) {
 				b3(which == P_INC ? 0xee : 0xce, size);
@@ -427,13 +432,13 @@ ENTRY void standard(u8 which) {
 		target(&l);
 		again(&l2);
 		load();
-		E.t = TY_INT;
+		if (cls(k) != K_PTR && k != TY_WORD) { E.t = TY_INT; }
 		if (tok == T_COMMA) {
 			next();
 			apply(which == P_INC ? T_PLUS : T_MINUS);
-			if (cls(E.t) != K_INT) { err(23); return; }
+			if (cls(E.t) != K_INT && cls(E.t) != K_PTR) { err(23); return; }
 		} else {
-			add_ax(which == P_INC ? 1 : 0xffff);
+			add_ax((u16) (which == P_INC ? step : 0 - step));
 		}
 		if (cls(k) != K_INT) { E.t = k; }
 		conform(k);
@@ -498,6 +503,7 @@ ENTRY void standard(u8 which) {
 		if (error) { return; }
 		k = (u8) (types[E.t].size);
 		if (!is_number(E.t) || k == 1) { err(27); return; }
+		if (E.t == TY_WORD) { k = 3; }
 		address();
 		push_ax(&l);
 		comma();
@@ -508,7 +514,7 @@ ENTRY void standard(u8 which) {
 		pull_to(RT_L);
 		pull_to(RT_R);
 		drop(tmp);
-		jsr(k == 2 ? RT_VALINT : RT_VALREAL);
+		jsr(k == 3 ? RT_VALWORD : k == 2 ? RT_VALINT : RT_VALREAL);
 		break;
 	case P_DELETE:
 		a_string();
@@ -545,6 +551,18 @@ ENTRY void standard(u8 which) {
 		b2(0x84, RT_T);
 		jsr(RT_SINSERT);
 		drop(tmp);
+		break;
+	case P_POKE:
+	case P_POKEW:
+		whole(23);
+		load();
+		push_ax(&l);
+		l.t = which == P_POKE ? TY_BYTE : TY_WORD;
+		comma();
+		if (which == P_POKE) { expr(); } else { whole(23); }
+		if (cls(E.t) != K_INT && cls(E.t) != K_CHAR) { err(31); }
+		if (error) { return; }
+		store(&l);
 		break;
 	case P_NEW:
 	case P_MARK:

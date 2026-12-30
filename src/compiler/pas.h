@@ -14,6 +14,7 @@ enum {
 	T_EOF, T_ID, T_INT, T_REAL, T_STR, T_PLUS, T_MINUS, T_STAR, T_SLASH, T_EQ, T_NE, T_LT, T_GE, T_GT, T_LE,
 	T_LPAR, T_RPAR, T_LBRA, T_RBRA, T_COMMA, T_SEMI, T_COLON, T_ASSIGN, T_DOT, T_RANGE, T_CARET,
 	T_ADDTO, T_SUBTO, T_MULTO, T_DIVTO,     /* += and so on, in the order of T_PLUS */
+	T_AT,
 	T_BAD,
 	T_ABSOLUTE, T_AND, T_ARRAY, T_BEGIN, T_CASE, T_CONST, T_DIV, T_DO, T_DOWNTO, T_ELSE, T_END, T_EXTERNAL, T_FILE, T_FOR,
 	T_FORWARD, T_FUNCTION, T_GOTO, T_IF, T_IN, T_INLINE, T_LABEL, T_MOD, T_NIL, T_NOT, T_OF, T_OR, T_OVERLAY, T_PACKED,
@@ -79,6 +80,7 @@ extern struct opnd E;           /* what expr() found */
 /* ---- the state ---- */
 extern u8 tok, tstr[];
 extern i16 tval;
+extern u8 twide;                 /* tval is above 32767, and meant without a sign */
 extern u8 treal[6];
 extern u16 here;                /* where the next byte goes */
 extern u16 data_top;            /* the global variables lie from here up */

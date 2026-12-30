@@ -54,8 +54,8 @@ rt_error_code:  .byte 0         ; 0: ended well
 rt_error_io:    .byte 0         ; 1: it was reading that went wrong
 rt_error_at:    .word 0         ; the instruction
         .export far,iores,boot,rt_main,rt_codeend,rt_data,rt_top,rt_error_code,rt_error_io,rt_error_at,CODE,SP,DISP,P1,P2,R,L,T,TICK,STOPPED
-        .export run,halt,poll,enter,leave,leavestr,mul,div,mod,shl,shr,index,err90,range,new,dispose,mark,release,memavail
-        .export random,frandom,randomize,fillchar,move,pushval,copy,negate,push1,push2,swapr,forup,fordown,locadr,put1,put2,putr,count,inc1,inc2,dec1,dec2
+        .export run,halt,poll,enter,leave,leavestr,mul,div,mod,udiv,umod,shl,shr,index,err90,range,new,dispose,mark,release,memavail
+        .export random,frandom,randomize,fillchar,move,pushval,copy,negate,push1,push2,swapr,forup,fordown,uforup,ufordown,locadr,put1,put2,putr,count,inc1,inc2,dec1,dec2
 
 run:    ldx #$F7
         txs
@@ -523,6 +523,25 @@ divide: sta L                           ; AX / R, without signs
         rts
 @zero:  lda #$02
         jmp rterror
+udiv:   jsr udivide                     ; the same for numbers from 0 to 65535
+        lda QUOT
+        ldx QUOT+1
+        rts
+umod:   jsr udivide
+        lda REST
+        ldx REST+1
+        rts
+udivide: sta DIVN
+        stx DIVN+1
+        lda R
+        sta DIVD
+        ora R+1
+        beq @zero
+        lda R+1
+        sta DIVD+1
+        rts
+@zero:  lda #$02
+        jmp rterror
 div:    jsr divide
         lda QUOT
         ldx QUOT+1
@@ -715,6 +734,26 @@ forend: sta R+1
         sec
         rts
 @no:    clc
+        rts
+uforup: sta L                           ; the same for numbers from 0 to 65535
+        stx L+1
+        sec
+        lda R
+        sbc L
+        sta R
+        lda R+1
+        sbc L+1
+        bra ufend
+ufordown: sta L
+        stx L+1
+        sec
+        sbc R
+        sta R
+        txa
+        sbc R+1
+ufend:  sta R+1
+        lda L
+        ldx L+1
         rts
 locadr: clc                             ; P2 := AY behind what the DISP entry X says;  keeps what was in L and R
         adc 0,x

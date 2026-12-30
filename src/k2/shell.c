@@ -244,7 +244,7 @@ static u8 load(void) {
 }
 
 /* ---- the programs that are there ---- */
-#define MOST_NAMES      60
+#define MOST_NAMES      120
 #define NAME_ROOM       34
 static char names[MOST_NAMES][NAME_ROOM];
 static u8 where[MOST_NAMES];            /* in which of the folders */

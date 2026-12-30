@@ -46,7 +46,7 @@
 52 The first number must be the smaller one.
 53 This word belongs to Pascal itself.  Take another name.
 55 The text is not closed: a ' is missing in this line.
-56 This whole number is too large: 32767 is the most.
+56 This whole number is too large: 32767 is the most, or 65535 for a word.
 57 Something is wrong with this number.
 58 There must be a name here, which begins with a letter.
 60 There cannot be a number here.
@@ -73,6 +73,7 @@
 203 Break and continue belong inside a loop.
 204 Only a function can give something back with exit.
 205 A text begins and ends with the mark ', not with ".
+206 After in there must be an array or a string that is a variable.
 0 This is not right.
 --
 2 one cannot divide by zero.

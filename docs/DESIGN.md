@@ -99,6 +99,7 @@ Besides those that Prince of Persia and Gods for the K2 list:
 - Comparisons of two signed 16-bit values in a chain of `? :` were sometimes wrong. Compare without a sign, after turning the highest bit.
 - `(u16) list[i].x` is misread when `list` is a macro with a cast in it. Put brackets round what is cast.
 - `continue` in a `do ... while` goes back to the `do` and never asks whether to go on. In `for` and `while` it is right.
+- To find functions that call themselves it followed every way through the program. For this compiler that took half a minute, and with a few functions more it never ended. `scripts/deps.sh` puts in a search that visits each function once: 6 seconds, and the same bytes.
 - `inc` in `__asm` without a place becomes a wrong instruction. `lda #n` does it.
 - It writes no `.pgz` with parts that take turns: `scripts/deps.sh` adds that.
 - `if (a) { x = b ? f() : 0; }` with a pointer is refused; `(i16) list[i].x` is misread there too.

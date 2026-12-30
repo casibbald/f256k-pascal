@@ -9,6 +9,7 @@ u8 with_n;
 static u8 with_hit;                     /* 1 and up: known() found a field of this one */
 u8 ready;                        /* the first piece is read already */
 static void simple(void);
+static void point_on(struct opnd* l);
 
 /* ---- names ---- */
 struct sym* in_function;
@@ -60,6 +61,7 @@ static void index_into(i16 lo, i16 hi, u16 size, u8 element) {  /* E [ expressio
 	if (in == TY_INT && element == TY_CHAR && size == 1 && !lo && cls(E.t) != K_INT) { err(23); }
 	checks = opt_range;                     /* (an index too large is a mistake of its own) */
 	opt_range = 0;
+	if (E.t == TY_WORD && lo == -32767 - 1) { E.t = TY_INT; }       /* mem[] */
 	conform(in);
 	opt_range = checks;
 	if (E.k == O_CONST) {
@@ -140,7 +142,23 @@ static void index_into(i16 lo, i16 hi, u16 size, u8 element) {  /* E [ expressio
 	set(O_ADR, element, off);
 }
 
-static void parts(void) {               /* [..], .name and ^ behind a variable */
+static void further(void) {  /* pointer [ expression ] */
+	struct opnd l;
+	if (!types[E.t].base) { err(44); return; }
+	load();
+	copy_opnd(&l, &E);
+	push_ax(&l);
+	next();
+	deeper(6);
+	expr();
+	deep -= 6;
+	if (error) { return; }
+	point_on(&l);
+	set(O_ADR, types[l.t].base, 0);
+	need(T_RBRA, 9);
+}
+
+static void parts(void) {    /* [..], .name and ^ behind a variable */
 	struct type* t;
 	struct sym* f;
 	u8 k;
@@ -167,8 +185,11 @@ static void parts(void) {               /* [..], .name and ^ behind a variable *
 			next();
 			index_into(0, t->hi, 1, TY_CHAR);
 			need(T_RBRA, 9);
+		} else if (tok == T_LBRA && k == K_PTR) {       /* p[i]: so many further on */
+			further();
 		} else if (tok == T_CARET && k == K_PTR) {
 			k = t->base;
+			if (!k) { err(44); return; }
 			load();
 			set(O_ADR, k, 0);
 			next();
@@ -211,11 +232,20 @@ static u8 set_base(void) { return E.t == TY_SET ? E.lev : host(types[E.t].base);
 
 static void check_range(u8 t) {
 	struct type* p = &types[t];
-	if (!opt_range || (p->lo == -32767 - 1 && p->hi == 32767)) { return; }
+	i16 lo = p->lo, hi = p->hi;
+	if (E.k == O_CONST && E.t == TY_WORD && t != TY_WORD && E.v > 32767) { err(56); return; }
+	if (!opt_range) { return; }
+	if (t == TY_WORD) {                     /* (the check is one with signs) */
+		if (types[E.t].lo >= 0 || E.k == O_CONST) { return; }
+		hi = 32767;
+	} else {
+		if (E.t == TY_WORD && lo < 0) { lo = 0; }
+		if (lo == -32767 - 1 && hi == 32767) { return; }
+	}
 	load();
 	jsr(RT_RANGE);
-	w2((u16) p->lo);
-	w2((u16) p->hi);
+	w2((u16) lo);
+	w2((u16) hi);
 }
 
 void conform(u8 t) {
@@ -245,7 +275,7 @@ void conform(u8 t) {
 		check_range(t);
 		return;
 	case K_PTR:
-		if (E.t != t && E.t != TY_NIL) { err(44); }
+		if (E.t != t && E.t != TY_NIL && t != TY_NIL) { err(44); }
 		return;
 	case K_SET:
 		if (e != K_SET) { err(44); return; }
@@ -394,6 +424,9 @@ static void other_to_r(void) {
 	b2(0x84, RT_R + 1);
 }
 
+static u8 unsigned_;                    /* one of the two is a word, so both are taken as from 0 to 65535 */
+static void one_unsigned(struct opnd* l) { unsigned_ = l->t == TY_WORD || E.t == TY_WORD; }
+
 static u8 fold(u8 op, u16 a, u16 b) {   /* two constants; 0: leave it to the program */
 	u16 v;
 	switch (op) {
@@ -443,7 +476,9 @@ static void whole_op(u8 op, struct opnd* l) {
 		if (!m_b && !(m_k == 9 && m_v < 256)) { high_too(0x40); }
 		break;
 	default:
-		to = op == T_STAR ? RT_MUL : op == T_DIV ? RT_DIV : op == T_MOD ? RT_MOD : op == T_SHL ? RT_SHL : RT_SHR;
+		to = op == T_STAR ? RT_MUL : op == T_SHL ? RT_SHL : RT_SHR;
+		if (op == T_DIV) { to = unsigned_ ? RT_UDIV : RT_DIV; }
+		if (op == T_MOD) { to = unsigned_ ? RT_UMOD : RT_MOD; }
 		if (turned && op != T_STAR) {
 			if (m_k == 9) {
 				ax_to(RT_R);
@@ -459,6 +494,25 @@ static void whole_op(u8 op, struct opnd* l) {
 	E.k = O_AX;
 }
 
+/* Addresses: E things further than l, a pointer that waits */
+static void times(u8 t) {               /* E times the size of what a t points to */
+	u16 size = types[types[t].base].size;
+	if (size < 2) { return; }
+	if (E.k == O_CONST) {
+		E.v = (u16) (E.v * size);
+		return;
+	}
+	load();
+	const_to(RT_R, size);
+	jsr(RT_MUL);
+}
+static void point_on(struct opnd* l) {
+	if (cls(E.t) != K_INT) { err(23); return; }
+	times(l->t);
+	E.t = TY_INT;
+	whole_op(T_PLUS, l);
+}
+
 static void real_both(struct opnd* l) { /* the left one on the program's stack, the right one in hand */
 	to_real();
 	if (cls(l->t) != K_REAL) {
@@ -468,13 +522,32 @@ static void real_both(struct opnd* l) { /* the left one on the program's stack, 
 			b1(0x68);
 			b1(0xfa);
 		}
-		jsr(RT_I2PUSH);
+		jsr(l->t == TY_WORD ? RT_U2PUSH : RT_I2PUSH);
 	}
 }
 
 static void binary(u8 op, struct opnd* l) {
 	u8 a = cls(l->t), b = cls(E.t), numbers = is_number(l->t) && is_number(E.t), base;
 	if (error) { return; }
+	one_unsigned(l);
+	if (a == K_PTR && b == K_INT && (op == T_PLUS || op == T_MINUS)) {
+		times(l->t);
+		E.t = TY_INT;
+		whole_op(op, l);
+		E.t = l->t;
+		return;
+	}
+	if (a == K_PTR && l->t == E.t && op == T_MINUS) {       /* how many lie between them */
+		whole_op(op, l);
+		E.t = TY_INT;
+		base = types[l->t].base;
+		if (types[base].size > 1) {
+			load();
+			const_to(RT_R, types[base].size);
+			jsr(RT_DIV);
+		}
+		return;
+	}
 	if (!numbers) {
 		if (a == K_SET && b == K_SET) {
 			base = set_base();
@@ -505,7 +578,7 @@ static void binary(u8 op, struct opnd* l) {
 		return;
 	}
 	whole_op(op, l);
-	E.t = TY_INT;
+	E.t = unsigned_ ? TY_WORD : TY_INT;
 }
 
 void apply(u8 op) {
@@ -534,9 +607,15 @@ static void is_true(u8 branch) { set(O_COND, TY_BOOL, branch); }
 static void compare_whole(u8 op, struct opnd* l) {
 	u8 one = small(l) && small(&E), yes;
 	u16 a, b;
+	one_unsigned(l);
+	if (cls(E.t) == K_PTR) { unsigned_ = 1; }
 	if (l->k == O_CONST && E.k == O_CONST) {
 		a = l->v ^ 0x8000;              /* (so that they can be compared without a sign: that is what oscar64 gets right) */
 		b = E.v ^ 0x8000;
+		if (unsigned_) {
+			a = l->v;
+			b = E.v;
+		}
 		switch (op) {
 		case T_EQ: yes = a == b; break;
 		case T_NE: yes = a != b; break;
@@ -567,7 +646,7 @@ static void compare_whole(u8 op, struct opnd* l) {
 		return;
 	}
 	if (op == T_GT || op == T_LE) {         /* only "less" and "not less" are easy */
-		if (m_k == 9 && m_v != (one ? 255 : 32767)) {
+		if (m_k == 9 && m_v != (one ? 255 : unsigned_ ? 65535 : 32767)) {
 			m_v++;                  /* above 5: not less than 6 */
 			op = op == T_GT ? T_GE : T_LT;
 		} else {
@@ -583,6 +662,10 @@ static void compare_whole(u8 op, struct opnd* l) {
 	with_low(0xc0);
 	b1(0x8a);
 	with_high(0xe0);
+	if (unsigned_) {
+		is_true(op == T_LT ? 0x90 : 0xb0);
+		return;
+	}
 	b2(0x50, 2);
 	b2(0x49, 0x80);
 	is_true(op == T_LT ? 0x30 : 0x10);
@@ -650,7 +733,6 @@ static void compare(u8 op, struct opnd* l) {
 	if (cls(E.t) == K_ARRAY || cls(E.t) == K_RECORD) { err(62); return; }
 	if (a == K_PTR && b == K_PTR) {
 		if (l->t != E.t && l->t != TY_NIL && E.t != TY_NIL) { err(44); return; }
-		if (op != T_EQ && op != T_NE) { err(47); return; }
 	} else if (a != b || host(l->t) != host(E.t)) { err(44); return; }
 	compare_whole(op, l);
 }
@@ -716,7 +798,7 @@ static void factor(void) {
 	if (error) { return; }
 	switch (tok) {
 	case T_INT:
-		set(O_CONST, TY_INT, (u16) tval);
+		set(O_CONST, twide ? TY_WORD : TY_INT, (u16) tval);
 		next();
 		break;
 	case T_REAL:
@@ -734,6 +816,7 @@ static void factor(void) {
 		next();
 		expr();
 		need(T_RPAR, 5);
+		if (cls(E.t) == K_PTR) { parts(); }
 		break;
 	case T_PLUS:
 	case T_MINUS:
@@ -746,7 +829,9 @@ static void factor(void) {
 		if (k != K_INT && k != K_REAL) { err(25); break; }
 		if (!minus) { break; }
 		if (E.k == O_CONST) {
+			if (E.t == TY_WORD && E.v > 0x8000) { err(56); }
 			E.v = (u16) (0 - E.v);
+			E.t = TY_INT;
 			break;
 		}
 		load();
@@ -778,8 +863,14 @@ static void factor(void) {
 			b2(0x49, 0xff);
 			b1(0xaa);
 			b1(0x98);
-			E.t = TY_INT;
+			if (E.t != TY_WORD) { E.t = TY_INT; }
 		} else { err(47); }
+		break;
+	case T_AT:
+		next();
+		deeper(4);
+		do_function(P_AT);
+		deep -= 4;
 		break;
 	case T_LBRA:
 		set_of();
@@ -828,7 +919,7 @@ static void factor(void) {
 			deep -= 4;
 			break;
 		case S_TYPE:                    /* integer(x) */
-			if (!plain(s->type) || cls(s->type) == K_PTR) { err(30); break; }
+			if (!plain(s->type)) { err(30); break; }
 			next();
 			need(T_LPAR, 4);
 			expr();
@@ -836,6 +927,7 @@ static void factor(void) {
 			if (E.k != O_CONST) { load(); }
 			E.t = s->type;
 			need(T_RPAR, 5);
+			if (cls(E.t) == K_PTR) { parts(); }
 			break;
 		default: err(41);
 		}
@@ -1066,11 +1158,12 @@ void numbers(u8 what, u8 n) {
 /* ---- constants ---- */
 const u8 pi_bytes[6] = { 0x82, 0x21, 0xa2, 0xda, 0x0f, 0x49 };
 
-void whole_to_real(i16 v) {             /* into treal */
+void whole_to_real(i16 v, u8 wide) {
 	u16 n = (u16) v;
 	u8 e = 0x90, i;
 	for (i = 0; i != 6; i++) { treal[i] = 0; }
 	if (!n) { return; }
+	if (wide) { v = 0; }
 	if (v < 0) { n = (u16) (0 - n); }
 	while (n < 0x8000) {
 		n = (u16) (n << 1);
@@ -1096,7 +1189,7 @@ u8 constant(void) {
 	}
 	if (tok == T_CARET) { control_text(); }
 	if (tok == T_INT) {
-		t = TY_INT;
+		t = twide ? TY_WORD : TY_INT;
 	} else if (tok == T_REAL) {
 		t = TY_REAL;
 	} else if (tok == T_STR) {
@@ -1128,11 +1221,13 @@ u8 constant(void) {
 		t = TY_CHAR;
 		tval = tstr[1];
 	}
-	if (sign && t != TY_INT && t != TY_REAL) { err(25); }
+	if (sign && t != TY_INT && t != TY_REAL && t != TY_WORD) { err(25); }
 	if (minus) {
 		if (t == TY_REAL) {
 			if (treal[0]) { treal[5] ^= 0x80; }
 		} else {
+			if (t == TY_WORD && (u16) tval > 0x8000) { err(56); }
+			t = TY_INT;
 			tval = (i16) (0 - (u16) tval);
 		}
 	}

@@ -124,6 +124,74 @@ static u8 to_p2(struct opnd* v) {
 	return 1;
 }
 
+/* for v in a: the things in an array, or the letters of a string.  s: v is new, and becomes what they are */
+static void for_in(struct opnd* v, struct sym* s, u16 names) {
+	struct opnd p, n, l;                    /* where the next one is, and how many are left */
+	struct around a;
+	u8 t, k, off = 0;
+	u16 top, end, size;
+	next();
+	if (tok != T_ID) { err(206); return; }
+	a_variable(206);
+	if (error) { return; }
+	need(T_DO, 13);
+	t = E.t;
+	k = cls(t);
+	if (k == K_STRING) { off = 1; } else if (k != K_ARRAY) { err(206); return; }
+	address();
+	hidden(&p, TY_NIL);
+	set(O_AX, TY_NIL, 0);
+	store(&p);
+	if (off) {
+		copy_opnd(&E, &p);
+		load();
+		set(O_ADR, TY_BYTE, 0);
+	} else {
+		k = types[t].index;
+		set(O_CONST, TY_WORD, (u16) ((u16) types[k].hi - (u16) types[k].lo + 1));
+	}
+	hidden(&n, TY_WORD);
+	store(&n);
+	t = types[t].base;
+	size = types[t].size;
+	if (s) {
+		hidden(v, whole_type(t));
+		s->kind = S_VAR;
+		s->type = v->t;
+		s->val = v->v;
+	}
+	top = here;
+	copy_opnd(&E, &n);
+	load();
+	b2(0x86, RT_L);
+	b2(0x05, RT_L);
+	end = jump(0xf0);
+	again(v);
+	target(&l);
+	copy_opnd(&E, &p);
+	load();
+	set(O_ADR, t, off);
+	conform(l.t);
+	if (error) { return; }
+	store(&l);
+	copy_opnd(&E, &p);
+	load();
+	add_ax(size);
+	store(&p);
+	copy_opnd(&E, &n);
+	load();
+	add_ax(0xffff);
+	store(&n);
+	loop_in(&a);
+	statement();
+	chain_here(continues);
+	tick();
+	b3(0x4c, top);
+	patch(end, here);
+	loop_out(&a);
+	names_drop(names, 0);
+}
+
 static void for_(void) {
 	struct opnd v, l, h;
 	struct sym* s;
@@ -138,10 +206,14 @@ static void for_(void) {
 		if (error) { return; }
 		s = add(0, S_DEV, 0, 0);
 		next();
+		if (tok == T_IN) {
+			for_in(&v, s, names);
+			return;
+		}
 		need(T_ASSIGN, 7);
 		expr();
 		if (cls(E.t) < K_INT || cls(E.t) > K_ENUM) { err(30); return; }
-		hidden(&v, host(E.t));
+		hidden(&v, whole_type(E.t));
 		s->kind = S_VAR;
 		s->type = v.t;
 		s->val = v.v;
@@ -155,6 +227,11 @@ static void for_(void) {
 	next();
 	if (tok == T_LBRA || tok == T_DOT || tok == T_CARET) { err(30); return; }
 	variable(s);
+	if (tok == T_IN) {
+		keep_address(&v);
+		for_in(&v, 0, names);
+		return;
+	}
 	if (cls(E.t) < K_INT || cls(E.t) > K_ENUM) { err(30); return; }
 	one = types[E.t].size == 1;
 	keep_address(&v);
@@ -181,7 +258,7 @@ first:
 		b1(0x68);
 		b1(0xfa);
 	}
-	jsr(down ? RT_FORDOWN : RT_FORUP);
+	if (v.t == TY_WORD) { jsr(down ? RT_UFORDOWN : RT_UFORUP); } else { jsr(down ? RT_FORDOWN : RT_FORUP); }
 	none = jump(0x90);
 	if (to_p2(&v)) {
 		jsr(one ? RT_PUT1 : RT_PUT2);
@@ -237,6 +314,11 @@ first:
 	names_drop(names, 0);
 }
 
+static void case_value(u8 t) {
+	u8 c = constant();
+	if (host(c) != host(t)) { err(46); }
+	if (c == TY_WORD && t != TY_WORD) { err(56); }
+}
 static void case_(void) {
 	u8 t, one, k;
 	u16 body, no = 0, ends = 0, lo, n;
@@ -253,16 +335,16 @@ static void case_(void) {
 	for (;;) {
 		body = 0;
 		for (;;) {
-			if (host(constant()) != host(t)) { err(46); }
+			case_value(t);
 			if (error) { return; }
 			lo = (u16) tval;
 			next();
 			n = 1;
 			if (tok == T_RANGE) {
 				next();
-				if (host(constant()) != host(t)) { err(46); }
+				case_value(t);
 				n = (u16) ((u16) tval - lo + 1);
-				if (tval < (i16) lo) { n = 0; }
+				if (t == TY_WORD ? (u16) tval < lo : tval < (i16) lo) { n = 0; }
 				next();
 			}
 			if (n == 1) {

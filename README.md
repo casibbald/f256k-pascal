@@ -29,7 +29,7 @@ The real Turbo Pascal 3.00A runs here on a simulated Z80 with a small CP/M, so a
 | Those programs, with one word spoilt by chance | 97 to 98 of 100 give the same mistake in the same line; some are no mistake here any more |
 | Files of records, read and written in any order, and lines, boxes and circles | beside a model of them: no difference |
 | Programs made by chance, 100 to 300 lines each | of 6000, 5978 the same; 18 took too long to answer, 4 differ |
-| Programs made by chance with the newer things, beside Free Pascal | of 6000, none differs |
+| Programs made by chance with the newer things, beside Free Pascal | of 4000, none differs |
 | The compiler as the K2 runs it, beside the same C on this computer | no difference in several thousand programs |
 
 What is done differently on purpose, and what is left: [docs/DESIGN.md](docs/DESIGN.md).

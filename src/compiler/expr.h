@@ -11,7 +11,7 @@ void whole(u8 n);                       /* an expression that must be a whole nu
 void conform(u8 t);                     /* E is wanted as a t */
 void structured(u8 t);                  /* a variable of just this type; its address */
 u8 constant(void);                      /* its type; the value in tval, treal or tstr */
-void whole_to_real(i16 v);              /* into treal */
+void whole_to_real(i16 v, u8 wide);     /* into treal;  wide: v is without a sign */
 void rest_of_text(void);                /* an expression that begins with the string in tstr, behind which the next word is read already */
 void expr_begin(void);
 /* pieces that the built-in ones use too */

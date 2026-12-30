@@ -118,6 +118,7 @@ static u8 array_of(void) {              /* behind "[", or the comma in it */
 	i = type_spec();
 	if (error) { return 0; }
 	if (!ordinal(i)) { err(30); return 0; }
+	if (i == TY_WORD) { err(98); return 0; }
 	t = new_type(K_ARRAY, 0, 0, 0, 0);
 	if (tok == T_COMMA) {
 		e = array_of();
@@ -195,7 +196,7 @@ static u8 type_spec(void) {
 		k = type_spec();
 		if (error) { return 0; }
 		if (!ordinal(k)) { err(30); return 0; }
-		if (types[k].lo < 0 || types[k].hi > 255) { err(70); }
+		if (types[k].lo < 0 || types[k].hi > 255 || k == TY_WORD) { err(70); }
 		t = new_type(K_SET, k, 0, types[k].lo, types[k].hi);
 		types[t].size = (u16) ((types[k].hi >> 3) - (types[k].lo >> 3) + 1);
 		return t;
@@ -224,6 +225,7 @@ static u8 type_spec(void) {
 	k = constant();
 	if (error) { return 0; }
 	if (host(k) != host(t)) { err(44); return 0; }
+	if (t == TY_WORD || k == TY_WORD) { err(56); return 0; }
 	if (tval < lo) { err(52); return 0; }
 	k = new_type(cls(t), host(t), cls(t) == K_INT && (lo < 0 || tval > 255) ? 2 : 1, lo, tval);
 	next();
@@ -325,8 +327,8 @@ static void typed(u8 t) {               /* the value of a variable that has one 
 	case K_REAL:
 		c = constant();
 		if (error) { return; }
-		if (c == TY_INT) {
-			whole_to_real(tval);
+		if (c == TY_INT || c == TY_WORD) {
+			whole_to_real(tval, c == TY_WORD);
 			c = TY_REAL;
 		}
 		if (c != TY_REAL) { err(25); return; }
@@ -341,6 +343,7 @@ static void typed(u8 t) {               /* the value of a variable that has one 
 	c = constant();
 	if (error) { return; }
 	if (host(c) != host(t)) { err(44); return; }
+	if (c == TY_WORD && t != TY_WORD) { err(56); return; }
 	b1((u8) tval);
 	if (p->size == 2) { b1((u8) ((u16) tval >> 8)); }
 	next();
@@ -448,8 +451,8 @@ static void value_ends(u8 here_) {
 static u8 type_of_value(void) {         /* what a variable is that is made for E; 0: that cannot be */
 	u8 k = cls(E.t);
 	if (E.k == O_TEXT || k == K_STRING) { return TY_STR; }
-	if (k >= K_INT && k <= K_ENUM) { return host(E.t); }
-	if (E.t == TY_NIL || E.t == TY_SET || k == K_FILE || k == K_NONE) { return 0; }
+	if (k >= K_INT && k <= K_ENUM) { return whole_type(E.t); }
+	if (E.t == TY_SET || k == K_FILE || k == K_NONE) { return 0; }
 	return E.t;
 }
 

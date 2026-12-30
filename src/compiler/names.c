@@ -121,6 +121,8 @@ u8 host(u8 t) {
 	return p->kind >= K_INT && p->kind <= K_ENUM ? p->base : t;
 }
 
+u8 whole_type(u8 t) { return t == TY_WORD ? TY_WORD : host(t); }
+
 void number_name(void) {                /* the number in hand as a name, for labels */
 	u16 v = (u16) tval;
 	u8 n = 5, i;
@@ -162,7 +164,8 @@ void names_begin(void) {
 	new_type(K_SET, 0, 32, 0, 255);
 	new_type(K_FILE, 0, FILE_SIZE, 0, 0);
 	n = new_type(K_ARRAY, TY_BYTE, 0, 0, 0);        /* mem: all there is, from 0 to 65535 */
-	types[n].index = new_type(K_INT, TY_INT, 2, -32767 - 1, 32767);
+	types[n].index = TY_INT;
+	new_type(K_INT, TY_INT, 2, 0, -1);              /* word: from 0 to 65535 */
 	for (;;) {
 		c = word_byte(p);
 		if (!c) { return; }

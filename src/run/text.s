@@ -2,9 +2,9 @@
 ;
 ; A string is its length and then its letters.  Strings under way lie on the stack, 256 bytes for each, whatever their length.
 
-        .export wchr,wchrw,wint,wintw,wstr,wstrw,wbool,wboolw,wreal,wlit,nl,strbegin,strend
-        .export rdline,rdint,rdbyte,rdchr,rdstr,rdreal,rdkey,eoln,eof
-        .export spush,schr,scat,scatt,sasg,scmp,slen,scopy,spos,sdelete,sinsert,valint,valreal,schr1
+        .export wchr,wchrw,wint,wintw,wuint,wuintw,wstr,wstrw,wbool,wboolw,wreal,wlit,nl,strbegin,strend
+        .export rdline,rdint,rdword,rdbyte,rdchr,rdstr,rdreal,rdkey,eoln,eof
+        .export spush,schr,scat,scatt,sasg,scmp,slen,scopy,spos,sdelete,sinsert,valint,valword,valreal,schr1
         .export literal,sarr,scatc,spar,lchr,upper,setpar,setge
         .export setnew,setadd,setrange,setload,setstore,setin,setuni,setdif,setint,seteq,setle
 
@@ -115,6 +115,17 @@ wstrw:  pha                             ; the string at R in a field of AX
         bne @a
 @r:     rts
 
+wuint:  sta R                           ; from 0 to 65535
+        stx R+1
+        lda #0
+        tax
+wuintw: pha
+        phx
+        lda R
+        ldx R+1
+        clc
+        php
+        bra wia
 wint:   sta R
         stx R+1
         lda #0
@@ -125,9 +136,9 @@ wintw:  pha                             ; the whole number R in a field of AX
         ldx R+1
         cpx #$80
         php
-        bcc @a
+        bcc wia
         jsr negate
-@a:     ldy #0
+wia:    ldy #0
         sta DIVN
         stx DIVN+1
 @d:     lda #10
@@ -368,7 +379,9 @@ word3:  lda #<STRBUF
         lda #>STRBUF
         sta P3+1
         rts
-rdbyte: sta RES
+wide:   .byte 0                         ; $80: up to 65535
+rdbyte: stz wide
+        sta RES
         stx RES+1
         jsr word
         jsr toint
@@ -378,7 +391,11 @@ badread: lda #$10
 valb:   lda L
         sta (RES)
         rts
-rdint:  sta RES
+rdword: ldy #$80
+        bra rdi
+rdint:  ldy #0
+rdi:    sty wide
+        sta RES
         stx RES+1
         jsr word
         jsr toint
@@ -420,7 +437,11 @@ valargs: sta W
         lda W2
         pha
         rts
-valint: jsr valargs
+valword: ldy #$80
+        bra vai
+valint: ldy #0
+vai:    sty wide
+        jsr valargs
         lda (P3)
         beq valok                       ; (nothing: all stays as it is)
         jsr toint
@@ -510,7 +531,10 @@ toint:  stz L
         sta L+1
         iny
         lda L+1
-        bmi @bad                        ; more than 32767: the place behind it
+        bpl @fits
+        bit wide
+        bpl @bad                        ; more than 32767: the place behind it
+@fits:
         cpy W2
         beq @loop
         bcc @loop

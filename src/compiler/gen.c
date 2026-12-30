@@ -266,7 +266,7 @@ void drop(u8 tmp) {
 void to_real(void) {
 	if (cls(E.t) == K_INT) {
 		load();
-		jsr(RT_I2F);
+		jsr(E.t == TY_WORD ? RT_U2F : RT_I2F);
 		set(O_FAC, TY_REAL, 0);
 	} else {
 		load();
