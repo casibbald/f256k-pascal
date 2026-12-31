@@ -31,12 +31,18 @@ An earlier design (November 2026, in the PascalOS repository) described a demo o
 | Fast memory | 2 MB: blocks `$00-$3F`, `$100-$13F`, `$200-$23F`, `$300-$33F` of 8 KB | the wiki, the Core2x short specification |
 | Four memory tables | each maps the processor's 64 KB, in eight places of 8 KB. The specification has the upper two bits of a block's number for the first table only | short specification of 7 August 2025 |
 | Protection | none described. A program can change the tables itself | nothing found |
-| DDR3, 128 MB | not reachable. The wiki keeps a place for a window at `$200000-$9FFFFF`, marked as not yet there | the wiki |
+| DDR3, 128 MB | works on the board, with cores of others: [AExp-K2](https://github.com/mbrukner/AExp-K2), an Amiga, keeps its picture for HDMI in it. A program under Core2x does not reach it. The wiki keeps a place for a window at `$200000-$9FFFFF`, marked as not yet there | the wiki, AExp-K2 |
 | Card | SD, reached through SPI; FAT32 | k2lib, the emulator |
 
 **The core that a K2 comes with** gives 512 KB and is not a goal of its own. Whether a smaller PascalOS runs there as well is decided when it is seen how large the kernel gets.
 
-**The DDR3 is not planned with.** A kernel cannot reach it; that is up to whoever makes the core. If a window comes, it becomes a place to put whole programs or large pictures, 8 KB at a time, and nothing below has to change for that. Asking for one is worth a letter to Wildbits.
+**The DDR3 is not planned with.** A kernel cannot reach it; that is up to whoever makes the core. That it can be done is shown: AExp-K2 has the pins, the settings for AMD's memory controller, and a bridge to it as source, under the GPL 3 and only for the RevB0C board. What it is good for follows from what it is, quick for long pieces and slower for a single byte:
+
+| Good | Not good |
+| --- | --- |
+| whole programs put aside, large pictures and sounds, files kept in memory, undo | code that runs, variables, the stacks |
+
+The smallest thing that would do is that the DMA takes addresses in the window. The large heap copies through the DMA already, in one routine (`xfer`). Its variables have two bytes in steps of 32, which reach 2 MB and no further, so what lies in the DDR3 would be a second heap with larger steps. To be asked of whoever makes the core: does the DMA reach it, does it get in the way of the picture, how warm does the FPGA get, and on which boards.
 
 ## 4. What we take from where
 
@@ -170,3 +176,4 @@ Changes: our own compiler instead of Mad Pascal; Core2x instead of the core the 
 - [Core2x short specification, 7 August 2025](https://github.com/Nitrobotics/Wildbits/blob/main/Docs/F256K2x_Cores_Core2x_ShortFormSpec_Aug7th.pdf)
 - [The K2 emulator with Core2x](https://github.com/cc8b/wildbitsk2-emu)
 - [k2lib](https://github.com/cmassat/k2lib)
+- [AExp-K2](https://github.com/mbrukner/AExp-K2), read on 31 December 2026: `K2/README.md`, `K2/vhdl/avm_mig_bridge.vhd`, `K2/ip/DDR3_CTRL/mig_a.prj`
