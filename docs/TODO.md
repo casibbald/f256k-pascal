@@ -7,9 +7,11 @@ A K2 has 2 MB of fast memory. With the core it comes with, and the kernel for it
 - [ ] A kernel for Core2x that reads the card, starts a `.pgz` and gives a program its blocks of memory
 - [ ] Everything there is today, tried on it unchanged: the Editor, the compiler, all test programs
 - [ ] Find out which core is there: bit 7 of `$D6A7` on I/O page 0 is set on Core2x
-- [ ] 2 MB is 256 blocks of 8 KB, so a number of one byte is still enough. But on Core2x they are all memory, flash is elsewhere, and `$0002` and `$0003` say which quarter of the memory each of the eight places looks into. The run-time's `far.s` and the compiler's changing of blocks have to know that
+- [ ] Numbers of blocks need ten bits there: the first 512 KB are blocks `$00` to `$3F` as today, the others `$100` to `$13F`, `$200` to `$23F` and `$300` to `$33F`; `$40` to `$7F` stay the flash. The upper two bits go to `$0002` and `$0003`, and the short specification of August 2025 has them for the first of the four memory tables only. The run-time's `far.s` and the compiler's changing of blocks have to know that
 - [ ] Decide what a program does on a K2 with 512 KB when it uses something from this page. Proposal: the compiler makes the same program as today as long as nothing from here is used, so it runs on every K2; one that needs more says so in a sentence when it starts
 - [ ] The test that `k2emu --core1x` and `--core2x` both pass, for every change
+
+The K2 also has 128 MB of slower memory (DDR3). No core we know of lets a program reach it: the wiki calls it planned, with a place kept for a window at `$200000` to `$9FFFFF`. That is a matter of the core, not of the kernel, so nothing here counts on it.
 
 ## The language
 
