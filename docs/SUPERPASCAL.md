@@ -136,8 +136,7 @@ The libraries of SuperPascal have about 14,000 lines, among them vectors, collis
 - Generic types and procedures, by reading their text again for each type
 - Tuples, and several results of a function
 - Slices, `a[2:5]`, as a copy
-- `list` with values of different types: possible with a byte for the type of each, slow, and it needs the heap
-- Several things at a time: `parallel` and `channel`, taking turns at fixed places. Nothing truly runs at the same time on a K2
+- Several things at a time: `parallel` and simple channels, taking turns at fixed places. Nothing truly runs at the same time on a K2
 
 ## In another form
 
@@ -145,11 +144,9 @@ The libraries of SuperPascal have about 14,000 lines, among them vectors, collis
 - **Tile maps** as `ROW('####....')`: that is an array of strings with a constant value. It needs no language of its own.
 - **`OSPointer`** and the two modes belong to PascalOS. Until that exists, checked arrays do the same for a child's program.
 
-## Not on a K2 with 512 KB
+## Later, with 2 MB
 
-- `ansistring` and `unicodestring`, dynamic arrays and interfaces that count who uses them: each works, but all together they take the run-time and the time that a game needs. Dynamic arrays may still come in step 7 if they are missed.
-- Regular expressions in the language: at most as a unit.
-- Optimising over the whole program, `{$UNROLL}` and register choices.
+What does not fit in 512 KB waits until a kernel for the core Core2x gives a program all of the K2's 2 MB: `ansistring` and `unicodestring`, dynamic arrays, interfaces that count who uses them, lists with values of different types, channels that keep messages, regular expressions in the language, and optimising over the whole program. [TODO.md](TODO.md) has the list, with the reasons and the limits that can go up then.
 
 ## Compiling itself
 
