@@ -58,6 +58,7 @@ u16 even(u16 n);
 u8* store_in(u8 row);
 void words_out(void);
 #define from_store(s)   ((s)->link == 0xffff)   /* is it one of these?  Then n is its row, and ext where its parameters are */
+extern u16 names_first;
 void names_begin(void);
 u8 new_type(u8 kind, u8 base, u16 size, i16 lo, i16 hi);
 void number_name(void);                 /* the number in hand as a name, for labels */

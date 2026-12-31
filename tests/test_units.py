@@ -92,7 +92,10 @@ CASES=[ # what it is, the program, its units, what we want: what it writes, or (
  ('a method without a body in a unit','program p;\nuses a;\nbegin end.',{'a':B%('A','type t = record x: integer; procedure q end;','')},(73,2,'a.pas',1)),
  ('it calls nothing','program p; uses a;\nbegin\n  go\nend.',{'a':B%('A','procedure go;','\nprocedure go;\nvar p: procedure;\nbegin\n  p := nil;\n  p()\nend;')},'run 147 1 a.pas 6'),
  ('classes',SHAPE_USER.replace("fail('end')","i := 0"),{'shapes':SHAPES},'[25 13 17][-10 21 23]nothing21[16960 13 17]2~9~131'),
- ('private there',SHAPE_USER.replace("fail('end')","fail(3)"),{'shapes':SHAPES},(44,13,'',0))
+ ('private there',SHAPE_USER.replace("fail('end')","fail(3)"),{'shapes':SHAPES},(44,13,'',0)),
+ ('operators in a unit','program p; uses a;\ntype t = record a, b: vec end; var v: vec; w: t;\noperator * (p, q: vec): integer; begin Result := p.x * q.x end;\nbegin v := made(3) + made(4); write(v.x, (v + -made(2)).x, made(5) * v); w.a := v; w.b := w.a + v; write(w.b.x, v = w.a, v = w.b) end.',{'a':'unit a; interface type vec = record x: integer end; operator + (a, b: vec): vec; operator - (a: vec): vec; operator = (a, b: vec): boolean; function made(n: integer): vec;\nimplementation\nfunction made(n: integer): vec; begin Result.x := n end;\noperator + (a, b: vec): vec; begin Result.x := a.x + b.x end; operator - (a: vec): vec; begin Result.x := -a.x end;\noperator = (a, b: vec): boolean; begin Result := a.x = b.x end; end.'},'753514TRUEFALSE'),
+ ('two of one sign','program p; uses a;\nvar v: vec; r: row; begin v.x := 5; r[1] := v; r[2] := v + v; r := r + v; write(r[1].x, r[2].x) end.',{'a':'unit a; interface type vec = record x: integer end; row = array[1..2] of vec; operator + (a, b: vec): vec; operator + (a: row; b: vec): row;\nimplementation\noperator + (a, b: vec): vec; begin Result.x := a.x + b.x end;\noperator + (a: row; b: vec): row; begin Result[1] := a[1] + b; Result[2] := a[2] + b end; end.'},'1015'),
+ ('two of one sign, the bodies the other way round','program p; uses a;\nbegin end.',{'a':'unit a; interface type vec = record x: integer end; row = array[1..2] of vec; operator + (a, b: vec): vec; operator + (a: row; b: vec): row;\nimplementation\noperator + (a: row; b: vec): row; begin end;\noperator + (a, b: vec): vec; begin end; end.'},(207,1,'a.pas',3)),
 ]
 def main():
     old=pas.FILES; bad=0

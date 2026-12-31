@@ -1,66 +1,10 @@
-/* calls.c: procedures' parameters, in their headings and in calls. */
+/* calls.c: calls, and what is given with them.  Headings are in own.c. */
 #include "expr.h"
 #include "scan.h"
 #include "decl.h"
 
-/* ---- headings ---- */
-static u8 open_type(void) {             /* array of ..., behind "array": the same one each time, so that types can be compared by their number */
-	u8 e, i;
-	next();
-	need(T_OF, 15);
-	e = named_type();
-	if (error) { return 0; }
-	if (!types[e].size || cls(e) == K_FILE) { err(36); return 0; }
-	for (i = TY_FIRST; i != type_n; i++) {
-		if (types[i].kind == K_ARRAY && !types[i].size && types[i].base == e) { return i; }
-	}
-	i = new_type(K_ARRAY, e, 0, 0, 0);
-	types[i].index = TY_INT;
-	return i;
-}
-ENTRY void parameters_(struct sym* self) {
-	struct sym* s;
-	u8 n, k, t, c;
-	u16 to = params_size;                   /* (a method has something before them) */
-	if (tok == T_LPAR) {
-		do {
-			next();
-			k = S_VAR;
-			if (tok == T_VAR) {
-				k = S_REF;
-				next();
-			} else if (tok == T_CONST) {
-				k = S_CVAL;
-				next();
-			}
-			n = name_list(0, k, &s);
-			if (error) { return; }
-			self->n += n;
-			need(T_COLON, 2);
-			if (tok == T_ARRAY) {
-				t = open_type();
-				if (k == S_VAR) { k = S_CVAL; }         /* (not copied, so not to be changed) */
-			} else { t = named_type(); }
-			if (error) { return; }
-			c = cls(t);
-			if (k != S_REF && c == K_FILE) { err(67); return; }
-			if (k == S_CVAL && (c == K_STRING || c == K_ARRAY || c == K_RECORD)) { k = S_CREF; }
-			while (n) {
-				s->type = t;
-				s->kind = k;
-				s->val = to;
-				to += place_of(k, t);
-				s = follow(s);
-				n--;
-			}
-			next();
-		} while (tok == T_SEMI);
-		need(T_RPAR, 5);
-	}
-	params_size = to;
-}
-
 /* ---- calls ---- */
+u8 fresh;                               /* E is such an address.  Whoever puts anything on the stack before he uses it calls given_back once more */
 /* A const string is given by its address.  One that was only just worked out has none: it gets a place of its own among the variables of who calls, which
  * is used again by the next call. */
 #define MOST_TEMPS      6
@@ -101,9 +45,11 @@ static void open_argument(u8 t) {       /* the address of the array in E, and it
 	}
 	jsr(RT_PUSH2);
 }
+static void settled(void) { if (fresh && E.k == O_ADR && !error) { given_back_(E.t); } }
 static void const_argument(u8 t) {
 	u8 text = tok == T_STR || tok == T_CARET;
 	expr();
+	settled();
 	if (error) { return; }
 	if (open_array(t)) {
 		if (E.k > O_ADR) { err(44); return; }
@@ -150,6 +96,7 @@ static void argument(u8 kind, u8 t) {
 		return;
 	}
 	value_for(t);
+	settled();
 	if (error) { return; }
 	if (k == K_STRING) {
 		string_address();
@@ -206,9 +153,30 @@ static void arguments(struct heading* h) {
 	bytes = so_far;
 	need(T_RPAR, 5);
 }
-static void given_back(u8 t) {
+/* Arrays, records and sets: AX is the address of the function's own variable.  Its place on the stack is free already, but the bytes are still there; so they
+ * are copied, unless the statement ends here and takes them at once */
+ENTRY void given_back_(u8 t) {
+	struct opnd h;
 	u8 k = cls(t);
 	if (!t) { return; }
+	if (k == K_ARRAY || k == K_RECORD || k == K_SET) {
+		set(O_ADR, t, 0);
+		if (k == K_SET) {               /* (store would take it by the stack) */
+			hidden(&h, t);
+			variable_to(RT_R, &h);
+			const_to(RT_L, types[t].size);
+			jsr(RT_COPY);
+			copy_opnd(&E, &h);
+			return;
+		}
+		if (!fresh && (tok == T_SEMI || tok == T_END || tok == T_ELSE || tok == T_UNTIL)) {
+			fresh = 1;
+			return;
+		}
+		fresh = 0;
+		put_aside(t);
+		return;
+	}
 	set(k == K_REAL || k >= K_LONG ? O_FAC : k == K_STRING ? O_STK : O_AX, k == K_STRING ? TY_STR : t, 0);
 }
 ENTRY void call_(struct sym* s) {
@@ -222,7 +190,7 @@ ENTRY void call_(struct sym* s) {
 	arguments(&h);
 	go(to, slot);
 	temps = before;
-	given_back(h.gives);
+	given_back_(h.gives);
 }
 /* E is a variable with a procedure in it.  When it is nil, the program stops.  (The jump is behind the call: the 65C02 has no jsr of that kind.) */
 ENTRY void call_value_(void) {
@@ -254,7 +222,7 @@ ENTRY void call_value_(void) {
 	b3(0x6c, at);
 	label();
 	temps = before;
-	given_back(h.gives);
+	given_back_(h.gives);
 }
 /* The property f of the record E;  the word behind its name is in hand, and tells whether it gets a value.  A field: E is that.  By a method: E is what it
  * gives back, or a TY_NONE when it was written */
@@ -283,7 +251,7 @@ ENTRY void property_(struct sym* f) {
 			jsr(RT_PUSH2);
 			bytes = 0;
 			go(at, slot);
-			given_back(t);
+			given_back_(t);
 			return;
 		}
 	}

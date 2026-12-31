@@ -43,7 +43,7 @@ A program's code begins at `$2000`, its global variables end at `$BFFF`. Between
 
 **Names.** The built-in words have a table of their own in block 59, sorted by a small sum of their letters, and are never copied. Each name in block 46 has the number of its unit. `find` looks at who may see it: `sees[]` has a bit for every unit that is just being read. When a unit is done, `to_store` in `unit.c` copies what is in its interface to blocks 38 and 39, 34 bytes for the lists and then name behind name, and everything of it is cut off in block 46. `find` looks there last, and what it finds comes back in a small buffer, as a built-in word does. So nobody may keep a `struct sym*` while more than one word is read.
 
-**The parts of the compiler.** `scan.c`, `names.c`, `gen.c` and `expr.c` are always there. `decl.c`, `stmt.c`, `std.c` with `rare.c`, `func.c` with `logic.c`, `calls.c` with `whole.c`, `wide.c` with `defines.c` and `typed.c`, `asm.c` with `class.c` and `value.c`, and `unit.c` lie at the same place in different blocks. `compiler.c` has the few calls that lead from one to another. As each of them takes room where everything is always there, `asm.c` and `class.c` have one for all, `object_job`; `tools/check_parts.py` looks after every build whether anybody goes another way. `tests/stack.py` measures how deep it all gets.
+**The parts of the compiler.** `scan.c`, `names.c`, `gen.c` and `expr.c` are always there. `decl.c`, `stmt.c`, `std.c` with `rare.c`, `func.c` with `logic.c`, `calls.c` with `whole.c`, `wide.c` with `defines.c` and `typed.c`, `asm.c` with `class.c` and `value.c`, and `unit.c` with `own.c` lie at the same place in different blocks. `compiler.c` has the few calls that lead from one to another. As each of them takes room where everything is always there, `asm.c` and `class.c` have one for all, `object_job`; `tools/check_parts.py` looks after every build whether anybody goes another way. `tests/stack.py` measures how deep it all gets.
 
 **Parameters.** A `var` parameter is an address (`S_REF`), and so is a `const` one that is a text, an array or a record (`S_CREF`); other `const` ones are values (`S_CVAL`). `read_only` says of the variable read last whether it may be changed; a `^` ends that. A text that was only just worked out has no address, so `put_aside` in `calls.c` gives it a place among the variables of who calls, six at most, used again and again. An open array is a type with the size 0; behind its address on the stack stands its highest index, which `openix` in the run-time compares with.
 
@@ -52,6 +52,8 @@ A program's code begins at `$2000`, its global variables end at `$BFFF`. Between
 **Methods** are procedures whose `owner` is the record's type. What they belong to is pushed before the parameters, so these begin at 2 instead of 0. While a body is read, `self_t` and `self_lev` say of which record it is, and `known()` looks there after the procedure's own names and before all others.
 
 **Classes.** The variable is a pointer whose `lo` is 2, to a record of its own that nobody can name. That record has its ancestor in `base` and how many virtual methods there are in `lo`. An object begins with the address of its class's table: the ancestor's table, the size, then the methods, `destroy` the first (`src/run/objects.s`). The table is written where the class ends, and takes over the ancestor's entries; methods have stubs, so their addresses are known by then. `find_member` looks through the ancestors, so `with`, `Self` and a dot all see what is inherited. A property is a kind of name that leads to two others (`property_` in `calls.c`).
+
+**What a function gives back** when it is large lies in its own variables. `leave` keeps its address in AX, and the bytes are still there above the stack's pointer; the caller copies them before anything else is put on the stack (`given_back_`), or, when the statement ends right there, straight to where they belong. An operator is a procedure whose name is five signs nobody can write, with the numbers of the two types in it (`own.c`).
 
 **`try`** puts a note on the program's stack: where the last note was, both stacks, the frames, the block at `$A000`, and where to go on. `raise`, and every mistake of the run-time but RUN/STOP, takes them back from there and jumps. `finally` is code that stands once: before it, two hidden variables say whether something was raised, and after it that is raised again. That is why nothing may leave the first part by a jump.
 
@@ -127,6 +129,7 @@ A small array (up to 128 whole numbers, or 256 letters) is reached by the 65C02'
 - `test_long.py`: the run-time's routines for four bytes and fixed point, against Python.
 - `free_long.py`: programs by chance with them, beside Free Pascal and Python.
 - `free_classes.py`: programs by chance with classes, properties and exceptions, beside Free Pascal.
+- `free_own.py`: the same with operators and with functions that give back records, arrays and sets.
 - `test_asm.py`: every instruction of `asm ... end` against the run-time's assembler.
 - `speed.py`: how long the code of some programs is, and how many cycles they take.
 - `free_chance.py`: programs by chance with what Turbo Pascal 3 has not, beside Free Pascal, if `fpc` is there.
@@ -141,6 +144,7 @@ Besides those that Prince of Persia and Gods for the K2 list:
 - `continue` in a `do ... while` goes back to the `do` and never asks whether to go on. In `for` and `while` it is right.
 - To find functions that call themselves, and again to give the arguments their places, it followed every way through the program. For this compiler that never ended. `scripts/deps.sh` puts in searches that visit each function once: 10 seconds, and the same bytes where the old way does end.
 - `inc` in `__asm` without a place becomes a wrong instruction. `lda #n` does it.
+- A pointer worked out from a number that stands in the program (`names_at(2)`) becomes 0. From a variable it is right.
 - It writes no `.pgz` with parts that take turns: `scripts/deps.sh` adds that.
 - `if (a) { x = b ? f() : 0; }` with a pointer is refused; `(i16) list[i].x` is misread there too.
 - With a `startup` region of one's own, the loop that clears the memory jumps to the wrong place and clears everything up to `$FFFF`, the chips too: `-dNOBSSCLEAR`.

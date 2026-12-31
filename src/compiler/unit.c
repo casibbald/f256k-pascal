@@ -210,6 +210,8 @@ ENTRY void unit_alone(void) { unit_text(); }
 ENTRY void names_begin_(void) {
 	u8 i, n;
 	pool_n = 2;
+	names_first = 2;
+	own_heading = 0;
 	pool_top = POOL_BYTES;
 	known_n = 0;
 	only_unit = 255;

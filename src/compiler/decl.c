@@ -548,7 +548,7 @@ static void rest_of_heading(struct sym* self, u8 is_function) {         /* behin
 	t = named_type();
 	if (error) { return; }
 	k = cls(t);
-	if (k == K_ARRAY || k == K_RECORD || k == K_SET || k == K_FILE) { err(48); return; }
+	if (k == K_FILE) { err(48); return; }
 	self->type = t;
 	next();
 }
@@ -601,9 +601,15 @@ static void procedure(struct sym* outer, u8 is_function) {
 		}
 	}
 	next();
-	need_name();
+	own_heading = is_function == 2;
+	if (own_heading) {
+		if (own_begins()) { self = job_sym; } else { self = 0; }
+	} else {
+		need_name();
+		if (error) { return; }
+		self = find(0);
+	}
 	if (error) { return; }
-	self = find(0);
 	keep = 0;
 	params_size = 0;
 	if (self && self->kind == S_TYPE && lin[at] == '.') {   /* TVec2.Add */
@@ -672,7 +678,12 @@ static void procedure(struct sym* outer, u8 is_function) {
 		if (level > 8) { err(99); }
 		rest_of_heading(self, is_function);
 		n = self->n;
+		if (own_heading) {
+			job_sym = self;
+			own_named();
+		}
 	}
+	own_heading = 0;
 	need(T_SEMI, 1);
 	if (error) { return; }
 	if (word == W_INTERRUPT) {              /* called by the machine */
@@ -759,6 +770,10 @@ ENTRY void declarations(struct sym* self) {
 		case T_FUNCTION: procedure(self, 1); continue;
 		case T_OVERLAY: err(200); return;
 		case T_ID:
+			if (word == W_OPERATOR) {
+				procedure(self, 2);
+				continue;
+			}
 			if (word == W_CONSTRUCTOR || word == W_DESTRUCTOR) {
 				procedure(self, 0);
 				continue;
@@ -821,7 +836,7 @@ static void block(struct sym* self) {
 		}
 		set(O_LOC, self->type, self->ext);
 		E.lev = level;
-		load();
+		if (k == K_ARRAY || k == K_RECORD || k == K_SET) { address(); } else { load(); }
 	}
 	jsr(RT_LEAVE);
 	b1(f);

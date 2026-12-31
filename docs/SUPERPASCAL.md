@@ -120,9 +120,7 @@ Not there: `finalization`, `uses X in 'file'`. All of a unit gets into the progr
 
 The libraries of SuperPascal have about 14,000 lines, among them vectors, collisions, sorting and paths. How much of that compiles as it is, has to be tried.
 
-### 5. Objects
-
-Done ([programs/menu.pas](../programs/menu.pas) shows both):
+### 5. Objects: done
 
 **Procedures as values.** `type act = procedure(x: integer);` or `function(a, b: integer): boolean`. A variable of such a type gets a procedure by its name, `a := jump` or `a := @jump`, and `a(5)` calls it. They can be parameters, in arrays and records, and constants: `const menu: array[1..3] of act = (new_game, scores, leave);`.
 
@@ -156,9 +154,17 @@ Done ([programs/menu.pas](../programs/menu.pas) shows both):
 - Classes have names and stand outside of procedures. They can be in units.
 - Not there: methods of the class itself (`class function`), `interface` as a type, properties with an index.
 
-To come:
+**Functions that give back a record, an array or a set.** `function thrown(at, speed: vec): path;`. In the body `Result` is that variable: `Result.x := 3`, `Result[i] := at`. What comes back can be used at once: `thrown(a, b)[3].x`. Only files cannot be given back.
 
-- Overloading, also of `+` and the like for one's own types
+**Operators for one's own types.** [programs/vectors.pas](../programs/vectors.pas)
+
+- `operator + (a, b: vec): vec;`. Possible are `+ - * / div mod and or xor shl shr = <> < > <= >=`, and `-` with one parameter. One side at least is a record or an array; the other one can be a number as well.
+- `a += b` uses `+`. Without a `<>` of its own, `<>` is the opposite of `=`.
+- The parameters are as with `const`: they are not copied and cannot be changed.
+- They can be in units. When a unit has several for the same sign, the bodies come in the same order as the headings.
+- Each place in the program where such a value comes back in the middle of something keeps room for it: a vector of four bytes takes four bytes there. `v := f(x);` needs none.
+
+Not there: several procedures with one name that differ in their parameters.
 
 ### 6. Mistakes that are caught: done
 

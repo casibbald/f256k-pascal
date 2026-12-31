@@ -82,6 +82,7 @@
 #pragma code(last_code)
 #pragma data(last_data)
 #include "../compiler/unit.c"
+#include "../compiler/own.c"
 #pragma code(code)
 #pragma data(data)
 
@@ -105,7 +106,7 @@ __noinline void conform(u8 t) { VISIT(FUNC_BLOCK, conform_(t)); }
 __noinline void one_side(struct opnd* l, u8 or_) { VISIT(FUNC_BLOCK, one_side_(l, or_)); }
 __noinline void other_side(struct opnd* l, u8 or_) { VISIT(FUNC_BLOCK, other_side_(l, or_)); }
 __noinline void call(struct sym* s) { VISIT(CALL_BLOCK, call_(s)); }
-__noinline void parameters(struct sym* self) { VISIT(CALL_BLOCK, parameters_(self)); }
+__noinline void parameters(struct sym* self) { VISIT(LAST_BLOCK, parameters_(self)); }
 __noinline u8 same_heading(u8 t, u8 u) { u8 r; VISIT(OBJ_BLOCK, r = same_heading_(t, u)); return r; }
 __noinline u8 heading_spec(void) { u8 r; VISIT(OBJ_BLOCK, r = heading_spec_()); return r; }
 __noinline void call_value(void) { VISIT(CALL_BLOCK, call_value_()); }
@@ -113,6 +114,11 @@ __noinline void a_procedure(u8 t) { VISIT(OBJ_BLOCK, a_procedure_(t)); }
 __noinline void typed(u8 t) { VISIT(WIDE_BLOCK, typed_(t)); }
 __noinline u8 object_job(u8 job, u8 x, u8 y) { u8 r; VISIT(OBJ_BLOCK, r = object_job_(job, x, y)); return r; }
 __noinline u16 class_fields(u8 owner, u16 at) { u16 r; VISIT(DECL_BLOCK, r = class_fields_(owner, at)); return r; }
+__noinline void compare(u8 op, struct opnd* l) { VISIT(FUNC_BLOCK, compare_(op, l)); }
+__noinline void own_operator(u8 op, struct opnd* l) { VISIT(LAST_BLOCK, own_operator_(op, l)); }
+__noinline u8 own_begins(void) { u8 r; VISIT(LAST_BLOCK, r = own_begins_()); return r; }
+__noinline void own_named(void) { VISIT(LAST_BLOCK, own_named_()); }
+__noinline void given_back(u8 t) { VISIT(CALL_BLOCK, given_back_(t)); }
 __noinline void property(struct sym* f) { VISIT(CALL_BLOCK, property_(f)); }
 __noinline u8 alike(struct heading* a, struct heading* b) { u8 r; VISIT(OBJ_BLOCK, r = alike_(a, b)); return r; }
 __noinline void do_statement(void) { VISIT(STMT_BLOCK, statement()); }

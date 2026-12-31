@@ -92,6 +92,7 @@
 226 This property can only get a value with := .
 227 This property can only be written, not read.
 228 There is no virtual method of this name that could be replaced.
+229 An operator has a sign like +, one or two parameters and a result.
 219 One cannot leave a try with a finally this way.
 212 This else or endif has no ifdef before it.
 210 This unit is not on the card.

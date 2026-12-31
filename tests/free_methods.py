@@ -87,10 +87,11 @@ def program(seed):
     s=''.join(out)+'begin\n'+main+'end.\n'
     s='\n'.join(x if len(x)<230 else re.sub(r'(; |then |do | and )',r'\1\n',x) for x in s.split('\n'))
     return re.sub('\1(.*?)\2(.*?)\3',r'\1',s,flags=re.S).replace('{I}',''),re.sub('\1(.*?)\2(.*?)\3',r'\2',s,flags=re.S).replace('{I}','integer = smallint; ')
+MODE='delphi'
 def one(seed):
     ours,s=program(seed); d=tempfile.mkdtemp(); p=d+'/a.pas'
     open(p,'w').write('{$modeswitch advancedrecords}{$modeswitch result}{$R-}{$Q-}{$H-}{$B-}{$V-}\n'+s)
-    r=subprocess.run(['fpc','-Mdelphi','-Sc','-v0e','-o'+d+'/a',p],capture_output=True,text=True)
+    r=subprocess.run(['fpc','-M'+MODE,'-Sc','-v0e','-o'+d+'/a',p],capture_output=True,text=True)
     if r.returncode: return seed,ours,'FPC: '+r.stdout[-400:]
     try: x=subprocess.run([d+'/a'],capture_output=True,timeout=5)
     except subprocess.TimeoutExpired: return seed,ours,'never'

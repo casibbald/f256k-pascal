@@ -21,6 +21,7 @@ static struct sym result;               /* Result, as a variable */
 u8 self_t, self_lev, direct, starts_here;
 struct sym* self_method;
 struct sym* job_sym;
+static struct opnd had_sign;             /* stands for a left side that is not there */
 struct sym* find_member(u8 owner) {
 	struct sym* s;
 	while (owner) {
@@ -278,6 +279,17 @@ void condition(void) {
 }
 
 /* ---- two operands ---- */
+static u8 whole_thing(u8 t) {           /* an array or a record */
+	u8 k = cls(t);
+	return (k == K_ARRAY || k == K_RECORD) && !letters(t);
+}
+static void joined(u8 op, struct opnd* l) {
+	if (whole_thing(l->t) || whole_thing(E.t)) {
+		own_operator(op, l);
+	} else if (op >= T_EQ && op <= T_LE) {
+		compare(op, l);
+	} else { binary(op, l); }
+}
 static void aside(struct opnd* l) {     /* the left one waits */
 	u8 k = cls(E.t);
 	copy_opnd(l, &E);
@@ -288,7 +300,10 @@ static void aside(struct opnd* l) {     /* the left one waits */
 		l->t = TY_STR;
 		return;
 	}
-	if (k == K_ARRAY || k == K_RECORD) { err(62); return; }
+	if (whole_thing(E.t)) {                 /* (an operator of one's own: own.c) */
+		keep_address(l);
+		return;
+	}
 	if (E.k == O_CONST && k < K_LONG) { return; }
 	if (E.k == O_FAC && here == x_at && x_n == 9) { l->tmp = 9; }   /* a real just as it stands in the program: wide.c */
 	load();
@@ -329,7 +344,7 @@ void apply(u8 op) {
 	}
 	aside(&l);
 	expr();
-	binary(op, &l);
+	joined(op, &l);
 }
 
 /* what the comparison is when the two change places */
@@ -348,66 +363,6 @@ void by_order(u8 op) {
 	}
 }
 
-static void compare(u8 op, struct opnd* l) {
-	u8 a = cls(l->t), b = cls(E.t), base;
-	if (error) { return; }
-	if (is_number(l->t) && is_number(E.t)) {
-		if (a == K_INT && b == K_INT) {
-			compare_whole(op, l);
-			return;
-		}
-		wide(op, l);
-		return;
-	}
-	if (letters(l->t) && letters(E.t) && (a != K_CHAR || b != K_CHAR)) {
-		base = a != K_CHAR && l->v == here && (E.k == O_GLOB || E.k == O_LOC || E.k == O_TEXT) && !error;
-		if (base) {                     /* nothing happened meanwhile (as in pair) */
-			here -= 2;
-			ax_to(RT_R);
-		}
-		string_address();
-		if (a == K_CHAR) {
-			if (l->k == O_CONST) {
-				b2(0xa0, (u8) l->v);
-			} else {
-				pull_to(RT_R);
-				b2(0xa4, RT_R);
-			}
-			jsr(RT_LCHR);
-		} else {
-			if (!base) { pull_to(RT_R); }
-			drop(l->tmp);
-		}
-		drop(E.tmp);
-		jsr(RT_SCMP);
-		by_order(op);
-		return;
-	}
-	if (a == K_SET && b == K_SET) {
-		base = set_base();
-		if (base && l->lev && base != l->lev) { err(44); return; }
-		load();
-		switch (op) {
-		case T_EQ: jsr(RT_SETEQ); break;
-		case T_NE: jsr(RT_SETEQ); b2(0x49, 1); break;
-		case T_LE: jsr(RT_SETLE); break;
-		case T_GE: jsr(RT_SETGE); break;
-		default: err(47);
-		}
-		set(O_AX, TY_BOOL, 0);
-		return;
-	}
-	if (cls(E.t) == K_ARRAY || cls(E.t) == K_RECORD) { err(62); return; }
-	if (a == K_PTR && b == K_PTR) {
-		if (!pointers_fit(l->t)) {
-			base = E.t;
-			E.t = l->t;
-			if (!pointers_fit(base)) { err(44); return; }
-			E.t = base;
-		}
-	} else if (a != b || host(l->t) != host(E.t)) { err(44); return; }
-	compare_whole(op, l);
-}
 
 /* ---- the smallest pieces ---- */
 static void text_or_letter(void) {
@@ -487,7 +442,13 @@ void factor(void) {
 		factor();
 		k = cls(E.t);
 		if (error) { break; }
-		if (!is_number(E.t)) { err(25); break; }
+		if (!is_number(E.t)) {
+			if (minus) {
+				had_sign.k = O_LIST;
+				own_operator(T_MINUS, &had_sign);
+			} else { err(25); }
+			break;
+		}
 		if (minus) { negative(); }
 		break;
 	case T_NOT:
@@ -613,7 +574,7 @@ void factor(void) {
 		break;
 	default: err(41);
 	}
-	if ((tok == T_DOT || tok == T_CARET || tok == T_LBRA) && cls(E.t) == K_PTR) {
+	if ((tok == T_DOT || tok == T_CARET || tok == T_LBRA) && (cls(E.t) == K_PTR || whole_thing(E.t))) {
 		parts(0, 0);
 		if (called && !E.t && !first) { err(41); }
 	}
@@ -641,7 +602,7 @@ static void term(void) {
 		aside(&l);
 		next();
 		factor();
-		binary(op, &l);
+		joined(op, &l);
 	}
 }
 
@@ -689,7 +650,7 @@ static void simple(void) {
 			aside(&l);
 			next();
 			term();
-			binary(op, &l);
+			joined(op, &l);
 		}
 	}
 }
@@ -707,7 +668,7 @@ void expr(void) {
 		aside(&l);
 		next();
 		simple();
-		compare(op, &l);
+		joined(op, &l);
 	} else if (op == T_IN) {
 		if (!plain(E.t) || cls(E.t) == K_PTR) { err(31); return; }
 		base = host(E.t);

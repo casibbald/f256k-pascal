@@ -32,6 +32,11 @@ void typed(u8 t);
 void property(struct sym* f);
 struct heading;
 u16 class_fields(u8 owner, u16 at);
+void compare(u8 op, struct opnd* l);
+void own_operator(u8 op, struct opnd* l);
+u8 own_begins(void);
+void own_named(void);
+void given_back(u8 t);
 extern struct sym* job_sym;             /* what does not fit into a u8 for those below */
 extern u8 class_waits;
 /* the part of classes, exceptions and the assembler has one door, which saves room where everything is always there */
@@ -98,6 +103,11 @@ void calls_begin_(void);
 void property_(struct sym* f);
 u8 alike_(struct heading* a, struct heading* b);
 u16 class_fields_(u8 owner, u16 at);
+void compare_(u8 op, struct opnd* l);
+void own_operator_(u8 op, struct opnd* l);
+u8 own_begins_(void);
+void own_named_(void);
+void given_back_(u8 t);
 void typed_(u8 t);
 u8 same_heading_(u8 t, u8 u);
 u8 heading_spec_(void);
@@ -142,6 +152,11 @@ void other_side_(struct opnd* l, u8 or_);
 #define parameters_ parameters
 #define calls_begin_ calls_begin
 #define class_fields_ class_fields
+#define compare_ compare
+#define own_operator_ own_operator
+#define own_begins_ own_begins
+#define own_named_ own_named
+#define given_back_ given_back
 #define object_job_ object_job
 #define property_ property
 #define alike_ alike

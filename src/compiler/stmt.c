@@ -673,6 +673,7 @@ ENTRY void index_into_(i16 lo, i16 hi, u16 size, u8 element) {  /* E [ expressio
 
 void statement(void) {
 	struct sym* s = 0;
+	fresh = 0;
 	if (error) { return; }
 	deeper(4);
 	if (error) { return; }

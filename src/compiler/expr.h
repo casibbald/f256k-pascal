@@ -10,6 +10,7 @@ u8 open_array(u8 t);
 void open_high(void);                   /* the highest index of the open array read last: E */
 extern u8 called, self_t, self_lev;
 extern struct sym* self_method;
+extern u8 fresh;                        /* calls.c, given_back */
 extern u8 starts_here;                       /* a statement begins with this factor, so it may be a method that gives nothing back */
 void factor(void);
 extern u8 direct;                       /* the next call is not to look which method the object has: class.c */

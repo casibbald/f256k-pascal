@@ -38,7 +38,7 @@ ENTRY u8 heading_spec_(void) {          /* procedure(x: integer), function: real
 		need(T_COLON, 2);
 		gives = named_type();
 		i = cls(gives);
-		if (i == K_ARRAY || i == K_RECORD || i == K_SET || i == K_FILE) { err(48); }
+		if (i == K_FILE) { err(48); }
 		next();
 	}
 	params_size = outer;

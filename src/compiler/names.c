@@ -22,6 +22,7 @@ u8 sees[MOST_UNITS];
 static uint16_t pool_words[POOL_BYTES / 2];
 #define pool ((u8*) pool_words)
 #endif
+u16 names_first;                 /* where the first one is */
 u16 pool_n;                      /* 0 is never used */
 u16 pool_top;                    /* from here up: the units' own names, the newest first */
 u16 rows[32];

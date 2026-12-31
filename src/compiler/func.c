@@ -1,5 +1,6 @@
 /* func.c: the built-in functions. */
 #include "expr.h"
+#include "rare.h"
 
 static const u16 real_functions[] = { RT_ARCTAN, RT_COS, RT_EXP, RT_FRAC, RT_INT, RT_LN, RT_SIN, RT_SQRT };
 static const u8 real_which[] = { P_ARCTAN, P_COS, P_EXP, P_FRAC, P_INT, P_LN, P_SIN, P_SQRT };
@@ -338,4 +339,66 @@ ENTRY void function(u8 which) {
 	default: err(41);
 	}
 	need(T_RPAR, 5);
+}
+
+/* ---- comparisons: l op E ---- */
+ENTRY void compare_(u8 op, struct opnd* l) {
+	u8 a = cls(l->t), b = cls(E.t), base;
+	if (error) { return; }
+	if (is_number(l->t) && is_number(E.t)) {
+		if (a == K_INT && b == K_INT) {
+			compare_whole(op, l);
+			return;
+		}
+		wide(op, l);
+		return;
+	}
+	if (letters(l->t) && letters(E.t) && (a != K_CHAR || b != K_CHAR)) {
+		base = a != K_CHAR && l->v == here && (E.k == O_GLOB || E.k == O_LOC || E.k == O_TEXT) && !error;
+		if (base) {                     /* nothing happened meanwhile (as in pair) */
+			here -= 2;
+			ax_to(RT_R);
+		}
+		string_address();
+		if (a == K_CHAR) {
+			if (l->k == O_CONST) {
+				b2(0xa0, (u8) l->v);
+			} else {
+				pull_to(RT_R);
+				b2(0xa4, RT_R);
+			}
+			jsr(RT_LCHR);
+		} else {
+			if (!base) { pull_to(RT_R); }
+			drop(l->tmp);
+		}
+		drop(E.tmp);
+		jsr(RT_SCMP);
+		by_order(op);
+		return;
+	}
+	if (a == K_SET && b == K_SET) {
+		base = set_base();
+		if (base && l->lev && base != l->lev) { err(44); return; }
+		load();
+		switch (op) {
+		case T_EQ: jsr(RT_SETEQ); break;
+		case T_NE: jsr(RT_SETEQ); b2(0x49, 1); break;
+		case T_LE: jsr(RT_SETLE); break;
+		case T_GE: jsr(RT_SETGE); break;
+		default: err(47);
+		}
+		set(O_AX, TY_BOOL, 0);
+		return;
+	}
+	if (cls(E.t) == K_ARRAY || cls(E.t) == K_RECORD) { err(62); return; }
+	if (a == K_PTR && b == K_PTR) {
+		if (!pointers_fit(l->t)) {
+			base = E.t;
+			E.t = l->t;
+			if (!pointers_fit(base)) { err(44); return; }
+			E.t = base;
+		}
+	} else if (a != b || host(l->t) != host(E.t)) { err(44); return; }
+	compare_whole(op, l);
 }
