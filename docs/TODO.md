@@ -8,8 +8,9 @@ A K2 has 2 MB of fast memory. With the core it comes with, a program gets 512 KB
 - [x] The kernel of today starts on the emulated Core2x
 - [x] Everything there is today, tried on it unchanged: the Editor, the compiler, all test programs
 - [x] Find out which core is there: bit 7 of `$D6A7` on I/O page 0 is set on Core2x
-- [x] The kernel gives programs a memory table that reaches only the first 512 KB. The DMA reaches everything with any table, so the large heap uses that
-- [ ] On a real Core2x: does the DMA work at any time, or only while no picture is drawn? No page says so
+- [x] The kernel gives programs a memory table that reaches only the first 512 KB. With bit 3 of `$0000` the 65816 sees all of the SRAM without a table, so the large heap uses that
+- [x] On a real Core2x: does the DMA work at any time, or only while no picture is drawn? Only then, says the community, so the large heap does without it since 31 December. The emulator does not show it: there the DMA is done at once
+- [ ] Try the large heap on a real Core2x. Should its memory from `$080000` on not be found, the program takes 64 KB below as on today's core
 - [ ] For whole blocks, if they are needed: table 0, whose blocks have ten bits: the first 512 KB are `$00` to `$3F` as today, the others `$100` to `$13F`, `$200` to `$23F` and `$300` to `$33F`; `$40` to `$7F` stay the flash
 - [x] A program that uses nothing from this page stays the same and runs on every K2. One that uses the large heap runs there too, with 64 KB of it
 - [x] `tests/k2.sh` takes either core: `K2CORE=--core2x`
@@ -44,7 +45,7 @@ And with arrays that can grow:
 ## What the heap needs for that
 
 - [x] A heap outside the 40 KB. A place there has two bytes, in steps of 32. The pointers of today stay as they are
-- [x] A way to it: the DMA, and below 512 KB the processor, through two places of 8 KB. An assignment takes 1,800 cycles with the DMA and 3,100 without, putting two texts together 4,000 and 7,100
+- [x] A way to it: on Core2x the 65816's long addresses, otherwise two places of 8 KB. An assignment takes 2,100 cycles and 3,100, putting two texts together 5,800 and 8,400
 - [x] Putting free pieces together again, and a clear sentence when nothing is left
 
 ## Limits that can go up

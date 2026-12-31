@@ -42,7 +42,7 @@ An earlier design (November 2026, in the PascalOS repository) described a demo o
 | --- | --- |
 | whole programs put aside, large pictures and sounds, files kept in memory, undo | code that runs, variables, the stacks |
 
-The smallest thing that would do is that the DMA takes addresses in the window. The large heap copies through the DMA already, in one routine (`xfer`). Its variables have two bytes in steps of 32, which reach 2 MB and no further, so what lies in the DDR3 would be a second heap with larger steps. To be asked of whoever makes the core: does the DMA reach it, does it get in the way of the picture, how warm does the FPGA get, and on which boards.
+The smallest thing that would do is that the DMA takes addresses in the window. It runs only while no picture is drawn, which is right for large pieces and wrong for the large heap's small ones. That heap goes another way, and its variables have two bytes in steps of 32, which reach 2 MB and no further, so what lies in the DDR3 would be a second heap with larger steps. To be asked of whoever makes the core: does the DMA reach it, how many bytes in one pause of the picture, how warm does the FPGA get, and on which boards.
 
 ## 4. What we take from where
 

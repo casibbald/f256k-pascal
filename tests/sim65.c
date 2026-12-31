@@ -115,6 +115,15 @@ void sim_step(sim65* m) {
 		if (((v >> ((op >> 4) & 7)) & 1) == (op >> 7)) { m->pc = (uint16_t) (m->pc + d); }
 		return;
 	}
+	if (m->banks && (op == 0xb7 || op == 0x97) && m->mem[0xd6a7] & 128) {        /* the 65816 of a Core2x: lda [zp],y and sta [zp],y, with bit 3 of $0000 */
+		uint32_t to = (uint32_t) ZW(m->pc < 0x2000 ? rd(m, m->pc) : 0) + m->y + ((uint32_t) rd(m, (uint8_t) (rd(m, m->pc) + 2)) << 16);
+		if (!(m->mem[0] & 8) || m->pc >= 0x2000 || !(m->p & I) || to > 0x1fffff) { m->bad = 3; return; }
+		m->pc++;
+		m->cycles += 1;
+		if (op == 0xb7) { m->a = nz(m, *flat(m, to)); } else { *flat(m, to) = m->a; }
+		return;
+	}
+	if (m->banks && m->mem[0] & 8 && m->mem[0xd6a7] & 128 && m->pc >= 0x2000) { m->bad = 3; return; }
 	if ((op & 0x0f) == 0x07) {              /* RMB, SMB */
 		ea = NEXT; v = (uint8_t) (1 << ((op >> 4) & 7));
 		wr(m, ea, op & 0x80 ? rd(m, ea) | v : rd(m, ea) & ~v);

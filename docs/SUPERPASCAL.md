@@ -243,15 +243,15 @@ On the K2 of today the heap takes blocks 16 to 23 or 24 to 31, when the program 
 
 An array has at most 32,767 things and 65,519 bytes. A place that is not there stops the program with 90 (index), always, whatever `{$R-}` says.
 
-It is much slower than an array with a size, because every access goes through the large heap. In cycles, with the DMA and without:
+It is much slower than an array with a size, because every access goes through the large heap. In cycles, with the core Core2x and with today's (Core2x also has twice as many in a second):
 
 | | Array that can grow | With a size |
 | --- | --- | --- |
-| `j := a[3]` | 970, 1,530 | 16 |
-| `a[3] := j` | 1,900, 2,780 | 16 |
-| `inc(a[3])` | 3,100, 4,550 | 8 |
-| `push(a, i)`, `i := pop(a)`, with 50 in it | 5,600 and 4,400, 8,300 and 6,900 | |
-| `insert(i, a, 0)`, `delete(a, 0, 1)`, with 50 in it | 34,000 and 8,600, 63,000 and 17,000 | |
+| `j := a[3]` | 1,040, 1,530 | 16 |
+| `a[3] := j` | 2,060, 2,780 | 16 |
+| `inc(a[3])` | 3,350, 4,570 | 8 |
+| `push(a, i)`, `i := pop(a)`, with 50 in it | 5,900 and 5,000, 8,000 and 6,900 | |
+| `insert(i, a, 0)`, `delete(a, 0, 1)`, with 50 in it | 45,000 and 13,000, 62,000 and 18,000 | |
 
 So what a game asks for in every picture belongs in an array with a size.
 

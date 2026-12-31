@@ -1413,3 +1413,15 @@ randomize: jsr p_time
         eor SEED+2
         sta SEED+2
         jmp step
+copy_flat: lda 0                        ; for "xfer" in heap.s: W bytes from HS to HD with addresses of 24 bits.  Y is 0, and no interrupt may come
+        ora #8
+        sta 0
+@l:     .byte $B7,$74                   ; lda [HS],y
+        .byte $97,$77                   ; sta [HD],y
+        iny
+        cpy W
+        bne @l
+        lda 0
+        and #$F7
+        sta 0
+        rts

@@ -12,8 +12,9 @@
 ;     2  how many variables have it
 ;     1  1: an array, which has eight more bytes before its things: how large one is, and where the table of what must be let go in it is (0: nothing)
 ;     4  the length;  6: of an array, how many things;      in a free one: the next free one of this size,  6: and the one before
-; A program cannot see what is above 512 KB, the kernel's tables do not lead there.  The K2's DMA does.  Everything goes through "xfer": should there be a
-; better way one day, only that changes.
+; What is above 512 KB the kernel's tables do not lead to.  But bit 3 of $0000 lets the 65816 see all of the SRAM with addresses of 24 bits, lda [HS],y.  Then no
+; table is used at all, so the copying itself (copy_flat in core.s) is done by what lies in block 0, which looks the same either way.  The K2's DMA would be shorter,
+; but on the real machine it waits for the end of the picture, sixty times a second.  Everything goes through "xfer".
         .export H_BLOCK,heap_end
         .export H_DUP,H_DROP,H_SET,H_STR,H_CHR,H_PUSH,H_CAT,H_CMP,H_LEN,H_CHAR,H_SETC,H_COPY,H_POS,H_DEL,H_INS,H_SLEN
         .export H_ENTER,H_LEAVE,H_UNWIND,H_CLASS,H_REC,H_OBJ,H_WFIRST,H_WNEXT,H_WMORE,H_AVAIL,H_RASG,H_APP
@@ -33,7 +34,6 @@ HN      = $7A                   ; how many
 HX      = $7C
 HJOB    = $7D
 HT      = $7E
-DMA     = $DF00
 SETUP   = 152                   ; the mistake: there is no more room
 
         .org $2000
@@ -210,7 +210,7 @@ xfer:   lda HN
         lda HS+2
         ora HD+2
         cmp #8
-        bcs dma
+        bcs long
         lda SLOT4
         pha
         lda SLOT5
@@ -293,29 +293,27 @@ seen:   lda HS+1,x                      ; in which block
         asl
         ora W+1
         rts
-dma:    lda #1
-        sta DMA
-        ldx #2
-@a:     lda HS,x
-        sta DMA+4,x
-        lda HD,x
-        sta DMA+8,x
-        dex
-        bpl @a
-        lda HN
-        sta DMA+12
-        lda HN+1
-        sta DMA+13
-        stz DMA+14
-        lda #$81
-        sta DMA
-        nop
-        nop
-        nop
-@w:     bit DMA+1
-        bmi @w
-        stz DMA
-        rts
+long:   stz W                           ; 256 at a time, and no interrupt in between, for its code would not be there
+@page:  lda HN+1
+        beq @last
+        jsr @some
+        inc HS+1
+        bne @a
+        inc HS+2
+@a:     inc HD+1
+        bne @b
+        inc HD+2
+@b:     dec HN+1
+        bra @page
+@last:  lda HN
+        beq @r
+        sta W
+@some:  ldy #0
+        php
+        sei
+        jsr copy_flat
+        plp
+@r:     rts
 
 ; ---- two bytes of the program's, at P1 ----
 view:   lda SLOT4                       ; P1 is changed so that it can be seen
@@ -590,6 +588,23 @@ setup:  ldx #39
         sta hp_top
         lda $D6A7                       ; is it a Core2x?
         bpl @small
+        lda #<mark_                     ; and is there memory from $080000 on?  (An early description of it has the flash there)
+        ldy #>mark_
+        ldx #0
+        jsr here_
+        ldx #3
+        jsr @high
+        lda #<hp_two
+        ldy #>hp_two
+        jsr here_
+        ldx #0
+        jsr @high
+        lda hp_two
+        cmp mark_
+        bne @small
+        lda hp_two+1
+        cmp mark_+1
+        bne @small
         lda #$40                        ; from 512 KB on, three times 512 KB
 @b:     pha
         sta HB+1
@@ -600,6 +615,14 @@ setup:  ldx #39
         clc
         adc #$40
         bne @b
+        rts
+@high:  stz HS,x
+        stz HS+1,x
+        lda #8
+        sta HS+2,x
+        lda #2
+        jsr count1
+        ldx #3
         rts
 @small: lda #16
         sta hp_top
@@ -644,6 +667,7 @@ setup:  ldx #39
         cmp #0
         rts
 
+mark_:  .byte $4B,$32
 ; ---- who has it ----
 h_dup:  ldy HX                          ; one more has the piece AX
         beq @r
