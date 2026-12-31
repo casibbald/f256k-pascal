@@ -58,8 +58,8 @@ rt_error_at:    .word 0         ; the instruction
 rt_error_block: .byte 0         ; and the block it is in, 0: not in one of these:
 rt_far_low:     .byte 38        ; code of units, seen at $A000 while it runs: in the blocks from here to 37,
 rt_far_pic:     .byte 0         ; and in so many from 16 on
-        .export far,iores,boot,rt_main,rt_codeend,rt_data,rt_top,rt_error_code,rt_error_io,rt_error_at,rt_error_block,rt_far_low,rt_far_pic,farcall,CODE,SP,DISP,P1,P2,R,L,LH,T,TICK,STOPPED
-        .export run,halt,poll,enter,leave,leavestr,mul,div,mod,udiv,umod,shl,shr,index,indexb,openix,addhw,err90,range,new,dispose,mark,release,memavail
+        .export far,iores,boot,rt_main,rt_codeend,rt_data,rt_top,rt_error_code,rt_error_io,rt_error_at,rt_error_block,rt_far_low,rt_far_pic,farcall,CODE,SP,DISP,P1,P2,R,L,LH,T,TICK,OUTSTR,STOPPED
+        .export run,halt,poll,enter,leave,leavestr,mul,div,mod,udiv,umod,shl,shr,index,indexb,openix,addhw,err90,rterror,range,new,dispose,mark,release,memavail
         .export random,frandom,randomize,fillchar,move,pushval,copy,negate,push1,push2,swapr,far,lld,lst,lpush,i2lpush,u2lpush,i2l,u2l,lbin,qmul,qdiv,forup,fordown,uforup,ufordown,locadr,put1,put2,putr,count,inc1,inc2,dec1,dec2
 
 run:    ldx #$F7

@@ -21,7 +21,7 @@ static u8 open_type(void) {             /* array of ..., behind "array": the sam
 ENTRY void parameters_(struct sym* self) {
 	struct sym* s;
 	u8 n, k, t, c;
-	u16 to = 0;
+	u16 to = params_size;                   /* (a method has something before them) */
 	if (tok == T_LPAR) {
 		do {
 			next();
@@ -149,8 +149,7 @@ static void argument(u8 kind, u8 t) {
 		const_argument(t);
 		return;
 	}
-	expr();
-	conform(t);
+	value_for(t);
 	if (error) { return; }
 	if (k == K_STRING) {
 		string_address();
@@ -175,46 +174,72 @@ static void argument(u8 kind, u8 t) {
 		jsr(y->size == 1 ? RT_PUSH1 : RT_PUSH2);
 	}
 }
-ENTRY void call_(struct sym* s) {
-	struct sym* p = follow(s);
-	u8 n = s->n, k = s->type, row = 0, kind, t, before = temps;
-	u16 to = s->val, at = 0;
-	u8* w;
-	if (from_store(s)) {
-		row = n;
-		at = s->ext;
-		w = store_in(row);
-		n = w[at];
-		words_out();
-		at++;
-	}
-	if (n) {
-		need(T_LPAR, 4);
-		for (;;) {
-			deeper(6);
-			if (at) {
-				w = store_in(row) + at;
-				kind = w[0];
-				t = w[1];
-				words_out();
-				at += 2;
-			} else {
-				kind = p->kind;
-				t = p->type;
-				p = follow(p);
-			}
-			argument(kind, t);
-			deep -= 6;
-			if (error) { return; }
-			n--;
-			if (!n) { break; }
-			need(T_COMMA, 3);
+static void arguments(struct heading* h) {
+	u8 n = h->n;
+	if (!n) {
+		if (tok == T_LPAR) {            /* also with nothing in the brackets */
+			next();
+			need(T_RPAR, 5);
 		}
-		need(T_RPAR, 5);
+		return;
 	}
+	need(T_LPAR, 4);
+	for (;;) {
+		deeper(6);
+		param(h);
+		argument(p_kind, p_type);
+		deep -= 6;
+		if (error) { return; }
+		n--;
+		if (!n) { break; }
+		need(T_COMMA, 3);
+	}
+	need(T_RPAR, 5);
+}
+static void given_back(u8 t) {
+	u8 k = cls(t);
+	if (!t) { return; }
+	set(k == K_REAL || k >= K_LONG ? O_FAC : k == K_STRING ? O_STK : O_AX, k == K_STRING ? TY_STR : t, 0);
+}
+ENTRY void call_(struct sym* s) {
+	struct heading h;
+	u8 before = temps;
+	u16 to = s->val;
+	heading_of(&h, s);
+	arguments(&h);
 	jsr(to);
 	temps = before;
-	if (!k) { return; }
-	n = cls(k);
-	set(n == K_REAL || n >= K_LONG ? O_FAC : n == K_STRING ? O_STK : O_AX, n == K_STRING ? TY_STR : k, 0);
+	given_back(h.gives);
+}
+/* E is a variable with a procedure in it.  When it is nil, the program stops.  (The jump is behind the call: the 65C02 has no jsr of that kind.) */
+ENTRY void call_value_(void) {
+	struct heading h;
+	struct opnd l;
+	u8 before = temps;
+	u16 at = E.v;
+	heading_type(&h, E.t);
+	l.k = E.k;
+	if (l.k != O_GLOB) {
+		load();
+		b2(0xe0, 0);
+	} else { b3(0xad, at + 1); }
+	b2(0xd0, 5);
+	b2(0xa9, 147);
+	jsr(RT_RTERROR);
+	label();
+	if (l.k != O_GLOB) {
+		push_ax(&l);
+		l.k = O_AX;
+	}
+	arguments(&h);
+	if (l.k != O_GLOB) {
+		at = RT_P1;
+		pull_to(RT_P1);
+	}
+	jsr((u16) (here + 5));
+	b2(0x80, 3);
+	b3(0x6c, at);
+	label();
+	temps = before;
+	given_back(h.gives);
 }

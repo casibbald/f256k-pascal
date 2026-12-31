@@ -24,6 +24,11 @@ void binary(u8 op, struct opnd* l);     /* l op E */
 void conform(u8 t);
 void call(struct sym* s);
 void parameters(struct sym* self);
+u8 same_heading(u8 t, u8 u);            /* two types of procedures */
+u8 heading_spec(void);
+void call_value(void);
+void a_procedure(u8 t);
+void typed(u8 t);
 void calls_begin(void);
 void defines_begin(void);
 void one_side(struct opnd* l, u8 or_);
@@ -63,6 +68,11 @@ void conform_(u8 t);
 void call_(struct sym* s);
 void parameters_(struct sym* self);
 void calls_begin_(void);
+void typed_(u8 t);
+u8 same_heading_(u8 t, u8 u);
+u8 heading_spec_(void);
+void call_value_(void);
+void a_procedure_(u8 t);
 void defines_begin_(void);
 void one_side_(struct opnd* l, u8 or_);
 void other_side_(struct opnd* l, u8 or_);
@@ -101,6 +111,11 @@ void other_side_(struct opnd* l, u8 or_);
 #define call_ call
 #define parameters_ parameters
 #define calls_begin_ calls_begin
+#define typed_ typed
+#define same_heading_ same_heading
+#define heading_spec_ heading_spec
+#define call_value_ call_value
+#define a_procedure_ a_procedure
 #define defines_begin_ defines_begin
 #define one_side_ one_side
 #define other_side_ other_side

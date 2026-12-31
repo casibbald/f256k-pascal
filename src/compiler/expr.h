@@ -8,11 +8,18 @@ extern u8 read_only, open_lev, withs_fixed[];
 extern u16 open_at;
 u8 open_array(u8 t);
 void open_high(void);                   /* the highest index of the open array read last: E */
+extern u8 called, self_t, self_lev;
+void call_known(struct sym* s);         /* the same, or a method whose record is not named */
 void call(struct sym* s);               /* a procedure or function of the program; its name is read already */
 void function(u8 which);                /* a built-in one */
 void condition(void);
 void whole(u8 n);                       /* an expression that must be a whole number, else mistake n */
 void conform(u8 t);                     /* E is wanted as a t */
+void value_for(u8 t);                   /* an expression that is wanted as a t */
+u8 a_heading(u8 t);                     /* a type such as procedure(x: integer): a pointer whose lo is 1 (calls.c) */
+u8 gives_back(u8 t);                    /* and what a function of that type gives back, 0: it is a procedure */
+void call_or_not(void);
+u8 pointers_fit(u8 t);                  /* E, a pointer, as a t */
 void structured(u8 t);                  /* a variable of just this type; its address */
 u8 constant(void);                      /* its type; the value in tval, treal or tstr */
 void rest_of_text(void);                /* an expression that begins with the string in tstr, behind which the next word is read already */

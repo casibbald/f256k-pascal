@@ -7,4 +7,5 @@ void statement(void);
 void compound(void);
 void standard(u8 which);                /* a built-in procedure */
 void statements_begin(void);
+void text_with_values(void);
 #endif

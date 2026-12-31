@@ -93,6 +93,7 @@ extern u16 thigh;                       /* the upper half of tval */
 extern u8 tlong;                        /* TY_LONG or TY_CARD if it needs that, else 0 */
 extern u8 twide;                 /* tval is above 32767, and meant without a sign */
 extern u8 treal[6];
+extern u8 mixed;                        /* the string in hand goes on with a value: scan.c */
 extern u16 here;                /* where the next byte goes */
 extern u16 data_top;            /* the global variables lie from here up */
 extern u8 error;                /* Turbo Pascal's number */
@@ -117,6 +118,7 @@ extern u16 code_main;
 void do_compound(void);
 void do_statements_begin(void);
 void do_standard(u8 which);
+void do_text_with_values(void);
 void do_function(u8 which);
 void do_declare_here(void);
 void do_declarations(struct sym* self);
@@ -127,6 +129,8 @@ void do_unit_alone(void);
 #define do_compound compound
 #define do_statements_begin statements_begin
 #define do_standard standard
+#define do_text_with_values text_with_values
+void text_with_values(void);
 #define do_function function
 #define do_declare_here declare_here
 #define do_declarations declarations

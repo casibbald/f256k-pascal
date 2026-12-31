@@ -109,7 +109,7 @@ ENTRY void function(u8 which) {
 		if (tok != T_ID) { err(41); return; }
 		s = known();
 		if (!s) { return; }
-		if (s->kind == S_PROC) {        /* (one that is only announced has a jump there) */
+		if (s->kind == S_PROC && !s->owner) {        /* (one that is only announced has a jump there) */
 			next();
 			set(O_CONST, TY_INT, s->val);
 		} else {

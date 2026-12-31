@@ -33,8 +33,7 @@ static void assign(void) {
 	}
 	target(&l);
 	need(T_ASSIGN, 7);
-	expr();
-	conform(l.t);
+	value_for(l.t);
 	if (error) { return; }
 	store(&l);
 }
@@ -691,6 +690,15 @@ void statement(void) {
 		case S_FIELD:
 			next();
 			variable(s);
+			if (called) {
+				if (E.t) { err(7); }
+				break;
+			}
+			if (a_heading(E.t) && tok != T_ASSIGN) {
+				if (gives_back(E.t)) { err(7); break; }
+				call_value();
+				break;
+			}
 			assign();
 			break;
 		case S_PROC:
@@ -703,7 +711,7 @@ void statement(void) {
 				assign();
 			} else {
 				if (s->type) { err(s->flag & F_OPEN ? 7 : 41); break; }
-				call(s);
+				call_known(s);
 			}
 			break;
 		case S_STD:
@@ -757,4 +765,5 @@ ENTRY void statements_begin(void) {
 	open_labels = 0;
 	loops = 0;
 	in_function = 0;
+	self_t = 0;
 }

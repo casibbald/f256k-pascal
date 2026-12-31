@@ -43,9 +43,15 @@ A program's code begins at `$2000`, its global variables end at `$BFFF`. Between
 
 **Names.** The built-in words have a table of their own in block 44, sorted by a small sum of their letters, and are never copied. Each name in block 46 has the number of its unit. `find` looks at who may see it: `sees[]` has a bit for every unit that is just being read. When a unit is done, `to_store` in `unit.c` copies what is in its interface to blocks 38 and 39, 34 bytes for the lists and then name behind name, and everything of it is cut off in block 46. `find` looks there last, and what it finds comes back in a small buffer, as a built-in word does. So nobody may keep a `struct sym*` while more than one word is read.
 
-**The parts of the compiler.** `scan.c`, `names.c`, `gen.c` and `expr.c` are always there. `decl.c`, `stmt.c`, `std.c` with `rare.c`, `func.c` with `unit.c` and `logic.c`, `calls.c` with `whole.c`, and `wide.c` with `defines.c` lie at the same place in different blocks. `compiler.c` has the few calls that lead from one to another; `tools/check_parts.py` looks after every build whether anybody goes another way. `tests/stack.py` measures how deep it all gets.
+**The parts of the compiler.** `scan.c`, `names.c`, `gen.c` and `expr.c` are always there. `decl.c`, `stmt.c` with `value.c`, `std.c` with `rare.c`, `func.c` with `unit.c` and `logic.c`, `calls.c` with `whole.c`, and `wide.c` with `defines.c` and `typed.c` lie at the same place in different blocks. `compiler.c` has the few calls that lead from one to another; `tools/check_parts.py` looks after every build whether anybody goes another way. `tests/stack.py` measures how deep it all gets.
 
 **Parameters.** A `var` parameter is an address (`S_REF`), and so is a `const` one that is a text, an array or a record (`S_CREF`); other `const` ones are values (`S_CVAL`). `read_only` says of the variable read last whether it may be changed; a `^` ends that. A text that was only just worked out has no address, so `put_aside` in `calls.c` gives it a place among the variables of who calls, six at most, used again and again. An open array is a type with the size 0; behind its address on the stack stands its highest index, which `openix` in the run-time compares with.
+
+**Procedures as values.** Their type is a pointer whose `lo` is 1 (`a_heading`). `index` says how many parameters there are, `hi` what comes back and where in the table of types the parameters stand, four in an entry. So one that a unit has in its interface stays when the unit's names go to the store. `struct heading` goes through parameters wherever they are: behind a name, in the store, or there. `value_for(t)` stands wherever a value of a known type is read, for only there a name can mean the procedure itself. The 65C02 cannot call through a variable, so the call goes to a `jmp ($..)` just behind it.
+
+**Methods** are procedures whose `owner` is the record's type. What they belong to is pushed before the parameters, so these begin at 2 instead of 0. While a body is read, `self_t` and `self_lev` say of which record it is, and `known()` looks there after the procedure's own names and before all others.
+
+**Values in texts.** `text()` in `scan.c` stops at a `{` that has its `}`, with `mixed` set, and the words that come next are those of the value. `text_on()` goes on behind the `}`. If anybody reads on who does not know about it, `next()` finds `mixed` and says 214.
 
 **Numbers of four bytes.** They are treated like reals: "in hand" (`LH`, in the same place of the zero page) or on the program's stack, never in the processor. `wide.c` finds out what two operands of different kinds become, and `convert` leads from any kind to any other. `Q8.8` is two bytes in AX, so it takes the ways of `integer` for all but `*` and `/`. A real as it stands in the text is code that was just written, so `literal` can take it back and make a constant with a fixed point of it. In the same way `trunc` becomes the one for `longint` when a `longint` is wanted.
 
@@ -72,6 +78,7 @@ On purpose:
 - Arrays are checked, as above. All global variables begin as 0 or empty; there they are what lay in memory.
 - Zero is zero, also when a minus stands before it.
 - Files that are still open at the end are closed. Erasing a file that is not there is error 1, and `seek` in a closed one error 4; there both pass.
+- `{name}` in a text is a value, as in SuperPascal: [SUPERPASCAL.md](SUPERPASCAL.md), step 3. `{{` is the sign itself.
 - A mistake in an included file is told with the line in that file, not counted on from the program's.
 
 Three things are answered in our own way: `break` outside a loop (203), `exit(value)` outside a function (204), and a text between `"` (205), where Turbo Pascal says that it does not know the word.

@@ -13,6 +13,8 @@ void next(void);
 void need(u8 t, u8 n);
 void need_name(void);
 void control_text(void);
+void text_on(void);
+u8 text_alone(void);
 void scan_begin(void);
 struct scan_place {                     /* where reading goes on, when the text of a unit comes between */
 	struct src_place src;
@@ -60,6 +62,19 @@ void names_begin(void);
 u8 new_type(u8 kind, u8 base, u16 size, i16 lo, i16 hi);
 void number_name(void);                 /* the number in hand as a name, for labels */
 u8 whole_type(u8 t);                    /* the same, but a word stays one */
+/* ---- headings: what parameters there are, one after the other ----
+ * They stand behind the procedure's name, or in the store, or, of a type such as procedure(x: integer), in the table of types: its index is how many, the
+ * low half of hi what it gives back, and the high half the first of the entries that have four of them each. */
+struct heading {
+	struct sym* p;
+	u16 at;                 /* not 0: in the store */
+	u8 row, n, t, gives;    /* t: not 0: there in the types */
+};
+void heading_of(struct heading* h, struct sym* s);
+void heading_type(struct heading* h, u8 t);
+void param(struct heading* h);          /* the next one: p_kind, p_type */
+extern u8 p_kind, p_type;
+u8* listed(u8 first, u8 i);             /* where the i-th is in the types */
 u8 host(u8 t);                          /* of what it is a part, for whole numbers and the like */
 
 /* the built-in ones */

@@ -16,6 +16,17 @@ static void simple(void);
 struct sym* in_function;
 static struct sym result;               /* Result, as a variable */
 
+/* In a method: of which record, and at which level it is itself.  What it belongs to is its first parameter, an address */
+u8 self_t, self_lev;
+#define HIT_SELF 255
+static struct sym* of_self(void) {
+	struct sym* s;
+	if (!self_t) { return 0; }
+	s = find(types[self_t].index);
+	if (s) { with_hit = HIT_SELF; }
+	return s;
+}
+
 static struct sym* field_of_with(void) {
 	struct sym* s;
 	u8 i = with_n;
@@ -30,12 +41,17 @@ static struct sym* field_of_with(void) {
 	with_hit = 0;
 	return 0;
 }
-u8 in_with(void) { return field_of_with() != 0; }
+u8 in_with(void) { return field_of_with() != 0 || of_self() != 0; }
 
 struct sym* known(void) {
 	struct sym* s = field_of_with();
 	if (s) { return s; }
 	s = find(0);
+	if (self_t && (!s || s->lev < self_lev || from_store(s))) {     /* nothing of its own has that name: is it the record's? */
+		s = of_self();
+		if (s) { return s; }
+		s = find(0);
+	}
 	if (!s) { err(41); return 0; }
 	if (s->kind == S_STD && s->val == P_RESULT) {
 		if (!in_function) { err(41); return 0; }
@@ -59,10 +75,18 @@ u8 read_only;                           /* the variable read last must not be ch
 u8 open_lev;                            /* the open array read last: where its highest index is */
 u16 open_at;
 u8 withs_fixed[MOST_WITH];
+u8 called;                              /* what variable() read ended with the call of a method: E is what that gives back, or a TY_NONE */
+static void method(struct sym* f) {     /* of the record E;  the word behind its name is in hand */
+	u8 t = f->type;
+	address();
+	jsr(RT_PUSH2);
+	call(f);
+	if (!t) { set(O_AX, TY_NONE, 0); }
+}
 static void parts(u8 fixed) {        /* [..], .name and ^ behind a variable;  fixed: it must not be changed */
 	struct type* t;
 	struct sym* f;
-	u8 k;
+	u8 k, was = 0;
 	for (;;) {
 		t = &types[E.t];
 		k = t->kind;
@@ -71,6 +95,15 @@ static void parts(u8 fixed) {        /* [..], .name and ^ behind a variable;  fi
 			if (tok != T_ID) { err(41); return; }
 			f = find(types[E.t].index);
 			if (!f) { err(41); return; }
+			if (f->kind == S_PROC) {
+				next();
+				method(f);
+				if (error) { return; }
+				was = 1;
+				fixed = 1;
+				continue;
+			}
+			was = 0;
 			E.v += f->val;
 			E.t = f->type;
 			next();
@@ -95,29 +128,48 @@ static void parts(u8 fixed) {        /* [..], .name and ^ behind a variable;  fi
 			load();
 			set(O_ADR, k, 0);
 			fixed = 0;
+			was = 0;
 			next();
 		} else { break; }
 		if (error) { return; }
 	}
 	read_only = fixed;
+	called = was;
 }
 
 void open_high(void) {
 	set(O_LOC, TY_INT, open_at);
 	E.lev = open_lev;
 }
+static u8 with_base(void) {             /* the record that known() found the name in: E;  its address, if E.k is O_ADR.  Must it not be changed? */
+	u8 i = with_hit - 1;
+	if (with_hit == HIT_SELF) {
+		set(O_LOC, TY_NIL, 0);
+		E.lev = self_lev;
+		load();
+		set(O_ADR, self_t, 0);
+		return 0;
+	}
+	copy_opnd(&E, &withs[i]);
+	if (E.k == O_ADR) {                     /* its address is kept in a hidden variable */
+		E.k = E.tmp;
+		E.tmp = 0;
+		E.t = TY_NIL;
+		load();
+		set(O_ADR, withs[i].t, 0);
+	}
+	return withs_fixed[i];
+}
+void call_known(struct sym* s) {        /* a procedure or a method, whose name is read over */
+	if (s->owner) {
+		with_base();
+		method(s);
+	} else { call(s); }
+}
 void variable(struct sym* s) {
 	u8 fixed = s->kind == S_CVAL || s->kind == S_CREF;
 	if (with_hit) {
-		fixed = withs_fixed[(u8) (with_hit - 1)];
-		copy_opnd(&E, &withs[(u8) (with_hit - 1)]);
-		if (E.k == O_ADR) {             /* its address is kept in a hidden variable */
-			E.k = E.tmp;
-			E.tmp = 0;
-			E.t = TY_NIL;
-			load();
-			set(O_ADR, 0, 0);
-		}
+		fixed = with_base();
 		E.v += s->val;
 		E.t = s->type;
 	} else {
@@ -143,6 +195,21 @@ u8 letters(u8 t) {               /* a string, or what can pass for one */
 	if (open_array(t)) { return 0; }
 	if (k == K_STRING || k == K_CHAR) { return 1; }
 	return k == K_ARRAY && cls(types[t].base) == K_CHAR;
+}
+u8 a_heading(u8 t) { return cls(t) == K_PTR && types[t].lo; }
+u8 gives_back(u8 t) {
+	i16 v = types[t].hi;
+	return (u8) v;
+}
+u8 pointers_fit(u8 t) {
+	if (E.t == t || E.t == TY_NIL || t == TY_NIL) { return 1; }
+	if (!a_heading(t) || !a_heading(E.t)) { return 0; }
+	return same_heading(t, E.t);
+}
+void value_for(u8 t) {
+	if (a_heading(t)) { a_procedure(t); return; }
+	expr();
+	conform(t);
 }
 u8 set_base(void) { return E.t == TY_SET ? E.lev : host(types[E.t].base); }
 
@@ -284,7 +351,7 @@ static void compare(u8 op, struct opnd* l) {
 	}
 	if (cls(E.t) == K_ARRAY || cls(E.t) == K_RECORD) { err(62); return; }
 	if (a == K_PTR && b == K_PTR) {
-		if (l->t != E.t && l->t != TY_NIL && E.t != TY_NIL) { err(44); return; }
+		if (!pointers_fit(l->t)) { err(44); return; }
 	} else if (a != b || host(l->t) != host(E.t)) { err(44); return; }
 	compare_whole(op, l);
 }
@@ -307,6 +374,15 @@ void real_constant(u8* v) {
 	set(O_FAC, TY_REAL, 0);
 }
 
+void call_or_not(void) {                /* E is a variable.  When there is a function in it, is that called, or itself the value? */
+	u8 n, to;
+	if (!a_heading(E.t) || error) { return; }
+	n = types[E.t].index;
+	to = gives_back(E.t);
+	if (tok != T_LPAR && (n || !to || tok == T_EQ || tok == T_NE)) { return; }
+	if (!to) { err(41); return; }
+	call_value();
+}
 
 static void factor(void) {
 	struct sym* s;
@@ -335,6 +411,12 @@ static void factor(void) {
 		control_text();
 		/* fall through */
 	case T_STR:
+		if (mixed) {
+			deeper(6);
+			do_text_with_values();
+			deep -= 6;
+			break;
+		}
 		text_or_letter();
 		next();
 		break;
@@ -435,11 +517,13 @@ static void factor(void) {
 		case S_FIELD:
 			next();
 			variable(s);
+			if (called && !E.t) { err(41); }
+			call_or_not();
 			break;
 		case S_PROC:
 			if (!s->type) { err(41); break; }
 			next();
-			call(s);
+			call_known(s);
 			break;
 		case S_STD:
 			if (s->val < P_FUNCTIONS) { err(41); break; }
@@ -596,6 +680,7 @@ struct sym* a_variable(u8 n) {   /* reads one: E;  mistake n if it is something 
 	if (!IS_VARIABLE(s->kind)) { err(n); return 0; }
 	next();
 	variable(s);
+	if (called) { err(n); }
 	return s;
 }
 
@@ -681,4 +766,53 @@ u8 named_type(void) {            /* only its name can stand here, or string;  it
 	if (!y) { err(36); return 0; }
 	if (y->kind != S_TYPE) { err(36); return 0; }
 	return y->type;
+}
+
+/* ---- headings (names.h) ---- */
+u8 p_kind, p_type;
+void heading_of(struct heading* h, struct sym* s) {
+	u8* w;
+	h->n = s->n;
+	h->gives = s->type;
+	h->t = 0;
+	h->at = 0;
+	if (from_store(s)) {
+		h->row = s->n;
+		h->at = s->ext;
+		w = store_in(h->row);
+		h->n = w[h->at];
+		words_out();
+		h->at++;
+	} else { h->p = follow(s); }
+}
+u8* listed(u8 first, u8 i) {     /* where the i-th is in the types */
+	u8* w = (u8*) &types[(u8) (first + (i >> 2))];
+	return w + (u8) (((i & 3) << 1) + 1);
+}
+void heading_type(struct heading* h, u8 t) {
+	struct type* y = &types[t];
+	h->n = y->index;
+	h->gives = (u8) y->hi;
+	h->t = (u8) ((u16) y->hi >> 8);
+	h->at = 0;
+	h->row = 0;
+}
+void param(struct heading* h) {  /* the next one: p_kind, p_type */
+	u8* w;
+	if (h->t) {
+		w = listed(h->t, h->row);
+		h->row++;
+		p_kind = w[0];
+		p_type = w[1];
+	} else if (h->at) {
+		w = store_in(h->row) + h->at;
+		p_kind = w[0];
+		p_type = w[1];
+		words_out();
+		h->at += 2;
+	} else {
+		p_kind = h->p->kind;
+		p_type = h->p->type;
+		h->p = follow(h->p);
+	}
 }

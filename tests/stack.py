@@ -21,6 +21,10 @@ def main():
     deep('begin and abs',lambda n:b+'begin\n'*n+'i := '+'abs('*n+'i'+')'*n+'\nend'*n+' end.')
     deep('while and write',lambda n:b+'while i = 1 do begin\n'*n+'writeln('+'abs('*n+'i'+')'*n+')'+'\nend'*n+' end.')
     deep('procedures',lambda n:'program x;\n'+''.join(f'procedure p{i};\nvar i: integer;\n' for i in range(n))+'begin i := abs(abs(abs(1))) end;\n'+'begin end;\n'*(n-1)+'begin end.')
+    d='program x;\ntype f = function(const s: string; n: integer): integer; r = record g: f; function m(const s: string; n: integer): integer; end;\nfunction h(const s: string; n: integer): integer; begin h := n end;\nfunction r.m(const s: string; n: integer): integer; begin m := n end;\nvar i: integer; v: r; begin '
+    deep('through a variable',lambda n:d+'i := '+"v.g('a',\n"*n+'i'+')'*n+' end.')
+    deep('methods',lambda n:d+'i := '+"v.m('a',\n"*n+'i'+')'*n+' end.')
+    deep('values in a text',lambda n:d+'begin\n'*n+"i := v.m('{abs(abs(i)):4}{abs(abs(abs(i)))}', 1)"+'\nend'*n+' end.')
     print('its other stack: at most',most,'of',stack[1]-stack[0],'bytes')
     assert worst>=0x10 and most<stack[1]-stack[0]-200,'too deep'
 if __name__=='__main__': main()

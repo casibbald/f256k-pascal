@@ -59,7 +59,7 @@ ENTRY void conform_(u8 t) {
 		check_range(t);
 		return;
 	case K_PTR:
-		if (E.t != t && E.t != TY_NIL && t != TY_NIL) { err(44); }
+		if (!pointers_fit(t)) { err(44); }
 		return;
 	case K_SET:
 		if (e != K_SET) { err(44); return; }

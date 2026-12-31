@@ -17,12 +17,12 @@ The compiler reads the text once and writes machine code as it goes. It keeps na
 
 | | Used | Of |
 | --- | --- | --- |
-| The compiler | 57 KB | 68 KB, its variables and stack included |
+| The compiler | 62 KB | 68 KB, its variables and stack included |
 | Names and types | about 330 names of the program, and 16 KB for those of its units | 8 KB |
 | A program with its data | | 40 KB |
 | The run-time | 7.4, 7.4, 2.0 and 2.2 KB | 7.4, 8, 2 and 2.2 KB |
 
-The compiler is in five parts, four of which take turns, so each new thing goes where there is room.
+The compiler is in seven parts, six of which take turns, so each new thing goes where there is room.
 
 ## The steps
 
@@ -36,7 +36,7 @@ In Forge's Editor, F5 or CTRL R. See [EDITOR.md](EDITOR.md).
 
 Files, include files, `getmem`, `mem[]`, colours and windows, pictures, sprites, sound, joystick, and finished programs as `.pgz`: [K2.md](K2.md). `inline`, overlays and what calls CP/M stay out.
 
-### 3. The small comforts of SuperPascal: most is done
+### 3. The small comforts of SuperPascal: done
 
 Done, in 5 KB of compiler and 150 bytes of run-time ([programs/find.pas](../programs/find.pas) shows most of it, [programs/comforts.pas](../programs/comforts.pas) all):
 
@@ -90,11 +90,13 @@ The last three columns are cycles, without fetching the numbers; a K2 has 6.29 m
 - `Q12.12` has four bytes here, not three as in the specification, so it reaches further.
 - Not possible: `case` with a `longint`, sets of them, and arrays with such an index.
 
-To come:
+**Values in a text.** `'{name} has {points:4} points'` puts them in, everywhere a text can stand; [programs/menu.pas](../programs/menu.pas) shows it.
 
-| | |
-| --- | --- |
-| Texts with values in them | becomes a list of pieces, as `write` has already |
+- Between `{` and `}` stands whatever `write` could write, also with a width: `{x:8:2}`, `{a + b}`, `{length(s)}`. `write` and `writeln` write such a text piece by piece, so it may be longer than 255 letters there and takes no more time than the pieces would.
+- `{{` is a `{`, and in such a text `}}` is a `}`. A `{` without a `}` behind it in the same text, and `{}`, stay as they are.
+- No other text can stand within the value, for its `'` would end this one. So there is no `{if x > 0 then "OK" ...}` as in the specification.
+- A constant (`const s = '...'`) cannot have values in it.
+- **This changes Turbo Pascal 3.** An old program that writes `'{x}'` and means just these letters gets the mistake 214 or 41, or the value of `x`. It has to write `'{{x}}'`.
 
 ### 4. Units: done
 
@@ -120,10 +122,25 @@ The libraries of SuperPascal have about 14,000 lines, among them vectors, collis
 
 ### 5. Objects
 
-- Methods in records
+Done ([programs/menu.pas](../programs/menu.pas) shows both):
+
+**Procedures as values.** `type act = procedure(x: integer);` or `function(a, b: integer): boolean`. A variable of such a type gets a procedure by its name, `a := jump` or `a := @jump`, and `a(5)` calls it. They can be parameters, in arrays and records, and constants: `const menu: array[1..3] of act = (new_game, scores, leave);`.
+
+- The parameters and the result must be of the same types, else it is mistake 216.
+- `a := nil` means none, and `if a = nil` asks. Calling it then stops the program with a sentence, as an index that is too large does.
+- Only procedures of the program itself or of a unit, not one that lies in another (215), and no methods.
+- `f := g` and `f(g)` hand over the function where one is wanted; everywhere else the name of a variable with a function in it calls that. `f()` always calls it. Empty brackets are allowed for all procedures.
+
+**Methods in records.** Their headings stand behind the fields, and the bodies come later: `procedure player.hit(strength: integer);`.
+
+- In the body the fields and the other methods are there by their names, behind its own variables and parameters. `Self` is the whole record, as a `var` parameter.
+- `p.hit(2)`, `a[i].hit(2)`, `q^.hit(2)` and `with p do hit(2)` all work, also in units. A call costs as much as with one parameter more.
+- The type needs a name. `record` with a variant part (`case`) cannot have methods.
+
+To come:
+
 - `class` with one ancestor, `virtual`, `override`, `inherited`, `create`, `destroy`, `private` and `public`: a table of addresses for each class, as usual
 - `property`
-- Procedures as values, for menus and for what happens in a game
 - Overloading, also of `+` and the like for one's own types
 
 ### 6. Mistakes that are caught

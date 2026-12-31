@@ -81,26 +81,20 @@ static void whole_record(u8 write) {
 }
 
 /* ---- write and str ---- */
-u8 to_text;                             /* str */
+u8 to_text;                             /* 1: str;  2: a value in a text */
 static u8 to_file;
 static void out(u16 routine) {
 	if (to_text || to_file) { jsr(RT_STRBEGIN); }
 	jsr(routine);
 }
+static void letters_out(void);
 static void item(void) {
 	struct opnd l;
 	u8 k, tmp, wide, word;
-	if (tok == T_STR && !to_text && !ready) {       /* the most common: its letters behind the call */
-		u8 i, n;
-		n = tstr[0];
+	if (tok == T_STR && !to_text && !ready && !mixed) {       /* the most common: its letters behind the call */
 		next();
-		if ((tok == T_COMMA || tok == T_RPAR) && n != 1) {
-			out(RT_WLIT);
-			b1(n);
-			for (i = 0; i != n; ) {
-				i++;
-				b1(tstr[i]);
-			}
+		if ((tok == T_COMMA || tok == T_RPAR) && tstr[0] != 1) {
+			letters_out();
 			return;
 		}
 		rest_of_text();
@@ -110,7 +104,7 @@ static void item(void) {
 	if (error) { return; }
 	k = cls(E.t);
 	if (k == K_RECORD || (k == K_ARRAY && cls(types[E.t].base) != K_CHAR)) { err(62); return; }
-	if (to_text && !is_number(E.t)) { err(26); return; }
+	if (to_text == 1 && !is_number(E.t)) { err(26); return; }
 	if (k == K_ENUM || k == K_SET || k == K_PTR) { err(66); return; }
 	wide = tok == T_COLON;
 	if (tok == T_ASSIGN) { err(41); return; }       /* (":=" is read as a width and "=") */
@@ -171,6 +165,37 @@ static void item(void) {
 	whole(23);
 	pair(&l, RT_R);
 	out(word ? RT_WUINTW : k == K_INT ? RT_WINTW : k == K_CHAR ? RT_WCHRW : RT_WBOOLW);
+}
+
+/* 'Hello {name}' as a string on the stack: one piece behind the other */
+ENTRY void text_with_values(void) {
+	u8 str_ = to_text, file_ = to_file;
+	set(O_TEXT, TY_STR, 0);
+	first_string();
+	while (mixed && !error) {
+		mixed = 0;
+		next();
+		expr();
+		if (letters(E.t) && tok != T_COLON) {
+			one_more();
+		} else if (!error) {
+			ready = 1;
+			to_text = 2;
+			item();
+			b2(0x64, RT_OUTSTR);
+			ax_const(RT_STRBUF);
+			jsr(RT_SCAT);
+		}
+		text_on();
+		if (tstr[0] && !error) {
+			set(O_TEXT, TY_STR, 0);
+			one_more();
+		}
+	}
+	to_text = str_;
+	to_file = file_;
+	set(O_STK, TY_STR, 0);
+	next();
 }
 
 /* the word in hand is a device: read over it.  Its number + 1, or 0 */
@@ -281,6 +306,37 @@ read_:
 	if (dev == D_CON + 1) { io_check(); }
 }
 
+static void file_end(void) {
+	if (to_file && !error) {
+		file_ax();
+		jsr(RT_FEND);
+	}
+}
+static void letters_out(void) {             /* tstr's letters, behind the call */
+	u8 i, n = tstr[0];
+	out(RT_WLIT);
+	b1(n);
+	for (i = 0; i != n; ) {
+		i++;
+		b1(tstr[i]);
+	}
+}
+static void pieces(void) {              /* a text with values: one after the other, so that no string is made of them */
+	for (;;) {
+		if (tstr[0]) {
+			letters_out();
+			file_end();
+		}
+		if (!mixed) { break; }
+		mixed = 0;
+		next();
+		item();
+		file_end();
+		text_on();
+		if (error) { return; }
+	}
+	next();
+}
 static void write_items(u8 end) {
 	u8 k = device(), got = 0;
 	if (!k) { got = first_file(); }
@@ -289,17 +345,20 @@ static void write_items(u8 end) {
 		if (ff_record && (end || !ff_base)) { err(ff_base ? 64 : 65); return; }
 		if (tok == T_COMMA) { next(); } else { k = 1; }
 	}
-	ready = got == 2;
+	ready = 0;
+	if (got == 2) {
+		call_or_not();
+		ready = 1;
+	}
 	if (!(k && tok == T_RPAR)) {
 		for (;;) {
 			if (to_file && ff_record) {
 				whole_record(1);
+			} else if (mixed && !ready && text_alone()) {
+				pieces();
 			} else {
 				item();
-				if (to_file && !error) {
-					file_ax();
-					jsr(RT_FEND);
-				}
+				file_end();
 			}
 			if (tok != T_COMMA || error) { break; }
 			next();
@@ -421,8 +480,7 @@ ENTRY void standard(u8 which) {
 			set(O_LOC, in_function->type, in_function->ext);
 			E.lev = level;
 			target(&l);
-			expr();
-			conform(l.t);
+			value_for(l.t);
 			if (error) { return; }
 			store(&l);
 			need(T_RPAR, 5);

@@ -45,7 +45,7 @@ A K2 has 2 MB of fast memory. With the core it comes with, and the kernel for it
 | Units | 31, seven deep | |
 | A file that is open; all of them together | 128 KB; 136 KB, and 8 KB beside a picture | |
 | Units compiled once and kept | compiled again each time | They could stay in memory from one F5 to the next |
-| The compiler | 57 of 68 KB used; each of its parts must fit in 8 KB | More parts |
+| The compiler | 62 of 68 KB used; each of its parts must fit in 8 KB | More parts |
 
 ## The compiler in Pascal
 

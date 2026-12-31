@@ -3,11 +3,14 @@
 #include "stmt.h"
 #include "rare.h"
 #include "decl.h"
+#include "scan.h"
 
 u16 code_main;
 static u8 pending;                      /* pointers to types that are not known yet */
 u8 open_forwards;
 static u8 type_spec(void);
+static void method_heading(u8 owner);
+static struct sym* naming;               /* the name whose type is being read, 0: it has none */
 static void block(struct sym* self);
 
 static u8 ordinal(u8 t) { return cls(t) >= K_INT && cls(t) <= K_ENUM; }
@@ -42,9 +45,15 @@ static u16 fields(u8 owner, u16 at) {   /* the size so far; also what a variant 
 	u8 n, t;
 	u16 most, part;
 	while (tok != T_CASE && tok != T_END && tok != T_RPAR && !error) {
+		if (tok == T_PROCEDURE || tok == T_FUNCTION) {
+			types[owner].size = at;         /* (one may have the whole record as a parameter) */
+			while (tok == T_PROCEDURE || tok == T_FUNCTION) { method_heading(owner); }
+			return at;
+		}
 		n = name_list(owner, S_FIELD, &s);
 		need(T_COLON, 2);
 		t = type_spec();
+		if (t == owner) { err(36); }
 		if (error) { return at; }
 		while (n) {
 			s->type = t;
@@ -131,6 +140,8 @@ static u8 type_spec(void) {
 	struct sym* s = 0;
 	u8 t, k;
 	i16 lo;
+	struct sym* own = naming;
+	naming = 0;
 
 	if (error) { return 0; }
 	if (tok == T_PACKED) { next(); }
@@ -174,13 +185,21 @@ static u8 type_spec(void) {
 		next();
 		need(T_RBRA, 9);
 		return new_type(K_STRING, TY_CHAR, (u16) (lo + 1), 0, lo);
+	case T_PROCEDURE:
+	case T_FUNCTION: return heading_spec();
 	case T_ARRAY:
 		next();
 		if (tok != T_LBRA) { err(8); return 0; }
 		return array_of();
 	case T_RECORD:
 		next();
-		t = new_type(K_RECORD, 0, 0, 0, 0);
+		if (own && own->type) {         /* pointers to it exist already */
+			t = own->type;
+			types[t].kind = K_RECORD;
+		} else {
+			t = new_type(K_RECORD, 0, 0, 0, 0);
+			if (own) { own->type = t; }     /* its methods and pointers may name it */
+		}
 		types[t].index = t;
 		types[t].size = fields(t, 0);
 		need(T_END, 14);
@@ -278,140 +297,6 @@ static void go_near(void) {
 }
 
 /* ---- constants, plain ones and those with a type ---- */
-static void word_to_c(void) {           /* the constant in hand, for constant_to() */
-	u8 i;
-	c_lo = (u16) tval;
-	c_hi = thigh;
-	for (i = 0; i != 6; i++) { c_real[i] = treal[i]; }
-}
-static void typed(u8 t) {               /* the value of a variable that has one from the beginning, as bytes at here */
-	struct type* p = &types[t];
-	struct sym* s;
-	u8 k = p->kind, c, i, b, any = 0;
-	u16 at = here, n;
-	i16 v;
-	if (error) { return; }
-	switch (k) {
-	case K_ARRAY:
-		c = p->base;
-		n = (u16) (types[p->index].hi - types[p->index].lo + 1);
-		if (cls(c) == K_CHAR && tok != T_LPAR) {
-			b = constant();
-			if (b == TY_CHAR) {
-				tstr[0] = 1;
-				tstr[1] = (u8) tval;
-				b = TY_STR;
-			}
-			if (b != TY_STR) { err(32); return; }
-			if (tstr[0] != n) { err(50); return; }
-			for (i = 1; i <= tstr[0] && i; i++) { b1(tstr[i]); }
-			next();
-			return;
-		}
-		need(T_LPAR, 4);
-		for (;;) {
-			typed(c);
-			n--;
-			if (!n || error) { break; }
-			need(T_COMMA, 3);
-		}
-		need(T_RPAR, 5);
-		return;
-	case K_RECORD:
-		for (n = 0; n != p->size && !error; n++) { b1(0); }
-		n = here;
-		need(T_LPAR, 4);
-		for (;;) {
-			if (tok != T_ID) { err(41); return; }
-			s = find(p->index);
-			if (!s) { err(41); return; }
-			next();
-			need(T_COLON, 2);
-			if (error) { return; }
-			here = (u16) (at + s->val);
-			typed(s->type);
-			if (tok != T_SEMI) { break; }
-			next();
-		}
-		here = n;
-		need(T_RPAR, 5);
-		return;
-	case K_SET:
-		n = p->size;
-		for (i = 0; i != (u8) n; i++) { b1(0); }
-		need(T_LBRA, 8);
-		for (; !error; next()) {
-			if (tok == T_RBRA && !any) { break; }
-			any = 1;
-			c = constant();
-			v = tval;
-			if (host(c) != host(p->base)) { err(44); return; }
-			next();
-			if (tok == T_RANGE) {
-				next();
-				constant();
-				next();
-			}
-			for (; v <= tval && !error; v++) {
-				n = (u16) (at + (u8) ((u8) ((u8) v >> 3) - (u8) ((u8) p->lo >> 3)));
-				code_put(n, code_get(n) | (u8) (1 << (v & 7)));
-			}
-			if (tok != T_COMMA) { break; }
-		}
-		need(T_RBRA, 9);
-		return;
-	case K_STRING:
-		c = constant();
-		if (error) { return; }
-		if (c == TY_CHAR) {
-			tstr[0] = 1;
-			tstr[1] = (u8) tval;
-			c = TY_STR;
-		}
-		if (c != TY_STR) { err(32); return; }
-		b = tstr[0];
-		if (b > (u8) p->hi) { b = (u8) p->hi; }
-		b1(b);
-		for (i = 1; i <= (u8) p->hi && i; i++) { b1(i <= b ? tstr[i] : 0); }
-		next();
-		return;
-	case K_REAL:
-		c = constant();
-		if (error) { return; }
-		if (!is_number(c)) { err(25); return; }
-		word_to_c();
-		constant_to(c, TY_REAL);
-		for (i = 0; i != 6; i++) { b1(c_real[i]); }
-		next();
-		return;
-	case K_LONG:
-	case K_Q8:
-	case K_Q12:
-		c = constant();
-		if (error) { return; }
-		if (!is_number(c)) { err(25); return; }
-		word_to_c();
-		constant_to(c, t);
-		if (error) { return; }
-		w2(c_lo);
-		if (p->size == 4) { w2(c_hi); }
-		next();
-		return;
-	case K_PTR:
-	case K_FILE:
-		err(61);
-		return;
-	}
-	c = constant();
-	if (error) { return; }
-	if (cls(c) == K_LONG && k == K_INT) { err(56); return; }
-	if (host(c) != host(t)) { err(44); return; }
-	if (c == TY_WORD && t != TY_WORD) { err(56); return; }
-	b1((u8) tval);
-	if (p->size == 2) { b1((u8) ((u16) tval >> 8)); }
-	next();
-}
-
 static void constants(void) {
 	struct sym* s;
 	u16 at;
@@ -492,6 +377,7 @@ static void type_list(void) {
 		if (!s || s->lev != level || !(s->flag & F_FORWARD) || s->kind != S_TYPE) { s = add(0, S_TYPE, 0, 0); }
 		next();
 		need(T_EQ, 6);
+		naming = s;
 		t = type_spec();
 		if (error) { return; }
 		if (s->flag & F_FORWARD) {      /* pointers to it exist already */
@@ -551,11 +437,15 @@ static void value(struct sym* s, u8 t, u8 here_) {
 	} else {
 		value_begins(here_);
 		s->kind = S_DEV;                /* (it cannot be used in its own value) */
-		expr();
-		if (error) { return; }
-		if (!t) { t = type_of_value(); }
-		if (!t) { err(61); return; }
-		conform(t);
+		if (t) {
+			value_for(t);
+		} else {
+			expr();
+			if (error) { return; }
+			t = type_of_value();
+			if (!t) { err(61); return; }
+			conform(t);
+		}
 		if (error) { return; }
 	}
 	hidden(&v, t);
@@ -629,13 +519,48 @@ ENTRY void declare_here(void) {
 /* ---- procedures ---- */
 u16 params_size;
 
+static void rest_of_heading(struct sym* self, u8 is_function) {         /* behind the name */
+	u8 t, k;
+	parameters(self);
+	if (!is_function) { return; }
+	need(T_COLON, 2);
+	if (error) { return; }
+	t = named_type();
+	if (error) { return; }
+	k = cls(t);
+	if (k == K_ARRAY || k == K_RECORD || k == K_SET || k == K_FILE) { err(48); return; }
+	self->type = t;
+	next();
+}
+static void method_heading(u8 owner) {  /* in a record: its body comes later */
+	struct sym* self;
+	u16 mark;
+	u8 is_function = tok == T_FUNCTION;
+	next();
+	need_name();
+	if (error) { return; }
+	self = add(owner, S_PROC, 0, 0);
+	next();
+	mark = names_top();
+	level++;
+	params_size = 2;
+	rest_of_heading(self, is_function);
+	level--;
+	if (tok != T_END) { need(T_SEMI, 1); }
+	if (error) { return; }
+	names_drop(mark, self->n);
+	stub(self);
+	self->flag |= F_FORWARD;
+	open_forwards++;
+}
+
 static void procedure(struct sym* outer, u8 is_function) {
 	struct sym* self;
 	struct sym* p;
 	struct sym* q;
 	u16 mark, outer_locals = local_n, outer_exits = exits, outer_first = first_value, outer_last = last_value;
 	struct sym* outer_function = in_function;
-	u8 types_before, n, i, outer_labels = open_labels, outer_forwards = open_forwards, keep, k;
+	u8 types_before, n, i, outer_labels = open_labels, outer_forwards = open_forwards, keep, k, owner = 0, outer_self = self_t, outer_lev = self_lev;
 
 	if (outer) {                            /* its own body comes later: until then a jump stands for it */
 		if (!(outer->flag & F_PLACED)) {
@@ -647,6 +572,18 @@ static void procedure(struct sym* outer, u8 is_function) {
 	if (error) { return; }
 	self = find(0);
 	keep = 0;
+	params_size = 0;
+	if (self && self->kind == S_TYPE && lin[at] == '.') {   /* TVec2.Add */
+		self_t = self->type;
+		next();
+		next();
+		if (tok != T_ID || cls(self_t) != K_RECORD) { err(217); return; }
+		owner = types[self_t].index;
+		self = find(owner);
+		if (!self || !(self->flag & F_FORWARD) || self->unit != unit_now || self->lev != level) { err(217); return; }
+		self_lev = (u8) (level + 1);
+		params_size = 2;
+	}
 	if (self) {
 		if (self->kind == S_PROC && self->unit == unit_now && self->lev == level && (self->flag & F_FORWARD)) { keep = 1; }
 	}
@@ -682,7 +619,6 @@ static void procedure(struct sym* outer, u8 is_function) {
 			n = 0;
 		} else {
 			n = self->n;
-			params_size = 0;
 			while (n) {
 				for (i = 0; i != p->len; i++) { tname[i] = p->name[i]; }
 				tname_len = p->len;
@@ -699,18 +635,8 @@ static void procedure(struct sym* outer, u8 is_function) {
 		mark = names_top();
 		level++;
 		if (level > 8) { err(99); }
-		parameters(self);
+		rest_of_heading(self, is_function);
 		n = self->n;
-		if (is_function) {
-			need(T_COLON, 2);
-			if (error) { return; }
-			types_before = named_type();
-			if (error) { return; }
-			k = cls(types_before);
-			if (k == K_ARRAY || k == K_RECORD || k == K_SET || k == K_FILE) { err(48); return; }
-			self->type = types_before;
-			next();
-		}
 	}
 	need(T_SEMI, 1);
 	if (error) { return; }
@@ -737,6 +663,14 @@ static void procedure(struct sym* outer, u8 is_function) {
 		open_forwards = 0;
 		first_value = 0;
 		if (self->type) { in_function = self; }
+		if (owner) {
+			tname[0] = 'S';
+			tname[1] = 'E';
+			tname[2] = 'L';
+			tname[3] = 'F';
+			tname_len = 4;
+			add(0, S_REF, self_t, 0);
+		}
 		deeper(5);
 		k = far_mode && unit_now && level == 2;
 		if (k && !(far_mode & 16) && (u16) (data_top - here) > 16384) { k = 0; }
@@ -755,6 +689,8 @@ static void procedure(struct sym* outer, u8 is_function) {
 	first_value = outer_first;
 	last_value = outer_last;
 	in_function = outer_function;
+	self_t = outer_self;
+	self_lev = outer_lev;
 	open_labels = outer_labels;
 	open_forwards = outer_forwards;
 }
@@ -856,6 +792,7 @@ u8 compile(u16 first, u16 stop) {
 	names_begin();
 	level = 1;
 	pending = 0;
+	naming = 0;
 	open_forwards = 0;
 	params_size = 0;
 	first_value = 0;

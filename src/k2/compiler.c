@@ -49,6 +49,7 @@
 #pragma code(stmt_code)
 #pragma data(stmt_data)
 #include "../compiler/stmt.c"
+#include "../compiler/value.c"
 #pragma code(std_code)
 #pragma data(std_data)
 #include "../compiler/std.c"
@@ -68,6 +69,7 @@
 #pragma data(wide_data)
 #include "../compiler/wide.c"
 #include "../compiler/defines.c"
+#include "../compiler/typed.c"
 #pragma code(code)
 #pragma data(data)
 
@@ -92,6 +94,11 @@ __noinline void one_side(struct opnd* l, u8 or_) { VISIT(FUNC_BLOCK, one_side_(l
 __noinline void other_side(struct opnd* l, u8 or_) { VISIT(FUNC_BLOCK, other_side_(l, or_)); }
 __noinline void call(struct sym* s) { VISIT(CALL_BLOCK, call_(s)); }
 __noinline void parameters(struct sym* self) { VISIT(CALL_BLOCK, parameters_(self)); }
+__noinline u8 same_heading(u8 t, u8 u) { u8 r; VISIT(STMT_BLOCK, r = same_heading_(t, u)); return r; }
+__noinline u8 heading_spec(void) { u8 r; VISIT(STMT_BLOCK, r = heading_spec_()); return r; }
+__noinline void call_value(void) { VISIT(CALL_BLOCK, call_value_()); }
+__noinline void a_procedure(u8 t) { VISIT(STMT_BLOCK, a_procedure_(t)); }
+__noinline void typed(u8 t) { VISIT(WIDE_BLOCK, typed_(t)); }
 __noinline void calls_begin(void) { VISIT(CALL_BLOCK, calls_begin_()); }
 __noinline void defines_begin(void) { VISIT(WIDE_BLOCK, defines_begin_()); }
 __noinline void convert(u8 t, u8 cast) { VISIT(WIDE_BLOCK, convert_(t, cast)); }
@@ -117,6 +124,7 @@ __noinline void do_declarations(struct sym* self) { VISIT(DECL_BLOCK, declaratio
 __noinline void do_uses(void) { VISIT(FUNC_BLOCK, uses()); }
 __noinline void do_unit_alone(void) { VISIT(FUNC_BLOCK, unit_alone()); }
 __noinline void do_standard(u8 which) { VISIT(STD_BLOCK, standard(which)); }
+__noinline void do_text_with_values(void) { VISIT(STD_BLOCK, text_with_values()); }
 __noinline void do_function(u8 which) { VISIT(FUNC_BLOCK, function(which)); }
 
 const u8* words_in(void) {

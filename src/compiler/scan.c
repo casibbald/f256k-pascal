@@ -137,12 +137,28 @@ static u8 hex(char c) {
 	return 255;
 }
 
-static void text(void) {                /* 'letters', #65, ^A, one behind the other */
+/* Values in a text: 'Hello {name}'.  Then the letters before it are the word, mixed is 1, and the next word is the first of the value.  Behind its } goes on
+ * text_on().  {{ is one {, and behind that }} one }.  A { without a } in the same text, or with nothing between, is only a letter. */
+u8 mixed;
+static u8 braces;
+static u8 value_comes(void) {
+	u8 i = at;
+	if (lin[i] == '}') { return 0; }
+	while (lin[i] && lin[i] != '\'') {
+		if (lin[i] == '}') { return 1; }
+		i++;
+	}
+	return 0;
+}
+static void text(u8 inside) {           /* 'letters', #65, ^A, one behind the other;  inside: it goes on within the letters */
 	u8 n = 0, v, c;
+	if (inside) { goto letters_; }
+	braces = 0;
 	for (;;) {
 		c = (u8) lin[at];
 		if (c == '\'') {
 			at++;
+letters_:
 			for (;;) {
 				c = (u8) lin[at];
 				if (!c) { err(55); return; }
@@ -150,7 +166,15 @@ static void text(void) {                /* 'letters', #65, ^A, one behind the ot
 				if (c == '\'') {
 					if (lin[at] != '\'') { break; }
 					at++;
-				}
+				} else if (c == '{') {
+					if (lin[at] == '{') {
+						at++;
+						braces = 1;
+					} else if (value_comes()) {
+						mixed = 1;
+						goto done;
+					}
+				} else if (c == '}' && braces && lin[at] == '}') { at++; }
 				n++;
 				tstr[n] = c;
 			}
@@ -174,12 +198,31 @@ static void text(void) {                /* 'letters', #65, ^A, one behind the ot
 			tstr[n] = c ^ 64;
 		} else { break; }
 	}
+done:
 	tstr[0] = n;
 	tok = T_STR;
 }
 void control_text(void) {               /* the word was ^, and a string is wanted */
 	at--;
-	text();
+	text(0);
+}
+void text_on(void) {                    /* the word is the } behind a value */
+	mixed = 0;
+	if (tok != T_BAD || lin[(u8) (at - 1)] != '}') { err(214); return; }
+	text(1);
+}
+u8 text_alone(void) {                   /* does nothing but a comma or a bracket come behind the text with values in hand? */
+	u8 i = at;
+	for (;;) {
+		if (!lin[i]) { return 0; }
+		if (lin[i] == '\'') {
+			i++;
+			if (lin[i] != '\'') { break; }
+		}
+		i++;
+	}
+	while (lin[i] == ' ') { i++; }
+	return lin[i] == ',' || lin[i] == ')';
 }
 
 void name_more(u8 n) {           /* the letters and digits that come now are tname from n on */
@@ -231,6 +274,7 @@ static u8 two(char c, u8 yes, u8 no) {  /* a sign of one letter or, when c follo
 
 void next(void) {
 	char c;
+	if (mixed) { err(214); }                /* no value can stand here */
 	if (error) { tok = T_EOF; return; }
 	before_line = word_line;
 	before_col = word_col;
@@ -245,7 +289,7 @@ void next(void) {
 	if (letter(c) == 2 || c == '$' || c == '%') { number(); return; }
 	switch (c) {
 	case '\'':
-	case '#': text(); return;
+	case '#': text(0); return;
 	case '+': tok = two('=', T_ADDTO, T_PLUS); return;
 	case '-': tok = two('=', T_SUBTO, T_MINUS); return;
 	case '*': tok = two('=', T_MULTO, T_STAR); return;
@@ -299,6 +343,7 @@ void deeper(u8 n) {                     /* n: about the bytes of the 65C02's sta
 
 void scan_begin(void) {
 	deep = 0;
+	mixed = 0;
 	error = 0;
 	error_line = 0;
 	mistake_line = 0;
