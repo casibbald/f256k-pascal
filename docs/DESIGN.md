@@ -31,13 +31,15 @@ Forge's plan for its Pascal decides the main things: the language of Turbo Pasca
 | The compiler: what is always there, with its variables and stack | 40 to 42 | 24 KB |
 | its parts that take turns at `$8000` | 43, 52, 53, 54 (lower half) | 28 KB |
 | The words the compiler knows from the beginning | 44 | 2 KB |
-| Its names, about 200 of one's own | 46 | 8 KB |
+| Its names, about 330 of one's own, and 170 types | 46 | 8 KB |
 
 These places were chosen so that Forge's Editor can stay in memory beside it: [EDITOR.md](EDITOR.md).
 
 A program's code begins at `$2000`, its global variables end at `$BFFF`. Between them the stack grows upwards and the heap downwards.
 
-**The parts of the compiler.** `scan.c`, `names.c`, `gen.c` and `expr.c` are always there. `decl.c`, `stmt.c`, `std.c` and `func.c` lie at the same place in different blocks. `compiler.c` has the few calls that lead from one to another; `tools/check_parts.py` looks after every build whether anybody goes another way. `tests/stack.py` measures how deep it all gets.
+**Names.** The built-in words have a table of their own in block 44, sorted by a small sum of their letters, and are never copied. Each name in block 46 has the number of its unit. `find` looks at who may see it: `sees[]` has a bit for every unit that is just being read. When a unit is done, the names of its implementation are cut off, or, if other units were read meanwhile, taken out of the lists.
+
+**The parts of the compiler.** `scan.c`, `names.c`, `gen.c` and `expr.c` are always there. `decl.c`, `stmt.c`, `std.c` and `func.c` with `unit.c` lie at the same place in different blocks. `compiler.c` has the few calls that lead from one to another; `tools/check_parts.py` looks after every build whether anybody goes another way. `tests/stack.py` measures how deep it all gets.
 
 The 65C02's stack has only 256 bytes. When it gets full in deep recursion, `enter` puts it aside, and `leave` brings it back.
 
@@ -88,6 +90,7 @@ A small array (up to 128 whole numbers, or 256 letters) is reached by the 65C02'
 - `test_programs.py`: all of `programs/`.
 - `test_k2.py` runs the K2's own compiler and compares every byte it makes with what the same C makes here.
 - `test_card.py`: the whole K2 in an emulator, with its real kernel: chooses each program from the list, types into it, and reads the screen.
+- `test_units.py`: units and what can go wrong with them, here and in the K2's compiler. `test_session.py`: Pascal called as the Editor does it.
 - `turbo_mistakes.py`, `turbo_chance.py`: programs by chance, beside the real Turbo Pascal.
 - `free_chance.py`: programs by chance with what Turbo Pascal 3 has not, beside Free Pascal, if `fpc` is there.
 

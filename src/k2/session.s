@@ -170,6 +170,7 @@ run:    jsr swap_in
         ldy #2
 @d:     iny
         iny
+        jmp told
 save:   jsr swap_in
         jsr set_folder                  ; (it still finds its files there)
         jsr variables

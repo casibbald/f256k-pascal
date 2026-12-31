@@ -22,7 +22,7 @@ The compiler reads the text once and writes machine code as it goes. It keeps na
 | A program with its data | | 40 KB |
 | The run-time | 7.0, 7.4 and 2.0 KB | 7.4, 8 and 4 KB |
 
-The compiler is in five parts, four of which take turns, so each new thing goes where there is room. The names need a second block before units come.
+The compiler is in five parts, four of which take turns, so each new thing goes where there is room.
 
 ## The steps
 
@@ -69,13 +69,29 @@ To come:
 | `longint`, `cardinal` | need routines of four bytes in the run-time |
 | `shortint` | one byte with a sign: each place that reads a byte has to know it. `integer` does the same work |
 | Fixed point numbers, `Q8.8` and `Q12.12` | small, and what games want: far quicker than reals |
-| `inttostr`, `strtoint`, `uppercase`, `trim`, `min`, `max`, `sign` and so on | some kilobytes of run-time: as a unit |
+| `inttostr`, `strtoint`, `uppercase`, `trim`, `min`, `max`, `sign` and so on | the unit `StrUtils` has the first of them, `Math.Numbers` the last |
 | `{$IFDEF}` | small |
 | Texts with values in them | becomes a list of pieces, as `write` has already |
 
-### 4. Units
+### 4. Units: done
 
-`unit`, `interface`, `implementation`, `uses`. A unit is compiled once and kept on the card with its headings, so using it costs no compiling. Names with dots, `math.vector`, are folders on the card. Here the libraries of SuperPascal come in: its `lib` has about 14,000 lines of Pascal, among them vectors, collisions, sorting and paths. How much of that compiles as it is, has to be tried.
+`unit`, `interface`, `implementation`, `uses`, and at the end a part that runs before the program (`begin` or `initialization`). [programs/use_units.pas](../programs/use_units.pas) has three small ones of its own, and [units/](../units) are for everybody: `Crt`, `StrUtils` and `Math.Numbers`.
+
+| | |
+| --- | --- |
+| Where a unit is | one file each: beside the program, or in `Applications/Programming/Pascal/Units` on the card. `Math.Vector` is `math/vector.pas` |
+| When it is compiled | with the program, each time, from its text. That goes at 270 lines a second and needs no file format of its own. A unit is there only once, however many ask for it |
+| Who sees what | a program sees the interfaces of the units that it names itself, not those that these use in turn. Its own names come first, then the units, then what is built in. With `Counter.most` one says which is meant |
+| Two units that need each other | allowed when one of them says so only in its implementation |
+| Headings | in the implementation again in full, or only the name |
+| Mistakes | the line in the unit is told, and the line in the program whose `uses` led there. That holds for what goes wrong while the program runs, too |
+| F5 on a unit | compiles it alone, to see whether it is right |
+
+`unit`, `uses` and the others are no reserved words, so an older program may have a variable called `unit`.
+
+Not there: `finalization`, `uses X in 'file'`. All of a unit gets into the program, also what is not used. At most 31 units, seven deep, 64 KB of text together.
+
+The libraries of SuperPascal have about 14,000 lines, among them vectors, collisions, sorting and paths. How much of that compiles as it is, has to be tried.
 
 ### 5. Objects
 

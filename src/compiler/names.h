@@ -4,6 +4,8 @@
 extern char tname[];
 extern u8 tname_len;
 extern struct sym* tsym;
+extern u8 word;                         /* W_: the word in hand is one that only units have, and means that here;  0: no */
+extern u8 only_unit;                    /* not 255: the name in hand was written with its unit, this one */
 extern u8 opt_index, opt_range, opt_io;
 void err(u8 n);
 void next(void);
@@ -11,6 +13,14 @@ void need(u8 t, u8 n);
 void need_name(void);
 void control_text(void);
 void scan_begin(void);
+struct scan_place {                     /* where reading goes on, when the text of a unit comes between */
+	struct src_place src;
+	u16 line, word_line;
+	u8 at, word_col, index, range, io;
+};
+u8 scan_away(struct scan_place* p, struct sym* unit);   /* from now on that unit's text;  0: it is not there */
+void scan_back(struct scan_place* p);
+void dotted(void);                      /* the name in hand may have more parts, with dots between */
 void deeper(u8 n);                      /* one thing within another: only so far, for the K2's stacks are short.  Afterwards deep -= n */
 extern u8 deep;
 
@@ -26,8 +36,11 @@ struct sym* add(u8 owner, u8 kind, u8 type, u16 val);   /* a new one with the na
 struct sym* follow(struct sym* s);      /* the one that was made after it */
 void reserve(u8 bytes);                 /* room behind the newest name */
 u8* behind(struct sym* s);              /* what is there */
+u8 in_with(void);                       /* is the name in tname a field of the record that a with is about?  expr.c */
 u16 names_top(void);
+struct sym* names_at(u16 mark);
 void names_drop(u16 mark, u8 keep);     /* forget all names made since; keep: so many of them stay to be asked for, without their names */
+void names_hide(u16 mark, u8 unit);     /* what is newer than mark and belongs to unit cannot be found any more */
 void names_begin(void);
 u8 new_type(u8 kind, u8 base, u16 size, i16 lo, i16 hi);
 void number_name(void);                 /* the number in hand as a name, for labels */
@@ -50,4 +63,5 @@ enum {
 	P_NOTYET
 };
 enum { D_KBD, D_CON };
+enum { W_NONE, W_UNIT, W_USES, W_INTERFACE, W_IMPLEMENTATION, W_INITIALIZATION, W_FINALIZATION };
 #endif

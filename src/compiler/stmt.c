@@ -148,7 +148,7 @@ static void for_in(struct opnd* v, struct sym* s, u16 names) {
 		set(O_ADR, TY_BYTE, 0);
 	} else {
 		k = types[t].index;
-		set(O_CONST, TY_WORD, (u16) ((u16) types[k].hi - (u16) types[k].lo + 1));
+		set(O_CONST, TY_WORD, (u16) (types[k].hi - types[k].lo + 1));
 	}
 	hidden(&n, TY_WORD);
 	store(&n);

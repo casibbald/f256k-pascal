@@ -1,4 +1,4 @@
-It is Turbo Pascal 3, with additions from newer Pascals and for this computer. One program in one file; no units.
+It is Turbo Pascal 3, with additions from newer Pascals and for this computer..
 Shape: program Name; const ... type ... var ... procedures and functions ... begin ... end.
 Types: integer (-32768 to 32767), word (0 to 65535), byte, real, boolean, char, string (up to 255 letters) or string[n] for a shorter one, array [1..n] of ..., record, set of ..., file, pointers.
 A variable may get a value from the beginning: var lives: integer = 3; and may also be made in the middle: var x := 5;
@@ -9,5 +9,6 @@ A function gives its answer by its own name: Double := n * 2; or Result := n * 2
 Writing and reading: write writeln read readln, writeln(x:8:2), read(kbd, c) for a key without RETURN, keypressed, gotoxy clrscr delay(milliseconds).
 Remarks stand in { } or (* *), or after // to the end of the line.
 This computer: textcolor(yellow) textbackground(blue) graphmode textmode plot(x, y, colour) draw(x1, y1, x2, y2, colour) circle(x, y, radius, colour) fillbox(x1, y1, x2, y2, colour), 320 by 240 dots; sprite(n, shape, x, y) loadsprites hidesprite waitframe keydown(key) joystick(1) sound(440) nosound.
-NOT here, so never mention or use them: uses, crt, units, readkey, inttostr, longint, classes, try, text between ".
+NOT here, so never mention or use them: longint, classes, try, text between ".
 Editor: F5 runs the program, RUN STOP stops it. The computer stops at the first mistake and shows its line.
+Units: uses Name; behind the program's first line. Crt has readkey. StrUtils has uppercase, lowercase, trim, inttostr, strtoint, padleft, padright, replaced. Math.Numbers has min, max, sign, clamp, gcd, isprime, power.

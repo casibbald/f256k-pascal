@@ -412,23 +412,25 @@ static const char* sentence(const u8* list, u8 n) {
 	}
 }
 
+static u8 say_inside(u8 y, u8 colour) { /* which other file it is in, and its line there */
+	u8 x = say(LEFT, y, "In ", colour), i;
+	for (i = 0; i != PEEK(RT_STRBUF); i++) {
+		put(x, y, PEEK(RT_STRBUF + 1 + i), colour);
+		x++;
+	}
+	x = say(x, y, ", line ", colour);
+	return say_number(x, y, PAR16(P_IN), colour);
+}
+
 static void show_mistake(void) {
 	u16 line = PAR16(P_LINE);
-	u8 x, i;
+	u8 x;
 	clear();
 	x = say(LEFT, TOP, "Something is wrong in line ", YELLOW);
 	say_number(x, TOP, line, YELLOW);
 	if (line > 1) { show_source(line - 1, TOP + 3, 0, 0); }
 	show_source(line, TOP + 4, PAR8(P_COLUMN), 1);
-	if (PAR16(P_IN)) {                      /* in a file that this line asks for */
-		x = say(LEFT, TOP + 6, "In ", YELLOW);
-		for (i = 0; i != PEEK(RT_STRBUF); i++) {
-			put(x, TOP + 6, PEEK(RT_STRBUF + 1 + i), YELLOW);
-			x++;
-		}
-		x = say(x, TOP + 6, ", line ", YELLOW);
-		say_number(x, TOP + 6, PAR16(P_IN), YELLOW);
-	}
+	if (PAR16(P_IN)) { say_inside(TOP + 6, YELLOW); }        /* in a file that this line asks for */
 	say(LEFT, TOP + 7, sentence(mistakes, PAR8(P_ERROR)), WHITE);
 	x = say(LEFT, TOP + 9, "(Turbo Pascal's error ", GREY);
 	x = say_number(x, TOP + 9, PAR8(P_ERROR), GREY);
@@ -490,8 +492,12 @@ static void run_it(void) {
 		line = PEEKW(RT_ERROR_AT);
 		compile_it(line);
 		clear_line(BOTTOM, 0xf0);
-		x = say(LEFT, BOTTOM, "Line ", 0xc0);
-		x = say_number(x, BOTTOM, PAR16(P_FOUND), 0xc0);
+		if (PAR16(P_IN)) {
+			x = say_inside(BOTTOM, 0xc0);
+		} else {
+			x = say(LEFT, BOTTOM, "Line ", 0xc0);
+			x = say_number(x, BOTTOM, PAR16(P_FOUND), 0xc0);
+		}
 		x = say(x, BOTTOM, ": ", 0xc0);
 		x = say(x, BOTTOM, sentence(PEEK(RT_ERROR_IO) ? troubles : accidents, e), 0xc0);
 		x += 2;

@@ -1,0 +1,119 @@
+/* unit.c: units, a file each.  Its text is read where a uses asks for it the first time, just as if it stood there; its names carry its number, and
+ * only who names it in a uses of his own sees them. */
+#include "expr.h"
+#include "stmt.h"
+#include "decl.h"
+
+/* from the word unit to the end behind its last end */
+static void unit_text(void) {
+	struct sym* self;
+	u16 mark, list;
+	u8 types_before, units_before, labels;
+
+	if (word != W_UNIT) { err(209); return; }
+	next();
+	need_name();
+	if (error) { return; }
+	dotted();
+	if (!unit_sym) {                        /* it is compiled alone, to look whether it is right */
+		unit_sym = add(UNITS, S_UNIT, 0, 0);
+		unit_sym->flag = F_FORWARD;
+	}
+	self = unit_sym;
+	if (find(UNITS) != self) { err(209); return; }
+	next();
+	need(T_SEMI, 1);
+	if (word != W_INTERFACE) { err(211); return; }
+	next();
+	if (word == W_USES) { uses(); }
+	in_interface = 1;
+	do_declarations(0);
+	in_interface = 0;
+	if (error) { return; }
+	if (word != W_IMPLEMENTATION) { err(211); return; }
+	self->flag = 0;                         /* from now on others can use it */
+	mark = names_top();
+	types_before = type_n;
+	units_before = unit_n;
+	next();
+	if (word == W_USES) { uses(); }
+	do_declarations(0);
+	if (error) { return; }
+	if (open_forwards) { err(73); return; }
+	if (tok == T_BEGIN || word == W_INITIALIZATION) {       /* one more piece that runs before the program: decl.c, value() */
+		if (first_value) { patch(last_value, here); } else { first_value = here; }
+		list = exits;
+		labels = open_labels;
+		exits = 0;
+		open_labels = 0;
+		do_compound();
+		if (open_labels) { err(40); return; }
+		chain_here(exits);
+		exits = list;
+		open_labels = labels;
+		last_value = jump(0);
+	} else {
+		need(T_END, 14);
+	}
+	if (error) { return; }
+	if (tok != T_DOT) { err(10); return; }
+	if (unit_n == units_before) {
+		names_drop(mark, 0);
+		type_n = types_before;
+	} else {                                /* what other units have lies among them */
+		names_hide(mark, unit_now);
+	}
+}
+
+static struct sym* read_unit(void) {
+	struct scan_place place;
+	struct sym* s;
+	struct sym* outer = unit_sym;
+	u8 i, was = unit_now, was_depth = unit_depth, was_in = in_interface, was_forwards = open_forwards;
+
+	if (included) { err(201); return 0; }
+	unit_n++;
+	if (unit_n == MOST_UNITS || unit_depth == 0x80) { err(99); return 0; }
+	s = add(UNITS, S_UNIT, 0, unit_n);
+	if (error) { return 0; }
+	s->flag = F_FORWARD;
+	if (!was) { unit_line = line; }
+	if (!scan_away(&place, s)) { err(210); return 0; }
+	unit_now = unit_n;
+	unit_sym = s;
+	unit_depth <<= 1;
+	for (i = 0; i != MOST_UNITS; i++) { sees[i] &= (u8) ~unit_depth; }
+	open_forwards = 0;
+	in_interface = 0;
+	deeper(12);
+	next();
+	unit_text();
+	if (error) { return 0; }
+	deep -= 12;
+	in_interface = was_in;
+	open_forwards = was_forwards;
+	unit_depth = was_depth;
+	unit_sym = outer;
+	unit_now = was;
+	scan_back(&place);
+	return s;
+}
+
+ENTRY void uses(void) {
+	struct sym* s;
+	do {
+		next();
+		need_name();
+		if (error) { return; }
+		dotted();
+		s = find(UNITS);
+		if (!s) {
+			s = read_unit();
+			if (!s) { return; }
+		} else if (s->flag & F_FORWARD) { err(208); return; }
+		sees[(u8) s->val] |= unit_depth;
+		next();
+	} while (tok == T_COMMA);
+	need(T_SEMI, 1);
+}
+ENTRY void unit_alone(void) { unit_text(); }

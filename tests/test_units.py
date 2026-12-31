@@ -1,0 +1,58 @@
+"""Units, and what can go wrong with them: here, and in the compiler as the K2 has it.   python tests/test_units.py"""
+import os,sys,tempfile,shutil
+import pas
+B='unit %s; interface %s implementation %s end.'
+CASES=[ # what it is, the program, its units, what we want: what it writes, or (the mistake, the line to look at in the program, the file, the line there)
+ ('a private name','program p; uses a;\nbegin write(hid) end.',{'a':B%('A','','var hid: integer;')},(41,2,'',0)),
+ ("a unit's unit is not seen",'program p; uses a;\nbegin write(x) end.',{'a':B%('A','uses b;',''),'b':B%('B','var x: integer;','')},(41,2,'',0)),
+ ('they need each other','program p;\nuses a;\nbegin end.',{'a':B%('A','\nuses b;',''),'b':B%('B','\n\nuses a;','')},(208,2,'b.pas',3)),
+ ('that is allowed, one in its implementation','program p; uses a;\nbegin write(fa, fb) end.',{'a':'unit A; interface function fa: integer; implementation uses b; function fa: integer; begin fa := fb + 1 end; end.','b':'unit b; interface function fb: integer; implementation uses a; function fb: integer; begin fb := 4 end; end.'},(41,2,'',0)),
+ ('and used by the program too','program p; uses a, b;\nbegin write(fa, fb) end.',{'a':'unit A; interface function fa: integer; implementation uses b; function fa: integer; begin fa := fb + 1 end; end.','b':'unit b; interface function fb: integer; implementation uses a; function fb: integer; begin fb := 4 end; end.'},'54'),
+ ('another name','program p;\n\nuses a;\nbegin end.',{'a':B%('B','','')},(209,3,'a.pas',1)),
+ ('no unit at all','program p;\nuses a;\nbegin end.',{'a':'program a; begin end.'},(209,2,'a.pas',1)),
+ ('it is not there','program p;\nuses a,\n  nothing;\nbegin end.',{'a':B%('A','','')},(210,3,'',0)),
+ ('it is not there, for a unit','program p;\nuses a;\nbegin end.',{'a':B%('A','\nuses nothing;','')},(210,2,'a.pas',2)),
+ ('another heading','program p;\nuses a;\nbegin end.',{'a':B%('A','procedure q(n: integer);','\nprocedure q(n: char); begin end;')},(207,2,'a.pas',2)),
+ ('fewer parameters','program p;\nuses a;\nbegin end.',{'a':B%('A','procedure q(n, m: integer);','\nprocedure q(n: integer); begin end;')},(207,2,'a.pas',2)),
+ ('another result','program p;\nuses a;\nbegin end.',{'a':B%('A','function q: integer;','\nfunction q: char; begin end;')},(207,2,'a.pas',2)),
+ ('other names for the parameters','program p; uses a;\nbegin q(3, 4) end.',{'a':B%('A','procedure q(n, m: integer);','procedure q(x, y: integer); begin write(x - y) end;')},'-1'),
+ ('no body','program p;\nuses a;\nbegin end.',{'a':B%('A','procedure q;','')},(73,2,'a.pas',1)),
+ ('no interface','program p;\nuses a;\nbegin end.',{'a':'unit a; var x: integer; begin end.'},(211,2,'a.pas',1)),
+ ('a mistake in it','program p;\nuses a;\nbegin end.',{'a':B%('A','','\n\nvar x: intger;')},(36,2,'a.pas',3)),
+ ('a mistake two deep','program p;\n\n\nuses a;\nbegin end.',{'a':B%('A','','uses b;'),'b':B%('B','\n\nvar x: intger;','')},(36,4,'b.pas',3)),
+ ('a mistake behind it','program p;\nuses a;\nvar x: intger;\nbegin end.',{'a':B%('A','\n\n\n\n','\n\n')},(36,3,'',0)),
+ ('two on a line, and one more line','program p; uses a, b; var x: integer;\n begin x := va + vb;\n write(x) + end.',{'a':B%('A','var va: integer = 3;\n','\n\n'),'b':B%('B','var vb: integer = 4;\n','\n\n')},(1,3,'',0)),
+ ('it fails while it runs','program p; uses a;\nbegin\n  q(0)\nend.',{'a':B%('A','procedure q(n: integer);','\nprocedure q;\nbegin\n  write(5 div n)\nend;')},'run 2 1 a.pas 4'),
+ ('twice in a list','program p; uses a, a;\nbegin write(x) end.',{'a':B%('A','var x: integer = 8;','')},'8'),
+ ('the newer of two names','program p; uses a, b;\nbegin write(x, a.x, b.x) end.',{'a':B%('A','var x: integer = 1;',''),'b':B%('B','var x: integer = 2;','')},'212'),
+ ('our own name first, the unit by name','program p; uses a;\nvar x: char = \'c\';\nprocedure q; var x: integer; begin x := 7; write(x, a.x) end;\nbegin q; write(x, A . x) end.',{'a':B%('A','var x: integer = 1;','')},(41,4,'',0)),
+ ('a built-in one again','program p; uses a;\nbegin write(sqr(3), odd(4)) end.',{'a':B%('A','function sqr(n: integer): integer;','function sqr(n: integer): integer; begin sqr := 100 + n end;')},'103FALSE'),
+ ('a record named as a unit','program p; uses a;\nvar r: record a: record x: char end end;\nbegin r.a.x := \'k\'; write(r.a.x, a.x); with r do write(a.x) end.',{'a':B%('A','var x: integer = 1;','')},'k1k'),
+ ('types that a unit made','program p; uses a;\nvar l: a.list; e: ent;\nbegin new(l); l^.next := nil; l^.v := two; e := one; write(ord(l^.v), ord(e), size(l)) end.',{'a':B%('A','type ent = (one, two); list = ^node; node = record v: ent; next: list end;\nfunction size(l: list): integer;','type mine = array [1..3] of ent; function size; begin if l = nil then size := 0 else size := 1 + size(l^.next) end;')},'101'),
+ ('words of units as names','program p;\nvar unit_, unit, interface, uses: integer;\nbegin unit := 1; interface := 2; uses := 3; write(unit, interface, uses) end.',{},'123'),
+ ('exit in the part that begins','program p; uses a;\nbegin write(x) end.',{'a':'unit a; interface var x: integer; implementation begin x := 1; if x = 1 then exit; x := 2 end.'},'1'),
+ ('options stay its own','program p; uses a;\nvar b: array [1..2] of integer; i: integer;\nbegin i := 3; b[i] := 1 end.',{'a':'{$R-} '+B%('A','','')},'run 144 3 '),
+ ('dots three deep','program p; uses x.y.z;\nbegin write(x.y.z.v, v) end.',{'x/y/z':B%('X.Y.Z','var v: integer = 6;','')},'66'),
+ ('one name is the beginning of another','program p; uses x, x.y;\nbegin write(x.a, x.y.a) end.',{'x':B%('X','var a: integer = 1;',''),'x/y':B%('X.Y','var a: integer = 2;','')},'12'),
+ ('a unit alone','unit a;\ninterface\nimplementation\nbegin write(5) end.',{},'5'),
+ ('an included file in a unit','program p; uses a;\nbegin write(x) end.',{'a':'unit a; interface\n{$I more}\nimplementation end.','more':'var x: integer = 9;'},'9'),
+ ('seven deep','program p; uses u1;\nbegin write(v) end.',{f'u{i}':B%(f'u{i}',f'var v: integer = {i};' if i==1 else '',f'uses u{i+1};' if i<7 else 'procedure q; begin '+'if true then begin '*3+'write(abs(abs((((1))))))'+' end'*3+' end;') for i in range(1,8)},'1'),
+ ('eight deep','program p;\nuses u1;\nbegin write(v) end.',{f'u{i}':B%(f'u{i}','',f'uses u{i+1};' if i<8 else '') for i in range(1,9)},(99,2,'u7.pas',1)),
+ ('many','program p; uses '+', '.join(f'u{i}' for i in range(20))+';\nbegin write(v0, v19) end.',{f'u{i}':B%(f'u{i}',f'var v{i}: integer = {i};','') for i in range(20)},'019'),
+]
+def main():
+    old=pas.FILES; bad=0
+    from test_k2 import K2
+    k=K2(); low=255
+    for what,src,units,want in CASES:
+        d=tempfile.mkdtemp(); pas.L.pascal_files(d.encode())
+        for n,t in units.items(): p=f'{d}/{n}'+('' if n=='more' else '.pas'); os.makedirs(os.path.dirname(p),exist_ok=True); open(p,'w').write(t)
+        out,r=pas.run(src); name=lambda: pas.in_file() if r.mistake_in else ''
+        got=(r.error,r.mistake_line,name(),r.mistake_in) if r.error else f'run {r.run_error} {r.run_line} {name()}'+(f' {r.mistake_in}' if r.mistake_in else '') if r.run_error>0 else out
+        if got!=want: bad+=1; print(f'{what}: wanted {want!r}, got {got!r}')
+        if k:
+            k.folder=d; a=k.compile(src); low=min(low,k.m.low); err,line,col,found,main_,end,data,code,inside=a
+            if (err,line,inside,k.name if err and inside else '')!=(r.error,r.mistake_line if r.error else line,r.mistake_in if r.error else inside,name() if r.error else '') or not err and code!=bytes(pas.memory(0x2000,r.size)): bad+=1; print(f'{what}: on the K2 {a[:7]} {inside} {k.name}')
+        shutil.rmtree(d)
+    pas.L.pascal_files(old.encode()); print(f'units: {len(CASES)} cases, {bad} wrong; on the K2 the stack came down to ${low:02X}'); return bad>0
+if __name__=='__main__': sys.exit(main())

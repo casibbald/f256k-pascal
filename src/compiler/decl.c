@@ -1,10 +1,11 @@
 /* decl.c: constants, types, variables, procedures, and the program as a whole. */
 #include "expr.h"
 #include "stmt.h"
+#include "decl.h"
 
 u16 code_main;
 static u8 pending;                      /* pointers to types that are not known yet */
-static u8 open_forwards;
+u8 open_forwards;
 static u8 type_spec(void);
 static void block(struct sym* self);
 
@@ -44,7 +45,8 @@ static u8 name_list(u8 owner, u8 kind, struct sym** first) {
 }
 
 static u8 more(void) {                  /* does this list of declarations go on? */
-	if (error) { return 0; }
+	if (error || word) { return 0; }
+	if (unit_sym && tok == T_END) { return 0; }
 	return tok != T_BEGIN && tok != T_LABEL && tok != T_CONST && tok != T_TYPE && tok != T_VAR && tok != T_PROCEDURE && tok != T_FUNCTION
 		&& tok != T_OVERLAY;
 }
@@ -438,7 +440,7 @@ static void type_list(void) {
 
 /* Values that variables have from the beginning.  A var stands before the begin of its block, where nothing runs.  So the code for it is a piece on
  * its own: begin jumps to the first one, each of them to the next, and the last one back. */
-static u16 first_value, last_value;     /* where the first is, 0: none;  and the last one's jump */
+u16 first_value, last_value;     /* where the first is, 0: none;  and the last one's jump */
 
 static void value_begins(u8 here_) {
 	if (here_) { return; }
@@ -598,6 +600,7 @@ static void parameters(struct sym* self) {
 static void procedure(struct sym* outer, u8 is_function) {
 	struct sym* self;
 	struct sym* p;
+	struct sym* q;
 	u16 mark, outer_locals = local_n, outer_exits = exits, outer_first = first_value, outer_last = last_value;
 	struct sym* outer_function = in_function;
 	u8 types_before, n, i, outer_labels = open_labels, outer_forwards = open_forwards, keep, k;
@@ -615,7 +618,7 @@ static void procedure(struct sym* outer, u8 is_function) {
 	self = find(0);
 	keep = 0;
 	if (self) {
-		if (self->kind == S_PROC && self->lev == level && (self->flag & F_FORWARD)) { keep = 1; }
+		if (self->kind == S_PROC && self->unit == unit_now && self->lev == level && (self->flag & F_FORWARD)) { keep = 1; }
 	}
 	if (keep) {                             /* the heading was there already */
 		next();
@@ -625,15 +628,39 @@ static void procedure(struct sym* outer, u8 is_function) {
 		level++;
 		mark = names_top();
 		p = follow(self);
-		n = self->n;
-		params_size = 0;
-		while (n) {
-			for (i = 0; i != p->len; i++) { tname[i] = p->name[i]; }
-			tname_len = p->len;
-			params_size = (u16) (p->val + (p->kind == S_REF ? 2 : types[p->type].size));
-			add(0, p->kind, p->type, p->val);
-			p = follow(p);
-			n--;
+		if (tok == T_LPAR || tok == T_COLON) {  /* and here it is again: the same, but for the names */
+			n = self->n;
+			self->n = 0;
+			parameters(self);
+			if (error) { return; }
+			if (self->n != n) { err(207); return; }
+			q = names_at(mark);
+			while (n) {
+				if (p->kind != q->kind || p->type != q->type) { err(207); return; }
+				p = follow(p);
+				q = follow(q);
+				n--;
+			}
+			k = 0;
+			if (tok == T_COLON) {
+				next();
+				k = named_type();
+				next();
+			}
+			if (error) { return; }
+			if (k != self->type) { err(207); return; }
+			n = 0;
+		} else {
+			n = self->n;
+			params_size = 0;
+			while (n) {
+				for (i = 0; i != p->len; i++) { tname[i] = p->name[i]; }
+				tname_len = p->len;
+				params_size = (u16) (p->val + (p->kind == S_REF ? 2 : types[p->type].size));
+				add(0, p->kind, p->type, p->val);
+				p = follow(p);
+				n--;
+			}
 		}
 		n = 0;
 	} else {
@@ -658,9 +685,11 @@ static void procedure(struct sym* outer, u8 is_function) {
 	need(T_SEMI, 1);
 	if (error) { return; }
 	types_before = type_n;
-	if (tok == T_FORWARD) {
-		next();
-		need(T_SEMI, 1);
+	if (tok == T_FORWARD || in_interface) {
+		if (tok == T_FORWARD) {
+			next();
+			need(T_SEMI, 1);
+		}
 		self->val = here;
 		self->flag |= F_PLACED | F_JUMP | F_FORWARD;
 		b3(0x4c, 0);
@@ -697,10 +726,7 @@ static void procedure(struct sym* outer, u8 is_function) {
 	open_forwards = outer_forwards;
 }
 
-static void block(struct sym* self) {
-	u16 params = params_size, size_at = 0;
-	u8 f, k;
-
+ENTRY void declarations(struct sym* self) {
 	for (;;) {
 		if (error) { return; }
 		switch (tok) {
@@ -721,8 +747,16 @@ static void block(struct sym* self) {
 		case T_FUNCTION: procedure(self, 1); continue;
 		case T_OVERLAY: err(200); return;
 		}
-		break;
+		return;
 	}
+}
+
+static void block(struct sym* self) {
+	u16 params = params_size, size_at = 0;
+	u8 f, k;
+
+	declarations(self);
+	if (error) { return; }
 	if (tok != T_BEGIN) { err(12); return; }
 	if (open_forwards) { err(73); return; }
 	f = fp_of(level);
@@ -783,6 +817,17 @@ ENTRY u8 compile(u16 first, u16 top, u16 stop) {
 	expr_begin();
 	scan_begin();
 	next();
+	if (word == W_UNIT) {
+		do_unit_alone();
+		if (error) { return error; }
+		code_main = here;
+		if (first_value) {
+			b3(0x4c, first_value);
+			patch(last_value, here);
+		}
+		b3(0x4c, RT_HALT);
+		return error;
+	}
 	if (tok == T_PROGRAM) {
 		next();
 		need_name();
@@ -797,6 +842,7 @@ ENTRY u8 compile(u16 first, u16 top, u16 stop) {
 		}
 		need(T_SEMI, 1);
 	}
+	if (word == W_USES) { do_uses(); }
 	block(0);
 	if (!error && tok != T_DOT) { err(10); }
 	return error;

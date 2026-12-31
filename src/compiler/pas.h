@@ -23,20 +23,23 @@ enum {
 };
 
 /* ---- names ---- */
-enum { S_KEY, S_CONST, S_TYPE, S_VAR, S_REF, S_FIELD, S_PROC, S_STD, S_LABEL, S_DEV };
+enum { S_KEY, S_CONST, S_TYPE, S_VAR, S_REF, S_FIELD, S_PROC, S_STD, S_LABEL, S_DEV, S_UNIT, S_WORD };
 struct sym {
 	u16 link;               /* the one before in the same row of the table */
-	u16 val;                /* constant: its value;  variable, field, procedure: where;  S_STD: which */
+	u16 val;                /* constant: its value;  variable, field, procedure: where;  S_STD, S_WORD: which;  S_UNIT: its number */
 	u16 ext;                /* function: where its result is;  label: what waits for it */
-	u8 owner;               /* field: its record's type;  else 0 */
+	u8 owner;               /* field: its record's type;  a unit's own name: UNITS;  else 0 */
 	u8 kind;
 	u8 type;                /* S_KEY: the T_ */
 	u8 lev;                 /* 0: there from the beginning, 1: the program's, 2...: a procedure's */
 	u8 n;                   /* procedure: how many parameters, which follow it */
 	u8 flag;                /* procedure: F_ */
+	u8 unit;                /* which unit it belongs to, 0: the program */
 	u8 len;
 	char name[1];           /* and behind it, for constants: the real, or length and letters */
 };
+#define UNITS           254
+#define MOST_UNITS      32
 #define FILE_SIZE       68      /* a file variable: src/run/files.s.  Its type's lo: 0 a text, else the bytes of a record; its base: of what, or 0 */
 #define F_FORWARD       1       /* its body is still to come */
 #define F_PLACED        2       /* it has an address */
@@ -108,6 +111,9 @@ void do_statements_begin(void);
 void do_standard(u8 which);
 void do_function(u8 which);
 void do_declare_here(void);
+void do_declarations(struct sym* self);
+void do_uses(void);
+void do_unit_alone(void);
 #else
 #define ENTRY
 #define do_compound compound
@@ -115,11 +121,35 @@ void do_declare_here(void);
 #define do_standard standard
 #define do_function function
 #define do_declare_here declare_here
+#define do_declarations declarations
+#define do_uses uses
+#define do_unit_alone unit_alone
 #endif
+
+/* ---- units ---- */
+extern u8 unit_now;                     /* the one that is being read, 0: the program itself */
+extern u8 unit_n, unit_depth;           /* how many there are;  a bit: how many asked for one another */
+extern u8 sees[];                       /* of each unit: who of those (bits, as unit_depth) has it in his uses */
+extern u16 unit_line;                   /* the line of the program that led there */
+extern struct sym* unit_sym;
+extern u8 in_interface;
+void uses(void);
+void unit_alone(void);
+void declarations(struct sym* self);
+void declare_here(void);
+struct src_place {                      /* the beginning of a line of the source */
+	u16 at;
+	u8 block, more;
+#ifndef FAR_WORDS
+	const char* text;
+#endif
+};
 
 /* ---- wanted from outside ---- */
 u8 src_line(char* to);                          /* the next line, at most 255 letters and a 0;  0: there is none */
 u8 src_include(const char* name);              /* length and letters: from now on src_line gives the lines of this file;  0: it is not there */
+u8 src_unit(const char* name, struct src_place* p);    /* the same for a unit, but the line in hand is kept in p, and may be in a unit itself */
+void src_return(struct src_place* p);           /* and back: src_line gives that line again */
 void src_back(void);                            /* again those of the program, behind the {$I name} */
 void code_put(u16 at, u8 b);
 u8 code_get(u16 at);

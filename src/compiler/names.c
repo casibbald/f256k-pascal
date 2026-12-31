@@ -15,6 +15,10 @@
 struct type types[MOST_TYPES];
 #endif
 u8 type_n, level;
+u8 unit_now, unit_n, unit_depth, in_interface;
+u16 unit_line;
+struct sym* unit_sym;
+u8 sees[MOST_UNITS];
 #ifdef POOL_AT
 #define pool ((u8*) POOL_AT)
 #else
@@ -24,7 +28,7 @@ static uint16_t pool_words[POOL_BYTES / 2];
 static u16 pool_n;                      /* 0 is never used */
 static u16 rows[32];
 #define SYM(at) ((struct sym*) (void*) (pool + (at)))
-#define FIXED 13                        /* the bytes of a name's entry before the name itself */
+#define FIXED 14                        /* the bytes of a name's entry before the name itself */
 
 static u8 row(void) { return (u8) ((u8) (tname[0] + tname[tname_len - 1] * 3 + tname_len) & 31); }
 
@@ -38,17 +42,101 @@ static u8 same(struct sym* s) {
 	return 1;
 }
 
-struct sym* find(u8 owner) {
-	u16 a = rows[row()];
+/* What is there from the beginning.  tools/make_words.py makes the table: for each row where it begins (two bytes), and where the last one ends;
+ * then the words: what it is * 16 + how many letters, a number, the letters. */
+#ifdef FAR_WORDS                                /* on the K2 it lies in a block of its own */
+const u8* words_in(void);
+void words_out(void);
+#else
+const u8 words[] = {
+#include "words.h"
+};
+const u16 words_size = sizeof(words);
+#define words_in() words
+#define words_out()
+#endif
+
+static struct sym known_ones[4];        /* the last ones of them that were asked for */
+static u8 known_n;
+
+static struct sym* from_beginning(void) {
+	const u8* w = words_in();
+	const u8* p;
+	const u8* end;
+	u8 r = row(), c, v, n, i;
 	struct sym* s;
+	r = (u8) (r << 1);
+	p = w + (u16) (w[r] | (u16) w[(u8) (r + 1)] << 8);
+	end = w + (u16) (w[(u8) (r + 2)] | (u16) w[(u8) (r + 3)] << 8);
+	for (;;) {
+		if (p == end) { words_out(); return 0; }
+		c = p[0];
+		n = c & 15;
+		if (n == tname_len) {
+			i = 0;
+			while (i != n && p[(u8) (i + 2)] == (u8) tname[i]) { i++; }
+			if (i == n) { break; }
+		}
+		p += (u8) (n + 2);
+	}
+	v = p[1];
+	words_out();
+	known_n = (u8) ((known_n + 1) & 3);
+	s = &known_ones[known_n];
+	s->link = 0;
+	s->val = 0;
+	s->ext = 0;
+	s->owner = 0;
+	s->type = 0;
+	s->lev = 0;
+	s->n = 0;
+	s->flag = 0;
+	s->unit = 255;
+	s->len = n;
+	i = S_CONST;
+	switch (c >> 4) {
+	case 0: i = S_KEY; s->type = v; break;
+	case 1: i = S_TYPE; s->type = v; break;
+	case 2: i = S_STD; s->val = v; break;
+	case 3: i = S_DEV; s->val = v; break;
+	case 4: s->type = TY_BOOL; s->val = v; break;
+	case 5: s->type = TY_INT; s->val = 32767; break;
+	case 6: s->type = TY_INT; s->val = v; break;
+	case 7: i = S_WORD; s->val = v; break;
+	default:
+		i = S_VAR;
+		s->type = TY_MEM;
+		s->val = 0x8000;
+		s->flag = F_STATIC;
+	}
+	s->kind = i;
+	return s;
+}
+
+struct sym* find(u8 owner) {
+	u16 a;
+	struct sym* s;
+	struct sym* other = 0;                  /* one from a unit that is seen here: only if we have none ourselves */
+	if (only_unit != 255 && owner && owner != UNITS) { return 0; }
+	a = rows[row()];
 	while (a) {
 		s = SYM(a);
 		if (s->len == tname_len && s->owner == owner) {
-			if (same(s)) { return s; }
+			if (same(s)) {
+				if (owner) { return s; }
+				if (only_unit != 255) {
+					if (s->unit == only_unit) { return s; }
+				} else {
+					if (s->unit == unit_now) { return s; }
+					if (!other && (sees[s->unit] & unit_depth)) { other = s; }
+				}
+			}
 		}
 		a = s->link;
 	}
-	return 0;
+	if (other) { return other; }
+	if (owner || only_unit != 255) { return 0; }
+	return from_beginning();
 }
 
 static u16 even(u16 n) { return (u16) ((n + 1) & 0xfffe); }
@@ -57,7 +145,7 @@ struct sym* add(u8 owner, u8 kind, u8 type, u16 val) {
 	struct sym* s = find(owner);
 	u8 r, i;
 	if (s) {
-		if (s->lev == level) { err(43); }
+		if (s->lev == level && s->unit == unit_now) { err(43); }
 	}
 	if (pool_n > POOL_BYTES - 300) {
 		err(99);
@@ -75,6 +163,7 @@ struct sym* add(u8 owner, u8 kind, u8 type, u16 val) {
 	s->lev = level;
 	s->n = 0;
 	s->flag = 0;
+	s->unit = owner == UNITS ? 255 : unit_now;
 	s->len = tname_len;
 	for (i = 0; i != tname_len; i++) { s->name[i] = tname[i]; }
 	pool_n = even((u16) (pool_n + FIXED + tname_len));
@@ -85,6 +174,7 @@ u8* behind(struct sym* s) { return (u8*) s + even((u16) (FIXED + s->len)); }
 struct sym* follow(struct sym* s) { return (struct sym*) (void*) behind(s); }
 
 u16 names_top(void) { return pool_n; }
+struct sym* names_at(u16 mark) { return SYM(mark); }
 void names_drop(u16 mark, u8 keep) {
 	u8 r;
 	u16 a;
@@ -100,6 +190,27 @@ void names_drop(u16 mark, u8 keep) {
 		keep--;
 	}
 	pool_n = mark;
+}
+
+void names_hide(u16 mark, u8 unit) {
+	u8 r;
+	u16 a, before;
+	struct sym* s;
+	for (r = 0; r != 32; r++) {
+		a = rows[r];
+		before = 0;
+		while (a >= mark && a) {
+			s = SYM(a);
+			a = s->link;
+			if (s->unit != unit) {
+				before = (u16) ((u8*) s - pool);
+			} else if (before) {
+				SYM(before)->link = a;
+			} else {
+				rows[r] = a;
+			}
+		}
+	}
 }
 
 u8 new_type(u8 kind, u8 base, u16 size, i16 lo, i16 hi) {
@@ -134,22 +245,17 @@ void number_name(void) {                /* the number in hand as a name, for lab
 	tname_len = n;
 }
 
-/* All that is there from the beginning.  tools/make_words.py says how, and makes it. */
-#ifdef FAR_WORDS                                /* on the K2 it lies in a block of its own */
-u8 word_byte(u16 at);
-#else
-const char words[] =
-#include "words.h"
-;
-const u16 words_size = sizeof(words);
-#define word_byte(at) ((u8) words[at])
-#endif
-
 void names_begin(void) {
-	u16 p = 0;
-	u8 i, c, v, n;
-	struct sym* s;
+	u8 i, n;
 	pool_n = 2;
+	known_n = 0;
+	only_unit = 255;
+	unit_now = 0;
+	unit_n = 0;
+	unit_depth = 1;
+	in_interface = 0;
+	unit_sym = 0;
+	for (i = 0; i != MOST_UNITS; i++) { sees[i] = 0; }
 	for (i = 0; i != 32; i++) { rows[i] = 0; }
 	level = 0;
 	type_n = 0;
@@ -166,31 +272,4 @@ void names_begin(void) {
 	n = new_type(K_ARRAY, TY_BYTE, 0, 0, 0);        /* mem: all there is, from 0 to 65535 */
 	types[n].index = TY_INT;
 	new_type(K_INT, TY_INT, 2, 0, -1);              /* word: from 0 to 65535 */
-	for (;;) {
-		c = word_byte(p);
-		if (!c) { return; }
-		p++;
-		v = word_byte(p);
-		p++;
-		i = 0;
-		for (;;) {
-			tname[i] = (char) word_byte(p);
-			p++;
-			if (!tname[i]) { break; }
-			i++;
-		}
-		tname_len = i;
-		switch (c) {
-		case 'K': add(0, S_KEY, v, 0); break;
-		case 'T': add(0, S_TYPE, v, 0); break;
-		case 'P': add(0, S_STD, 0, (u16) (v - 1)); break;
-		case 'D': add(0, S_DEV, 0, (u16) (v - 1)); break;
-		case 'B': add(0, S_CONST, TY_BOOL, v); break;
-		case 'I': add(0, S_CONST, TY_INT, 32767); break;
-		case 'C': add(0, S_CONST, TY_INT, v); break;
-		default:
-			s = add(0, S_VAR, TY_MEM, 0x8000);
-			s->flag = F_STATIC;
-		}
-	}
 }

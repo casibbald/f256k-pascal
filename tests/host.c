@@ -12,6 +12,10 @@
 static const char* source;
 static const char* program_source;      /* while the lines come from an included file */
 static char* include_text;
+static char* unit_texts[64];             /* all that were read in this run */
+static int unit_texts_n;
+static const char* line_source;         /* where the last line began, */
+static int line_more;                   /* and more then */
 static int more, program_more;
 static sim65 cpu;
 #define PROGRAM(a) (cpu.far[RT_RUNS_IN * 8192 + (a) - 0x2000])
@@ -19,6 +23,8 @@ static int stray;                       /* code was put where none belongs */
 
 u8 src_line(char* to) {
 	int n = 0;
+	line_source = source;
+	line_more = more;
 	if (!more) { return 0; }
 	while (*source && *source != '\n' && *source != 26) {
 		if (*source != '\r' && n < 255) { to[n++] = *source; }
@@ -47,6 +53,42 @@ u8 src_include(const char* name) {
 	source = include_text;
 	more = 1;
 	return 1;
+}
+static const char* library = "units";    /* where units are that are not beside the program */
+u8 src_unit(const char* name, struct src_place* p) {
+	char path[600];
+	FILE* f;
+	char* s;
+	size_t n;
+	snprintf(path, sizeof(path), "%s/%.*s", files, (unsigned char) name[0], name + 1);
+	f = fopen(path, "rb");
+	if (!f) {
+		snprintf(path, sizeof(path), "%s/%.*s", library, (unsigned char) name[0], name + 1);
+		f = fopen(path, "rb");
+	}
+	if (!f) { return 0; }
+	s = calloc(1, 65537);
+	n = fread(s, 1, 65536, f);
+	(void) n;
+	fclose(f);
+	unit_texts[unit_texts_n++] = s;
+	p->text = line_source;
+	p->more = (u8) line_more;
+	source = s;
+	more = 1;
+	return 1;
+}
+void src_return(struct src_place* p) {
+	source = p->text;
+	more = p->more;
+}
+static u8 compiled(const char* text, u16 stop) {
+	u8 e;
+	source = text;
+	more = 1;
+	e = compile(RT_CODE, 0xc000, stop);
+	while (unit_texts_n) { free(unit_texts[--unit_texts_n]); }
+	return e;
 }
 void src_back(void) {
 	source = program_source;
@@ -157,6 +199,7 @@ static void file_hook(int h) {          /* as k_fopen and what follows in farfil
 	cpu.p = (uint8_t) ((cpu.p & ~1) | bad);
 }
 void pascal_files(const char* folder) { files = strdup(folder); }
+void pascal_units(const char* folder) { library = strdup(folder); }
 
 /* ---- compile, load, run ---- */
 struct result {
@@ -184,9 +227,7 @@ int pascal(const char* text, const char* keys, char* out, int most, uint64_t cyc
 	memset(r, 0, sizeof(*r));
 	memset(&cpu, 0, sizeof(cpu));
 	stray = 0;
-	source = text;
-	more = 1;
-	r->error = compile(RT_CODE, 0xc000, 0);
+	r->error = compiled(text, 0);
 	r->line = error_line;
 	r->mistake_line = mistake_line;
 	r->mistake_col = mistake_col;
@@ -258,9 +299,10 @@ int pascal(const char* text, const char* keys, char* out, int most, uint64_t cyc
 	r->cycles = cpu.cycles;
 	if (r->run_error > 0) {                 /* where? */
 		h = cpu.mem[RT_ERROR_AT] + cpu.mem[RT_ERROR_AT + 1] * 256;
-		source = text;
-		more = 1;
-		if (compile(RT_CODE, 0xc000, (u16) h) == 255) { r->run_line = error_line; }
+		if (compiled(text, (u16) h) == 255) {
+			r->run_line = error_line;
+			r->mistake_in = mistake_in;
+		}
 	}
 	return 1;
 }
@@ -268,7 +310,7 @@ const uint8_t* pascal_memory(void) { return cpu.far; }
 void pascal_code(u8* to, int n) { memcpy(to, code_made, (size_t) n); }   /* as it was compiled, before it ran */
 
 #ifndef LIBRARY
-extern const char words[];
+extern const u8 words[];
 extern const u16 words_size;
 static char* whole(const char* name) {
 	FILE* f = fopen(name, "rb");
@@ -296,6 +338,11 @@ int main(int argc, char** argv) {
 		char* s = strrchr(argv[1 + size], '/');
 		if (s) { files = strndup(argv[1 + size], (size_t) (s - argv[1 + size])); }
 	}
+	{
+		char* s = malloc(strlen(path) + 20);
+		sprintf(s, "%.*s../units", i, path);
+		library = s;
+	}
 	if (!pascal_load(path)) { fprintf(stderr, "no %s\n", path); return 2; }
 	if (argc > 2 + size) { keys = argv[2 + size]; }
 	else if (!size) { typed[fread(typed, 1, sizeof(typed) - 1, stdin)] = 0; keys = typed; }
@@ -304,7 +351,7 @@ int main(int argc, char** argv) {
 	if (r.error) { printf("Error %d, line %d (look at line %d, letter %d)\n", r.error, r.line, r.mistake_line, r.mistake_col + 1); return 1; }
 	if (size) { printf("%d bytes, main at $%04X, %llu cycles\n", r.size, r.main, (unsigned long long) r.cycles); return 0; }
 	for (i = 0; i < r.out_n; i++) { if (out[i] != 13) { putchar(out[i]); } }
-	if (r.run_error) { printf("\n%s %02X, line %d\n", r.run_io ? "I/O error" : "Run-time error", r.run_error & 255, r.run_line); }
+	if (r.run_error) { printf("\n%s %02X, line %d\n", r.run_io ? "I/O error" : "Run-time error", r.run_error & 255, r.run_line); if (r.mistake_in) { printf("which is line %d of %.*s\n", r.mistake_in, include_name[0], include_name + 1); } }
 	return r.run_error != 0;
 }
 #endif

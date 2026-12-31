@@ -15,7 +15,7 @@ static void point_on(struct opnd* l);
 struct sym* in_function;
 static struct sym result;               /* Result, as a variable */
 
-struct sym* known(void) {
+static struct sym* field_of_with(void) {
 	struct sym* s;
 	u8 i = with_n;
 	while (i) {
@@ -27,6 +27,13 @@ struct sym* known(void) {
 		i--;
 	}
 	with_hit = 0;
+	return 0;
+}
+u8 in_with(void) { return field_of_with() != 0; }
+
+struct sym* known(void) {
+	struct sym* s = field_of_with();
+	if (s) { return s; }
 	s = find(0);
 	if (!s) { err(41); return 0; }
 	if (s->kind == S_STD && s->val == P_RESULT) {

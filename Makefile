@@ -7,9 +7,10 @@ IN_TIME  = perl -e 'alarm 120; exec @ARGV'
 K2C      = $(IN_TIME) $(OSCAR64) -tm=f256k -n -Os -i=src/k2 -i=build
 CARD    := build/card/Applications/Programming/Pascal
 WARN    := -std=gnu99 -Wall -Wextra -Werror
-CORE    := $(addprefix src/compiler/,scan.c names.c gen.c expr.c decl.c stmt.c std.c func.c)
+CORE    := $(addprefix src/compiler/,scan.c names.c gen.c expr.c decl.c stmt.c std.c func.c unit.c)
 HEADERS := $(wildcard src/compiler/*.h) tests/sim65.h build/run.h build/words.h
 RUN     := $(addprefix src/run/,core.s k2.s files.s text.s real.s far.s farfiles.s consts.s gfx.s)
+CARDED  := $(wildcard programs/*.pas programs/*.inc programs/*.bin programs/*/*.pas units/*.pas units/*/*.pas)
 HOST    := tests/host.c tests/sim65.c $(CORE)
 comma   := ,
 # our names must not mix with those of the C library
@@ -64,20 +65,24 @@ build/pascal.k2: build/compiler.pgz build/run.h build/words.bin src/k2/session.s
 	$(PYTHON) tools/pack_session.py build/run.bin build/run.h build/compiler.pgz build/words.bin src/k2/session.s src/k2/messages.txt src/k2/messages_bg.txt $@
 programs/catch.bin: programs/catch.txt tools/make_sprites.py
 	$(PYTHON) tools/make_sprites.py $< $@
-build/card.done: build/pascal.pgz build/pascal.k2 $(wildcard programs/*.pas programs/*.inc programs/*.bin)
-	@mkdir -p $(CARD)/Examples
+build/card.done: build/pascal.pgz build/pascal.k2 $(CARDED)
+	@mkdir -p $(CARD)/Examples $(CARD)/Units
 	cp build/pascal.pgz build/pascal.k2 $(CARD)/
 	cp programs/*.pas programs/*.inc programs/*.bin $(CARD)/Examples/
+	cp -R programs/shapes $(CARD)/Examples/
+	cp -R units/. $(CARD)/Units/
 	touch $@
 build/start.pgz: tests/start.c | $(OSCAR64)
 	$(K2C) -i=$(F256LIB) -o=$@ $<
-build/card.img: build/pascal.pgz build/start.pgz tests/card.py $(wildcard programs/*.pas programs/*.inc programs/*.bin)
+build/card.img: build/pascal.pgz build/start.pgz tests/card.py $(CARDED)
 	$(PYTHON) tests/card.py build/pascal.pgz $@
 
-test: build/pascal build/pascal.so build/compiler.pgz build/words.bin
+test: build/pascal build/pascal.so build/pascal.k2 build/compiler.pgz build/words.bin
 	$(PYTHON) tests/test_sim.py
 	$(PYTHON) tests/test_real.py
 	$(PYTHON) tests/test_programs.py
+	$(PYTHON) tests/test_units.py
+	$(PYTHON) tests/test_session.py
 	$(PYTHON) tests/test_gfx.py 60
 	$(PYTHON) tests/test_k2.py
 	$(PYTHON) tests/stack.py

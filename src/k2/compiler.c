@@ -8,8 +8,9 @@
 
 #define FAR_WORDS
 #define POOL_AT         0xa000
-#define POOL_BYTES      8192
-#define MOST_TYPES      110
+#define POOL_BYTES      6656
+#define TYPES_AT        0xba00          /* behind the names: 170 of nine bytes */
+#define MOST_TYPES      170
 #include "share.h"
 #define PARTS
 #define HERE(at)        (*(volatile u8*) (at))
@@ -42,6 +43,7 @@
 #pragma code(func_code)
 #pragma data(func_data)
 #include "../compiler/func.c"
+#include "../compiler/unit.c"
 #pragma code(code)
 #pragma data(data)
 
@@ -50,23 +52,29 @@
 __noinline void do_compound(void) { VISIT(STMT_BLOCK, compound()); }
 __noinline void do_statements_begin(void) { VISIT(STMT_BLOCK, statements_begin()); }
 __noinline void do_declare_here(void) { VISIT(DECL_BLOCK, declare_here()); }
+__noinline void do_declarations(struct sym* self) { VISIT(DECL_BLOCK, declarations(self)); }
+__noinline void do_uses(void) { VISIT(FUNC_BLOCK, uses()); }
+__noinline void do_unit_alone(void) { VISIT(FUNC_BLOCK, unit_alone()); }
 __noinline void do_standard(u8 which) { VISIT(STD_BLOCK, standard(which)); }
 __noinline void do_function(u8 which) { VISIT(FUNC_BLOCK, function(which)); }
 
-u8 word_byte(u16 at) {
-	u8 b;
+const u8* words_in(void) {
 	HERE(SLOT_A000) = WORDS_BLOCK;
-	b = HERE(0xa000 + at);
-	HERE(SLOT_A000) = NAMES_BLOCK;
-	return b;
+	return (const u8*) 0xa000;
 }
+void words_out(void) { HERE(SLOT_A000) = NAMES_BLOCK; }
 
 static u8 text_block, text_more;
 static u16 text_at;
+static u8 line_block, line_more;        /* where the line in hand began */
+static u16 line_at;
 
 u8 src_line(char* to) {
 	u8 n = 0, c;
 	u16 at = text_at;
+	line_block = text_block;
+	line_at = at;
+	line_more = text_more;
 	if (!text_more) { return 0; }
 	HERE(SLOT_A000) = text_block;
 	for (;;) {
@@ -97,22 +105,45 @@ void src_back(void) {
 	text_at = main_at;
 	text_more = main_more;
 }
-u8 src_include(const char* name) {      /* it is put behind the program's text: src/run/farfiles.s */
-	u8 i = 0;
-	do {
-		HERE(RT_STRBUF + i) = (u8) name[i];
-		i++;
-	} while (i <= (u8) name[0]);
-	main_block = text_block;
-	main_at = text_at;
-	main_more = text_more;
+/* the file folder + name is put behind the text that is being read: src/run/farfiles.s;  0: it is not there */
+static u8 read_behind(const char* folder, const char* name) {
+	u8 i, n = 0;
+	while (folder[n]) {
+		HERE(RT_STRBUF + 1 + n) = (u8) folder[n];
+		n++;
+	}
+	for (i = 1; i <= (u8) name[0]; i++) {
+		n++;
+		HERE(RT_STRBUF + n) = (u8) name[i];
+	}
+	HERE(RT_STRBUF) = n;
 	PAR8(P_TEXT) = text_block;
 	PAR16(P_TEXT + 1) = text_at;
 	__asm volatile { jsr RT_K_INCLUDE }
-	text_block = PAR8(P_TEXT);
+	i = PAR8(P_TEXT);
+	if (!i) { return 0; }
+	text_block = i;
 	text_at = PAR16(P_TEXT + 1);
 	text_more = 1;
-	return text_block != 0;
+	return 1;
+}
+u8 src_include(const char* name) {
+	main_block = text_block;
+	main_at = text_at;
+	main_more = text_more;
+	return read_behind("", name);
+}
+u8 src_unit(const char* name, struct src_place* p) {
+	p->block = line_block;
+	p->at = line_at;
+	p->more = line_more;
+	if (read_behind("", name)) { return 1; }
+	return read_behind("/Applications/Programming/Pascal/Units/", name);
+}
+void src_return(struct src_place* p) {
+	text_block = p->block;
+	text_at = p->at;
+	text_more = p->more;
 }
 
 void code_put(u16 at, u8 b) {
