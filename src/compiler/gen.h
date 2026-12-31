@@ -2,7 +2,7 @@
 #define GEN_H
 #include "names.h"
 #include "run.h"                        /* where everything in the run-time is */
-#if RT_LOW_END > 0x2000 || RT_FAR_END > 0x4000 || RT_GFX_END > 0x4000
+#if RT_LOW_END > 0x2000 || RT_FAR_END > 0x4000 || RT_GFX_END > 0x4000 || RT_LONG_END > 0x4000
 #error the run-time is too long
 #endif
 
@@ -20,6 +20,7 @@ extern u16 stop_at;
 
 u8 cls(u8 t);                           /* K_... of a type */
 u8 is_number(u8 t);
+u8 plain(u8 t);                         /* does it fit into AX? */
 u8 fp_of(u8 lev);
 void set(u8 k, u8 t, u16 v);            /* E */
 void copy_opnd(struct opnd* to, struct opnd* from);
@@ -27,7 +28,6 @@ void load(void);                        /* E into AX, or the real in hand, or a 
 void address(void);                     /* the address of the variable E into AX */
 void string_address(void);              /* E, which is a string or a letter: where it is, in AX; E.tmp: it is on the stack */
 void drop(u8 tmp);                      /* takes a string from the stack */
-void to_real(void);
 /* The high half in X is often not needed.  What was made last, and does nothing but that, can be taken back */
 extern u16 x_at;                        /* it ends here, */
 extern u8 x_n;                          /* and is so long */

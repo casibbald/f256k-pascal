@@ -110,6 +110,9 @@ static struct sym* store_find(u8 owner) {
 	if (s->kind == S_PROC) {
 		s->n = r;
 		s->ext = (u16) (a + STORE_LETTERS + tname_len);
+	} else if (s->kind == S_CONST && (s->type == TY_LONG || s->type == TY_CARD)) {
+		p += (u8) (STORE_LETTERS + tname_len);
+		s->ext = (u16) (p[0] | (u16) p[1] << 8);
 	} else if (s->kind == S_CONST && (s->type == TY_REAL || s->type == TY_STR)) {
 		p += (u8) (STORE_LETTERS + tname_len);
 		n = s->type == TY_REAL ? 6 : (u8) (p[0]);

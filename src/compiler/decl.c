@@ -214,11 +214,15 @@ static u8 type_spec(void) {
 	t = constant();
 	lo = tval;
 	if (error) { return 0; }
-	if (!ordinal(t)) { err(51); return 0; }
+	if (!ordinal(t) && cls(t) != K_LONG) { err(51); return 0; }
 	next();
 	need(T_RANGE, 11);
 	k = constant();
 	if (error) { return 0; }
+	if ((cls(t) == K_LONG || cls(k) == K_LONG) && is_number(t) && is_number(k)) {   /* (such a one is not a part, but all of them) */
+		next();
+		return TY_LONG;
+	}
 	if (host(k) != host(t)) { err(44); return 0; }
 	if (t == TY_WORD || k == TY_WORD) { err(56); return 0; }
 	if (tval < lo) { err(52); return 0; }
@@ -274,6 +278,12 @@ static void go_near(void) {
 }
 
 /* ---- constants, plain ones and those with a type ---- */
+static void word_to_c(void) {           /* the constant in hand, for constant_to() */
+	u8 i;
+	c_lo = (u16) tval;
+	c_hi = thigh;
+	for (i = 0; i != 6; i++) { c_real[i] = treal[i]; }
+}
 static void typed(u8 t) {               /* the value of a variable that has one from the beginning, as bytes at here */
 	struct type* p = &types[t];
 	struct sym* s;
@@ -368,12 +378,23 @@ static void typed(u8 t) {               /* the value of a variable that has one 
 	case K_REAL:
 		c = constant();
 		if (error) { return; }
-		if (c == TY_INT || c == TY_WORD) {
-			whole_to_real(tval, c == TY_WORD);
-			c = TY_REAL;
-		}
-		if (c != TY_REAL) { err(25); return; }
-		for (i = 0; i != 6; i++) { b1(treal[i]); }
+		if (!is_number(c)) { err(25); return; }
+		word_to_c();
+		constant_to(c, TY_REAL);
+		for (i = 0; i != 6; i++) { b1(c_real[i]); }
+		next();
+		return;
+	case K_LONG:
+	case K_Q8:
+	case K_Q12:
+		c = constant();
+		if (error) { return; }
+		if (!is_number(c)) { err(25); return; }
+		word_to_c();
+		constant_to(c, t);
+		if (error) { return; }
+		w2(c_lo);
+		if (p->size == 4) { w2(c_hi); }
 		next();
 		return;
 	case K_PTR:
@@ -383,6 +404,7 @@ static void typed(u8 t) {               /* the value of a variable that has one 
 	}
 	c = constant();
 	if (error) { return; }
+	if (cls(c) == K_LONG && k == K_INT) { err(56); return; }
 	if (host(c) != host(t)) { err(44); return; }
 	if (c == TY_WORD && t != TY_WORD) { err(56); return; }
 	b1((u8) tval);
@@ -436,6 +458,7 @@ static void constants(void) {
 			if (error) { return; }
 			s->type = t;
 			s->val = (u16) tval;
+			s->ext = thigh;
 			p = behind(s);
 			if (t == TY_REAL) {
 				for (i = 0; i != 6; i++) { p[i] = treal[i]; }

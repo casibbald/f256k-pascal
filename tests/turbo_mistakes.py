@@ -13,7 +13,7 @@ def spoil(rnd,s):
     return ''.join(t)
 def main(n=500,seed=1,show=1):
     from both import real,pas,R
-    NEW_={'use_units','counter','log','pointers','scanner','comforts','own_names','find','wrong_break','wrong_exit','wrong_quotes','range_inc'}      # not Turbo Pascal's
+    NEW_={'numbers','open_arrays','shortcut','use_units','counter','log','pointers','scanner','comforts','own_names','find','wrong_break','wrong_exit','wrong_quotes','range_inc'}      # not Turbo Pascal's
     P=[(os.path.basename(p)[:-4],open(p).read(),open(p[:-4]+'.in').read() if os.path.exists(p[:-4]+'.in') else '') for p in sorted(glob.glob(R+'/programs/*.pas')) if 'graphmode' not in open(p).read() and os.path.basename(p)[:-4] not in NEW_]
     same=0; kinds=collections.defaultdict(list); rnd=random.Random(seed)
     for q in range(n):

@@ -3,7 +3,11 @@
 #ifndef RARE_H
 #define RARE_H
 struct scan_place;
+struct wide_for;
+struct opnd;
+struct sym;
 void unit_file(struct sym* s);
+void number(void);
 void directive(void);
 void from_unit(void);
 void new_text(void);
@@ -25,6 +29,22 @@ void defines_begin(void);
 void one_side(struct opnd* l, u8 or_);
 void other_side(struct opnd* l, u8 or_);
 #ifdef PARTS
+void whole_op_(u8 op, struct opnd* l);
+void compare_whole_(u8 op, struct opnd* l);
+void one_bit_(u8 right);
+void convert_(u8 t, u8 cast);
+void constant_to_(u8 c, u8 t);
+void wide_(u8 op, struct opnd* l);
+void negative_(void);
+u8 of_wide_(u8 which);
+void inc_wide_(u8 down);
+void for_wide_(struct wide_for* w);
+void end_wide_(struct wide_for* w);
+u8 write_wide_(void);
+void read_wide_(struct opnd* v);
+void val_wide_(u8 tmp);
+void limit_(u8 t, u8 high);
+void number_(void);
 void unit_file_(struct sym* s);
 void directive_(void);
 void from_unit_(void);
@@ -47,6 +67,22 @@ void defines_begin_(void);
 void one_side_(struct opnd* l, u8 or_);
 void other_side_(struct opnd* l, u8 or_);
 #else
+#define whole_op_ whole_op
+#define compare_whole_ compare_whole
+#define one_bit_ one_bit
+#define convert_ convert
+#define constant_to_ constant_to
+#define wide_ wide
+#define negative_ negative
+#define of_wide_ of_wide
+#define inc_wide_ inc_wide
+#define for_wide_ for_wide
+#define end_wide_ end_wide
+#define write_wide_ write_wide
+#define read_wide_ read_wide
+#define val_wide_ val_wide
+#define limit_ limit
+#define number_ number
 #define unit_file_ unit_file
 #define directive_ directive
 #define from_unit_ from_unit

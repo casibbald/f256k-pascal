@@ -59,7 +59,7 @@ def alone(pgz):
 CASES=[("begin writeln('hello') end.",'',('hello\n',0,0,'')),
  ("begin\n  writeln('hello)\nend.",'',('',1,2,'The text is not closed')),
  ("var n: integer;\nbegin\n  write(1);\n  write(1 div n)\nend.",'',('1',3,4,'one cannot divide by zero.')),
- ("uses Math.Numbers;\nbegin\n  write(max(3, 4));\n  write(power(10, 99))\nend.",'',('4',3,1,'math/numbers.pas 66: the number has become too large.')),
+ ("uses Math.Numbers;\nbegin\n  write(max(3, 4));\n  write(power(10, 99))\nend.",'',('4',3,1,'math/numbers.pas 69: the number has become too large.')),
  ("uses Math.Nmbers;\nbegin end.",'',('',1,1,'This unit is not on the card.')),
  ("uses Crt, StrUtils;\nbegin write(uppercase(readkey)) end.",'k',('K',0,0,''))]
 def main():

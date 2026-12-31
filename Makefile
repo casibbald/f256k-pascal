@@ -7,9 +7,9 @@ IN_TIME  = perl -e 'alarm 120; exec @ARGV'
 K2C      = $(IN_TIME) $(OSCAR64) -tm=f256k -n -Os -i=src/k2 -i=build
 CARD    := build/card/Applications/Programming/Pascal
 WARN    := -std=gnu99 -Wall -Wextra -Werror
-CORE    := $(addprefix src/compiler/,scan.c names.c gen.c expr.c decl.c stmt.c std.c func.c unit.c rare.c logic.c calls.c)
+CORE    := $(addprefix src/compiler/,scan.c names.c gen.c expr.c decl.c stmt.c std.c func.c unit.c rare.c logic.c calls.c wide.c whole.c defines.c)
 HEADERS := $(wildcard src/compiler/*.h) tests/sim65.h build/run.h build/words.h
-RUN     := $(addprefix src/run/,core.s k2.s files.s text.s real.s far.s farfiles.s consts.s gfx.s)
+RUN     := $(addprefix src/run/,core.s k2.s files.s text.s real.s far.s farfiles.s consts.s gfx.s long.s)
 CARDED  := $(wildcard programs/*.pas programs/*.inc programs/*.bin programs/*/*.pas units/*.pas units/*/*.pas)
 HOST    := tests/host.c tests/sim65.c $(CORE)
 comma   := ,
@@ -80,11 +80,12 @@ build/card.img: build/pascal.pgz build/start.pgz tests/card.py $(CARDED)
 test: build/pascal build/pascal.so build/pascal.k2 build/compiler.pgz build/words.bin
 	$(PYTHON) tests/test_sim.py
 	$(PYTHON) tests/test_real.py
+	$(PYTHON) tests/test_long.py
 	$(PYTHON) tests/test_programs.py
 	$(PYTHON) tests/test_units.py
 	$(PYTHON) tests/test_newer.py
 	$(PYTHON) tests/test_far.py 60
-	@if command -v fpc >/dev/null; then $(PYTHON) tests/free_chance.py 0 300 && $(PYTHON) tests/free_pointers.py 0 300; else echo 'No Free Pascal (fpc): free_chance.py and free_pointers.py not tried.'; fi
+	@if command -v fpc >/dev/null; then $(PYTHON) tests/free_chance.py 0 300 && $(PYTHON) tests/free_pointers.py 0 300 && $(PYTHON) tests/free_long.py 0 300; else echo 'No Free Pascal (fpc): free_chance.py and free_pointers.py not tried.'; fi
 	$(PYTHON) tests/test_session.py
 	$(PYTHON) tests/test_gfx.py 60
 	$(PYTHON) tests/test_k2.py

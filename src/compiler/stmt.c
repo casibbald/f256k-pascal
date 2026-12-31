@@ -237,6 +237,7 @@ ENTRY static u16 how_often(u16 a, u16 b, u8 t) {        /* from a to b, less one
 }
 static void for_(void) {
 	struct opnd v, l, h;
+	struct wide_for w;
 	struct sym* s;
 	struct around a;
 	u8 down, one;
@@ -274,6 +275,21 @@ static void for_(void) {
 	if (tok == T_IN) {
 		keep_address(&v);
 		for_in(&v, 0, names);
+		return;
+	}
+	if (cls(E.t) == K_LONG) {
+		keep_address(&w.v);
+		need(T_ASSIGN, 7);
+		for_wide(&w);
+		if (error) { return; }
+		need(T_DO, 13);
+		loop_in(&a);
+		statement();
+		chain_here(continues);
+		tick();
+		end_wide(&w);
+		loop_out(&a);
+		names_drop(names, 0);
 		return;
 	}
 	if (cls(E.t) < K_INT || cls(E.t) > K_ENUM) { err(30); return; }
@@ -402,7 +418,7 @@ static void case_(void) {
 	t = E.t;
 	if (cls(t) == K_STRING) { err(46); return; }
 	if (cls(t) < K_INT || cls(t) > K_ENUM) { err(31); return; }
-	one = types[t].size == 1;
+	one = types[t].size == 1 && types[t].lo >= 0;
 	load();
 	if (one) {
 		low_only();
@@ -546,7 +562,7 @@ ENTRY void index_into_(i16 lo, i16 hi, u16 size, u8 element) {  /* E [ expressio
 	deeper(8);
 	expr();
 	deep -= 8;
-	if (in == TY_INT && element == TY_CHAR && size == 1 && !lo && cls(E.t) != K_INT) { err(23); }
+	if (in == TY_INT && element == TY_CHAR && size == 1 && !lo && cls(E.t) != K_INT && cls(E.t) != K_LONG) { err(23); }
 	checks = opt_range;                     /* (an index too large is a mistake of its own) */
 	opt_range = 0;
 	if (E.t == TY_WORD && lo == -32767 - 1) { E.t = TY_INT; }       /* mem[] */

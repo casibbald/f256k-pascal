@@ -9,6 +9,9 @@ function clamp(n, low_, high_: integer): integer;       // n, but not below low_
 function gcd(a, b: integer): integer;                   // the largest number that divides both
 function isprime(n: integer): boolean;
 function power(x: real; n: integer): real;
+function floor(x: Q12.12): longint;                      // the whole number below, and above
+function ceil(x: Q12.12): longint;
+function lerp(a, b, t: Q8.8): Q8.8;                     // from a (t is 0) to b (t is 1)
 function degrees(radians: real): real;
 function radians(degrees_: real): real;
 
@@ -66,6 +69,23 @@ begin
     x *= x;
     n := n div 2
   end
+end;
+
+function floor(x: Q12.12): longint;
+begin
+  Result := trunc(x);
+  if Result > x then dec(Result)
+end;
+
+function ceil(x: Q12.12): longint;
+begin
+  Result := trunc(x);
+  if Result < x then inc(Result)
+end;
+
+function lerp(a, b, t: Q8.8): Q8.8;
+begin
+  Result := a + (b - a) * t
 end;
 
 function degrees(radians: real): real;

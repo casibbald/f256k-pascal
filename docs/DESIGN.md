@@ -24,13 +24,14 @@ Forge's plan for its Pascal decides the main things: the language of Turbo Pasca
 | The run-time, which also leads from one part to another | 0 | 7 KB |
 | Its rest: `far.s` with the larger functions and the card, seen at `$2000` while it is called | 55 | 8 KB |
 | and `gfx.s` with pictures and sprites, at `$3000` | 54, upper half | 2 KB |
+| and `long.s` with numbers of four bytes and fixed point, at `$3700` | 51, the end | 2 KB |
 | What one sees, in `pascal.pgz`: list, messages, the card | 1 to 5 | |
 | The program that runs: `$2000` to `$BFFF` | 11 to 15 | 40 KB |
 | More code of its units, if it does not fit there: seen at `$A000` while it runs | 16 to 31, then from 37 down behind the text | 128 KB and more |
 | Its picture and its sprites, or its files | 16 to 31, 46 | 136 KB |
 | The program's text, and included files behind it; with units, 38 and 39 have the names of those that are done | 32 to 39 | 64 KB |
 | The compiler: what is always there, with its variables and stack | 40 to 42 | 24 KB |
-| its parts that take turns at `$8000` | 43, 51, 52, 53, 54 (lower half, and the end, behind `gfx.s`) | 38 KB |
+| its parts that take turns at `$8000` | 43, 51 (the first three quarters), 52, 53, 54 (lower half, and the end, behind `gfx.s`), 61 | 44 KB |
 | The words the compiler knows from the beginning | 44 | 2 KB |
 | Its names, about 330 of one's own, and 170 types | 46 | 8 KB |
 
@@ -42,9 +43,11 @@ A program's code begins at `$2000`, its global variables end at `$BFFF`. Between
 
 **Names.** The built-in words have a table of their own in block 44, sorted by a small sum of their letters, and are never copied. Each name in block 46 has the number of its unit. `find` looks at who may see it: `sees[]` has a bit for every unit that is just being read. When a unit is done, `to_store` in `unit.c` copies what is in its interface to blocks 38 and 39, 34 bytes for the lists and then name behind name, and everything of it is cut off in block 46. `find` looks there last, and what it finds comes back in a small buffer, as a built-in word does. So nobody may keep a `struct sym*` while more than one word is read.
 
-**The parts of the compiler.** `scan.c`, `names.c`, `gen.c` and `expr.c` are always there. `decl.c`, `stmt.c`, `std.c` with `rare.c`, `func.c` with `unit.c` and `logic.c`, and `calls.c` lie at the same place in different blocks. `compiler.c` has the few calls that lead from one to another; `tools/check_parts.py` looks after every build whether anybody goes another way. `tests/stack.py` measures how deep it all gets.
+**The parts of the compiler.** `scan.c`, `names.c`, `gen.c` and `expr.c` are always there. `decl.c`, `stmt.c`, `std.c` with `rare.c`, `func.c` with `unit.c` and `logic.c`, `calls.c` with `whole.c`, and `wide.c` with `defines.c` lie at the same place in different blocks. `compiler.c` has the few calls that lead from one to another; `tools/check_parts.py` looks after every build whether anybody goes another way. `tests/stack.py` measures how deep it all gets.
 
 **Parameters.** A `var` parameter is an address (`S_REF`), and so is a `const` one that is a text, an array or a record (`S_CREF`); other `const` ones are values (`S_CVAL`). `read_only` says of the variable read last whether it may be changed; a `^` ends that. A text that was only just worked out has no address, so `put_aside` in `calls.c` gives it a place among the variables of who calls, six at most, used again and again. An open array is a type with the size 0; behind its address on the stack stands its highest index, which `openix` in the run-time compares with.
+
+**Numbers of four bytes.** They are treated like reals: "in hand" (`LH`, in the same place of the zero page) or on the program's stack, never in the processor. `wide.c` finds out what two operands of different kinds become, and `convert` leads from any kind to any other. `Q8.8` is two bytes in AX, so it takes the ways of `integer` for all but `*` and `/`. A real as it stands in the text is code that was just written, so `literal` can take it back and make a constant with a fixed point of it. In the same way `trunc` becomes the one for `longint` when a `longint` is wanted.
 
 **Short code in one pass.** Nothing is moved once it is written, but what was written last can be taken back. `gen.c` remembers four things about the place where it stands:
 
@@ -88,7 +91,7 @@ Left over:
 
 | | Cycles | |
 | --- | --- | --- |
-| Compiling | 27,700 a line | 225 lines a second |
+| Compiling | 28,200 a line | 220 lines a second |
 | `bubble.pas`: 8 numbers | 15,200 | 2.4 ms |
 | `primes.pas`: up to 200 | 91,300 | 15 ms |
 | `fibonacci.pas`, which calls itself 1200 times | 685,000 | 0.11 s |
@@ -110,6 +113,8 @@ A small array (up to 128 whole numbers, or 256 letters) is reached by the 65C02'
 - `turbo_mistakes.py`, `turbo_chance.py`: programs by chance, beside the real Turbo Pascal.
 - `free_pointers.py`: the same for programs that do little but move values between variables, records behind pointers, arrays and parameters.
 - `test_newer.py`: small pieces, right and wrong ones, of what Turbo Pascal 3 does not know.
+- `test_long.py`: the run-time's routines for four bytes and fixed point, against Python.
+- `free_long.py`: programs by chance with them, beside Free Pascal and Python.
 - `speed.py`: how long the code of some programs is, and how many cycles they take.
 - `free_chance.py`: programs by chance with what Turbo Pascal 3 has not, beside Free Pascal, if `fpc` is there.
 

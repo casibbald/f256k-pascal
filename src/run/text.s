@@ -3,7 +3,7 @@
 ; A string is its length and then its letters.  Strings under way lie on the stack, 256 bytes for each, whatever their length.
 
         .export wchr,wchrw,wint,wintw,wuint,wuintw,wstr,wstrw,wbool,wboolw,wreal,wlit,nl,strbegin,strend
-        .export rdline,rdint,rdword,rdbyte,rdchr,rdstr,rdreal,rdkey,eoln,eof
+        .export rdline,rdlong,rdint,rdword,rdbyte,rdchr,rdstr,rdreal,rdkey,eoln,eof
         .export spush,schr,scat,scatt,sasg,scmp,slen,scopy,spos,sdelete,sinsert,valint,valword,valreal,schr1
         .export literal,sarr,scatc,spar,lchr,upper,setpar,setge
         .export setnew,setadd,setrange,setload,setstore,setin,setuni,setdif,setint,seteq,setle
@@ -119,58 +119,16 @@ wuint:  sta R                           ; from 0 to 65535
         stx R+1
         lda #0
         tax
-wuintw: pha
-        phx
-        lda R
-        ldx R+1
-        clc
-        php
-        bra wia
+wuintw: ldy #0                          ; R in a field of AX
+        bra wany
 wint:   sta R
         stx R+1
         lda #0
         tax
-wintw:  pha                             ; the whole number R in a field of AX
-        phx
-        lda R
-        ldx R+1
-        cpx #$80
-        php
-        bcc wia
-        jsr negate
-wia:    ldy #0
-        sta DIVN
-        stx DIVN+1
-@d:     lda #10
-        sta DIVD
-        stz DIVD+1
-        lda REST
-        ora #'0'
-        sta NUM,y
-        iny
-        lda QUOT
-        ldx QUOT+1
-        sta DIVN
-        stx DIVN+1
-        ora DIVN+1
-        bne @d
-        plp
-        bcc @b
-        lda #'-'
-        sta NUM,y
-        iny
-@b:     plx
-        pla
-        phy
-        jsr field
-        ply
-@w:     dey
-        lda NUM,y
-        jsr putc
-        cpy #0
-        bne @w
-        rts
-NUM:    .res 7
+wintw:  ldy #$80
+wany:   sty W
+        ldy #L_WINTW
+        jmp far
 
 ; the real on the stack, in a field of L, with AX digits behind the point; AX below 0 or above 24: with an exponent
 wreal:  sta R
@@ -404,6 +362,11 @@ vali:   ldy #1
         lda L+1
         sta (RES),y
         bra valb
+rdlong: jsr word                        ; to LH;  nothing there: that stays
+        ldy #L_PARSE
+        jsr far
+        bne badread
+        rts
 rdreal: sta RES
         stx RES+1
         jsr word

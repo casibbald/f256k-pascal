@@ -52,7 +52,8 @@ struct sym {
 #define F_STATIC        16      /* variable: not in what the procedure has, but at a fixed address */
 
 /* ---- types ---- */
-enum { K_NONE, K_INT, K_CHAR, K_BOOL, K_ENUM, K_REAL, K_STRING, K_ARRAY, K_RECORD, K_SET, K_PTR, K_FILE };
+enum { K_NONE, K_INT, K_CHAR, K_BOOL, K_ENUM, K_REAL, K_STRING, K_ARRAY, K_RECORD, K_SET, K_PTR, K_FILE,
+	K_Q8, K_LONG, K_Q12 };                  /* fixed point in two bytes;  whole, and fixed point, in four: like a real they are "in hand" (O_FAC) or on the stack (O_STK) */
 struct type {
 	u8 kind;
 	u8 base;                /* subrange: of what;  array, set, pointer: what it is made of */
@@ -60,11 +61,11 @@ struct type {
 	u16 size;               /* 0 for an array: open, a parameter;  behind its address stands its highest index */
 	i16 lo, hi;             /* the smallest and largest;  string: hi is its length */
 };
-enum { TY_NONE, TY_INT, TY_BYTE, TY_CHAR, TY_BOOL, TY_REAL, TY_STR, TY_NIL, TY_SET, TY_TEXT, TY_MEM, TY_WORD, TY_FIRST };
+enum { TY_NONE, TY_INT, TY_BYTE, TY_CHAR, TY_BOOL, TY_REAL, TY_STR, TY_NIL, TY_SET, TY_TEXT, TY_MEM, TY_WORD, TY_SHORT, TY_LONG, TY_CARD, TY_Q8, TY_Q12, TY_FIRST };
 
 /* ---- an operand ---- */
 enum {
-	O_CONST,                /* v */
+	O_CONST,                /* v;  of four bytes: v is the lower half, lev and tmp the upper one */
 	O_GLOB,                 /* a variable at the address v */
 	O_LOC,                  /* a variable at v in what the procedure at level lev has */
 	O_ADR,                  /* a variable whose address is in AX, and v more */
@@ -88,6 +89,8 @@ extern struct opnd E;           /* what expr() found */
 /* ---- the state ---- */
 extern u8 tok, tstr[];
 extern i16 tval;
+extern u16 thigh;                       /* the upper half of tval */
+extern u8 tlong;                        /* TY_LONG or TY_CARD if it needs that, else 0 */
 extern u8 twide;                 /* tval is above 32767, and meant without a sign */
 extern u8 treal[6];
 extern u16 here;                /* where the next byte goes */

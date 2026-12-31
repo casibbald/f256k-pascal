@@ -7,7 +7,10 @@ function lowercase(const s: string): string;
 function trim(const s: string): string;                 // without the spaces at both ends
 function inttostr(n: integer): string;
 function wordtostr(n: word): string;
+function longtostr(n: longint): string;
+function floattostr(x: Q12.12): string;                 // 2.5, or whatever has a fixed point
 function strtoint(const s: string): integer;            // 0 if it is no number
+function strtolong(const s: string): longint;
 function repeated(c: char; times: integer): string;
 function padleft(const s: string; wide: integer): string;       // spaces before it, until it is so wide
 function padright(const s: string; wide: integer): string;
@@ -50,6 +53,27 @@ var s: string[7];
 begin
   str(n, s);
   Result := s
+end;
+
+function longtostr(n: longint): string;
+var s: string[12];
+begin
+  str(n, s);
+  Result := s
+end;
+
+function floattostr(x: Q12.12): string;
+var s: string[16];
+begin
+  str(x, s);
+  Result := s
+end;
+
+function strtolong(const s: string): longint;
+var n: longint; code: integer;
+begin
+  val(s, n, code);
+  if code = 0 then Result := n else Result := 0
 end;
 
 function strtoint(const s: string): integer;

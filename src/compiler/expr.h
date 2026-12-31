@@ -15,11 +15,9 @@ void whole(u8 n);                       /* an expression that must be a whole nu
 void conform(u8 t);                     /* E is wanted as a t */
 void structured(u8 t);                  /* a variable of just this type; its address */
 u8 constant(void);                      /* its type; the value in tval, treal or tstr */
-void whole_to_real(i16 v, u8 wide);     /* into treal;  wide: v is without a sign */
 void rest_of_text(void);                /* an expression that begins with the string in tstr, behind which the next word is read already */
 void expr_begin(void);
 /* pieces that the built-in ones use too */
-u8 plain(u8 t);                         /* does it fit into AX? */
 u8 letters(u8 t);                       /* a string, or what can pass for one */
 void real_constant(u8* v);
 extern const u8 pi_bytes[];
@@ -34,6 +32,23 @@ void numbers(u8 what, u8 n);            /* n whole numbers with commas between, 
 #define MOST_WITH 9
 extern struct opnd withs[];
 extern u8 with_n;
+void convert(u8 t, u8 cast);            /* E, a number, to the kind of t.  cast: it was asked for, so what is behind the point may go */
+void constant_to(u8 c, u8 t);           /* the constant in c_lo, c_hi or c_real, which is a c, becomes a t */
+extern u16 c_lo, c_hi;
+extern u8 c_real[];
+void wide(u8 op, struct opnd* l);       /* l op E, or a comparison, if both are numbers and not both of two bytes and whole */
+void negative(void);
+u8 of_wide(u8 which);
+void inc_wide(u8 down);
+struct wide_for { struct opnd v, h; u16 none, top; u8 down; };
+void for_wide(struct wide_for* w);
+void end_wide(struct wide_for* w);
+u8 write_wide(void);
+void read_wide(struct opnd* v);
+void val_wide(u8 tmp);
+void limit(u8 t, u8 high);
+void compare_whole(u8 op, struct opnd* l);
+void by_order(u8 op);
 void apply(u8 op);                      /* E op the expression that comes now; op: T_PLUS to T_SLASH */
 extern struct sym* in_function;         /* whose body is being read, 0: none.  Its result is what Result means */
 void whole_op(u8 op, struct opnd* l);

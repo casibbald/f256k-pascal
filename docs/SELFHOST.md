@@ -31,7 +31,7 @@ Not needed: classes, exceptions, generics, long whole numbers, dynamic strings. 
 
 ## What stands in the way is size, not language
 
-The compiler is about 53 KB of machine code made by oscar64. Our own code is one and a half times to twice as long. So the compiler would be 75 to 100 KB: 10 to 13 blocks of the K2's 64. That fits into memory, but not beside a large program in the Editor, and it would compile a few times slower than now.
+The compiler is about 57 KB of machine code made by oscar64. Our own code is one and a half times to twice as long. So the compiler would be 85 to 115 KB: 11 to 15 blocks of the K2's 64. That fits into memory, but not beside a large program in the Editor, and it would compile a few times slower than now.
 
 Savings, of which every program has something (`python tests/speed.py` measures them):
 

@@ -877,6 +877,13 @@ x_save: jsr ours
         ldx #G_BLOCK
         ldy #$10
         jsr @piece
+        lda #<(long_end-$3700)
+        sta L
+        lda #>(long_end-$3700)
+        sta L+1
+        ldx #L_BLOCK
+        ldy #$17
+        jsr @piece
         sec                             ; the program
         lda rt_codeend
         sta L

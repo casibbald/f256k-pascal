@@ -28,7 +28,13 @@ ENTRY void conform_(u8 t) {
 	switch (k) {
 	case K_REAL:
 		if (!is_number(E.t)) { err(44); return; }
-		to_real();
+		convert(TY_REAL, 0);
+		return;
+	case K_LONG:
+	case K_Q8:
+	case K_Q12:
+		if (!is_number(E.t)) { err(44); return; }
+		convert(t, 0);
 		return;
 	case K_STRING:
 		if (!letters(E.t)) { err(44); }
@@ -42,6 +48,11 @@ ENTRY void conform_(u8 t) {
 		}
 		/* fall through */
 	case K_INT:
+		if (e == K_LONG && k == K_INT) {
+			convert(TY_INT, 0);
+			e = K_INT;
+		}
+		/* fall through */
 	case K_BOOL:
 	case K_ENUM:
 		if (host(E.t) != host(t) || cls(E.t) != k) { err(44); return; }
@@ -74,6 +85,10 @@ ENTRY void binary_(u8 op, struct opnd* l) {
 	u8 a = cls(l->t), b = cls(E.t), numbers = is_number(l->t) && is_number(E.t), base;
 	if (error) { return; }
 	one_unsigned(l);
+	if (a == K_PTR && b == K_LONG) {
+		convert(TY_INT, 0);
+		b = K_INT;
+	}
 	if (a == K_PTR && b == K_INT && (op == T_PLUS || op == T_MINUS)) {
 		times(l->t);
 		E.t = TY_INT;
@@ -114,11 +129,8 @@ ENTRY void binary_(u8 op, struct opnd* l) {
 		whole_op(op, l);
 		return;
 	}
-	if (op == T_SLASH || a == K_REAL || b == K_REAL) {
-		if (op != T_SLASH && op != T_STAR && op != T_PLUS && op != T_MINUS) { err(47); return; }
-		real_both(l);
-		jsr(op == T_SLASH ? RT_FDIV : op == T_STAR ? RT_FMUL : op == T_PLUS ? RT_FADD : RT_FSUB);
-		set(O_FAC, TY_REAL, 0);
+	if (op == T_SLASH || a != K_INT || b != K_INT) {
+		wide(op, l);
 		return;
 	}
 	whole_op(op, l);

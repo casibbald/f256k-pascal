@@ -144,6 +144,11 @@ ENTRY void function(u8 which) {
 			need(T_RPAR, 5);
 			return;
 		}
+		if (cls(k) == K_LONG) {
+			limit(k, which == P_HIGH);
+			need(T_RPAR, 5);
+			return;
+		}
 		if (cls(k) == K_ARRAY) {
 			k = types[k].index;
 		} else if (cls(k) != K_STRING && (cls(k) < K_INT || cls(k) > K_ENUM)) { err(30); return; }
@@ -158,11 +163,19 @@ ENTRY void function(u8 which) {
 	for (i = 0; i != 8; i++) {
 		if (real_which[i] == which) {
 			if (!is_number(E.t)) { err(26); return; }
-			to_real();
+			convert(TY_REAL, 0);
+			load();
 			jsr(real_functions[i]);
 			need(T_RPAR, 5);
 			return;
 		}
+	}
+	if (k >= K_Q8) {
+		if (of_wide(which)) {
+			need(T_RPAR, 5);
+			return;
+		}
+		k = cls(E.t);
 	}
 	switch (which) {
 	case P_PTR:
@@ -192,9 +205,11 @@ ENTRY void function(u8 which) {
 	case P_ROUND:
 	case P_TRUNC:
 		if (!is_number(E.t)) { err(26); return; }
-		to_real();
+		convert(TY_REAL, 0);
+		load();
 		jsr(which == P_ROUND ? RT_ROUND : RT_TRUNC);
 		set(O_AX, TY_INT, 0);
+		E.tmp = 7;                      /* (a longint may still want more of it: wide.c, convert) */
 		break;
 	case P_PEEK:
 	case P_PEEKW:

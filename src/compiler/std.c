@@ -132,6 +132,13 @@ static void item(void) {
 	}
 	word = E.t == TY_WORD;
 	load();
+	if (k >= K_Q8) {
+		k = write_wide();
+		if (error) { return; }
+		b2(0xa0, k);
+		out(RT_LBIN);
+		return;
+	}
 	if (k == K_REAL) {
 		jsr(RT_FPUSH);
 		if (!wide) {
@@ -246,6 +253,12 @@ static void read_items(u8 end) {
 				if (got) { file_to(RT_INF); }
 				jsr(RT_RDSTR);
 			} else {
+				if (k >= K_Q8 || E.t == TY_SHORT) {
+					keep_address(&l);
+					if (got) { file_to(RT_INF); }
+					read_wide(&l);
+					goto read_;
+				}
 				d = types[E.t].size == 1;
 				if (k != K_INT && k != K_CHAR && k != K_REAL) { err(66); return; }
 				if (E.t == TY_WORD) { d = 2; }
@@ -254,6 +267,7 @@ static void read_items(u8 end) {
 				jsr(d == 2 ? RT_RDWORD : k == K_REAL ? RT_RDREAL : k == K_CHAR ? RT_RDCHR : d ? RT_RDBYTE : RT_RDINT);
 			}
 		}
+read_:
 		if (tok != T_COMMA) {
 			close();
 			break;
@@ -422,6 +436,11 @@ ENTRY void standard(u8 which) {
 		if (error) { return; }
 		k = E.t;
 		step = 1;
+		if (cls(k) >= K_Q8) {
+			inc_wide(which == P_DEC);
+			need(T_RPAR, 5);
+			return;
+		}
 		if (cls(k) == K_PTR) {
 			step = types[types[k].base].size;
 		} else if (cls(k) < K_INT || cls(k) > K_ENUM) { err(30); return; }
@@ -440,6 +459,7 @@ ENTRY void standard(u8 which) {
 		if (tok == T_COMMA) {
 			next();
 			apply(which == P_INC ? T_PLUS : T_MINUS);
+			if (cls(E.t) == K_LONG) { convert(TY_INT, 0); }
 			if (cls(E.t) != K_INT && cls(E.t) != K_PTR) { err(23); return; }
 		} else {
 			add_ax((u16) (which == P_INC ? step : 0 - step));
@@ -505,8 +525,23 @@ ENTRY void standard(u8 which) {
 		comma();
 		changed(27);
 		if (error) { return; }
+		k = cls(E.t);
+		if (k == K_LONG) {
+			val_wide(tmp);
+			comma();
+			changed(24);
+			if (error) { return; }
+			if (cls(E.t) != K_INT || types[E.t].size != 2) { err(24); return; }
+			target(&l);
+			b3(0xad, RT_STRBUF);
+			b2(0xa2, 0);
+			set(O_AX, TY_INT, 0);
+			store(&l);
+			break;
+		}
+		if (k != K_INT && k != K_REAL) { err(27); return; }
 		k = (u8) (types[E.t].size);
-		if (!is_number(E.t) || k == 1) { err(27); return; }
+		if (k == 1) { err(27); return; }
 		if (E.t == TY_WORD) { k = 3; }
 		address();
 		push_ax(&l);

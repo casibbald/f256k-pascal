@@ -30,6 +30,10 @@ static void to_store(u16 mark) {
 				p = follow(p);
 			}
 			n++;
+		} else if (s->kind == S_CONST && (s->type == TY_LONG || s->type == TY_CARD)) {
+			n = 2;
+			tstr[0] = (u8) s->ext;
+			tstr[1] = (u8) (s->ext >> 8);
 		} else if (s->kind == S_CONST && (s->type == TY_REAL || s->type == TY_STR)) {
 			from = (u8*) p;
 			n = s->type == TY_REAL ? 6 : (u8) (from[0] + 1);

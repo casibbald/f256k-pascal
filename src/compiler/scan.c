@@ -5,7 +5,8 @@
 
 u8 tok, tstr[256], treal[6];
 i16 tval;
-u8 twide, error, mistake_col;
+u16 thigh;
+u8 tlong, twide, error, mistake_col;
 u16 error_line, mistake_line, line;
 u8 opt_index, opt_range;                /* {$R-}, {$R+} */
 u8 opt_io;                              /* {$I-}, {$I+} */
@@ -136,63 +137,6 @@ static u8 hex(char c) {
 	return 255;
 }
 
-static void number(void) {
-	u16 v = 0;
-	u8 d, from = at, n, c;
-	if (lin[at] == '$') {
-		at++;
-		for (;;) {
-			d = hex(lin[at]);
-			if (d == 255) { break; }
-			if (v > 0x0fff) { err(56); return; }
-			v = (u16) (v << 4 | d);
-			at++;
-		}
-		tval = (i16) v;
-		twide = 0;
-		tok = T_INT;
-		return;
-	}
-	d = 0;                                  /* too large? */
-	while (letter(lin[at]) == 2) {
-		if (v > 6553) { d = 1; }
-		n = (u8) (lin[at] - '0');
-		v = (u16) (v * 10 + n);
-		if (v < n) { d = 1; }
-		at++;
-	}
-	if ((lin[at] != '.' || lin[at + 1] == '.' || lin[at + 1] == ')') && upper(lin[at]) != 'E') {
-		if (d) { err(56); return; }
-		tval = (i16) v;
-		twide = v > 32767;
-		tok = T_INT;
-		return;
-	}
-	if (lin[at] == '.') {
-		at++;
-		while (letter(lin[at]) == 2) { at++; }
-	}
-	if ((u8) (at - from) > 39) { err(57); return; }
-	if (upper(lin[at]) == 'E') {
-		at++;
-		if (lin[at] == '+' || lin[at] == '-') { at++; }
-		if (letter(lin[at]) != 2) { err(57); return; }
-		at++;
-		if (letter(lin[at]) == 2) { at++; }     /* two digits, not more */
-	}
-	if (lin[at] == '.' && lin[at + 1] != '.') { err(57); return; }
-	n = 0;
-	do {                                    /* (not as a for: oscar64 then forgets to load its first index) */
-		c = (u8) lin[from];
-		from++;
-		n++;
-		tstr[n] = c;
-	} while (from != at);
-	tstr[0] = n;
-	if (!text_to_real(tstr, treal)) { err(57); return; }
-	tok = T_REAL;
-}
-
 static void text(void) {                /* 'letters', #65, ^A, one behind the other */
 	u8 n = 0, v, c;
 	for (;;) {
@@ -266,7 +210,7 @@ static void name(void) {
 	tok = T_ID;
 	only_unit = 255;
 	tsym = find(0);
-	if (!tsym && (unit_n || unit_sym) && lin[at] == '.' && !after_dot) {
+	if (!tsym && (unit_n || unit_sym || tname[0] == 'Q') && lin[at] == '.' && !after_dot) {
 		if (!in_with()) { from_unit(); }
 	}
 	if (tsym) {
@@ -298,7 +242,7 @@ void next(void) {
 	c = lin[at];
 	if (!c) { tok = T_EOF; return; }
 	if (letter(c) == 1) { name(); return; }
-	if (letter(c) == 2 || c == '$') { number(); return; }
+	if (letter(c) == 2 || c == '$' || c == '%') { number(); return; }
 	switch (c) {
 	case '\'':
 	case '#': text(); return;

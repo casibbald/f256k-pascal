@@ -14,6 +14,8 @@ R       = $28
 L       = $2A
 W       = $2C                   ; work of one routine, never kept over a call of another
 W2      = $2E
+LH      = $30                   ; a whole number of four bytes in hand;  or
+LA      = $38                   ; (the left one)
 FAC     = $30                   ; the real in hand: exponent, five bytes of the fraction from the lowest, sign
 FM      = $31
 FS      = $36
@@ -56,9 +58,9 @@ rt_error_at:    .word 0         ; the instruction
 rt_error_block: .byte 0         ; and the block it is in, 0: not in one of these:
 rt_far_low:     .byte 38        ; code of units, seen at $A000 while it runs: in the blocks from here to 37,
 rt_far_pic:     .byte 0         ; and in so many from 16 on
-        .export far,iores,boot,rt_main,rt_codeend,rt_data,rt_top,rt_error_code,rt_error_io,rt_error_at,rt_error_block,rt_far_low,rt_far_pic,farcall,CODE,SP,DISP,P1,P2,R,L,T,TICK,STOPPED
+        .export far,iores,boot,rt_main,rt_codeend,rt_data,rt_top,rt_error_code,rt_error_io,rt_error_at,rt_error_block,rt_far_low,rt_far_pic,farcall,CODE,SP,DISP,P1,P2,R,L,LH,T,TICK,STOPPED
         .export run,halt,poll,enter,leave,leavestr,mul,div,mod,udiv,umod,shl,shr,index,indexb,openix,addhw,err90,range,new,dispose,mark,release,memavail
-        .export random,frandom,randomize,fillchar,move,pushval,copy,negate,push1,push2,swapr,forup,fordown,uforup,ufordown,locadr,put1,put2,putr,count,inc1,inc2,dec1,dec2
+        .export random,frandom,randomize,fillchar,move,pushval,copy,negate,push1,push2,swapr,far,lld,lst,lpush,i2lpush,u2lpush,i2l,u2l,lbin,qmul,qdiv,forup,fordown,uforup,ufordown,locadr,put1,put2,putr,count,inc1,inc2,dec1,dec2
 
 run:    ldx #$F7
         txs
@@ -252,6 +254,52 @@ G_KEY = $80+30
 G_FRAME = $80+32
 G_BEGIN = $80+34
 G_END = $80+36
+; and those in long.s
+L_ADD = $80+$26
+L_SUB = $80+$28
+L_MUL = $80+$2A
+L_DIV = $80+$2C
+L_MOD = $80+$2E
+L_UDIV = $80+$30
+L_UMOD = $80+$32
+L_AND = $80+$34
+L_OR = $80+$36
+L_XOR = $80+$38
+L_SHL = $80+$3A
+L_SHR = $80+$3C
+L_CMP = $80+$3E
+L_NEG = $80+$40
+L_NOT = $80+$42
+L_ABS = $80+$44
+L_INC = $80+$46
+L_DEC = $80+$48
+L_QADD = $80+$4A
+L_QSUB = $80+$4C
+L_QMUL = $80+$4E
+L_QDIV = $80+$50
+L_QCMP = $80+$52
+L_2F = $80+$54
+L_U2F = $80+$56
+L_Q2F = $80+$58
+L_Q82F = $80+$5A
+L_F2L = $80+$5C
+L_F2LR = $80+$5E
+L_F2Q = $80+$60
+L_F2Q8 = $80+$62
+L_Q8TOQ = $80+$64
+L_QTOQ8 = $80+$66
+L_ITOQ = $80+$68
+L_QTRUNC = $80+$6A
+L_QROUND = $80+$6C
+L_WLONG = $80+$6E
+L_WULONG = $80+$70
+L_WQ = $80+$72
+L_PARSE = $80+$74
+L_WINTW = $80+$76
+L_MIX = $80+$78
+L_QDIV8 = $80+$7A
+L_INSLINE = $80+$7C
+L_DELLINE = $80+$7E
 far:    sta @a+1
         tya
         and #$7F
@@ -265,6 +313,10 @@ far:    sta @a+1
         bcc @f
         lda #G_BLOCK
         ldx #$30
+        cpy #L_ADD
+        bcc @f
+        lda #L_BLOCK
+        ldx #$37
 @f:     sta SLOT1
         stx @go+2
         lda deep
@@ -806,6 +858,97 @@ range:  ply
         pha
         lda #$91
         jmp rterror
+
+; ---- whole numbers of four bytes: long.s has the rest ----
+lld:    sta P1                          ; from AX to LH
+        stx P1+1
+        ldy #3
+@a:     lda (P1),y
+        sta LH,y
+        dey
+        bpl @a
+        rts
+lst:    sta P1                          ; and to AX
+        stx P1+1
+        ldy #3
+@a:     lda LH,y
+        sta (P1),y
+        dey
+        bpl @a
+        rts
+lpush:  ldy #3                          ; onto the stack
+@a:     lda LH,y
+        sta (SP),y
+        dey
+        bpl @a
+lgrow:  clc
+        lda SP
+        adc #4
+        sta SP
+        bcc @b
+        inc SP+1
+@b:     rts
+i2lpush: cpx #$80                       ; the same for AX, below zero or not;  the one in hand stays
+        .byte $24                       ; (over the next one)
+u2lpush: clc
+        sta (SP)
+        ldy #1
+        txa
+        sta (SP),y
+        jsr lsign
+        iny
+        sta (SP),y
+        iny
+        sta (SP),y
+        bra lgrow
+lsign:  lda #0
+        bcc @a
+        dec a
+@a:     rts
+i2l:    cpx #$80                        ; AX to LH
+        .byte $24
+u2l:    clc
+        sta LH
+        stx LH+1
+        jsr lsign
+        sta LH+2
+        sta LH+3
+        rts
+lbin:   sty @f+1                        ; the left one from the stack to LA, and to far, Y;  X stays
+        sec
+        lda SP
+        sbc #4
+        sta SP
+        bcs @a
+        dec SP+1
+@a:     ldy #3
+@b:     lda (SP),y
+        sta LA,y
+        dey
+        bpl @b
+@f:     ldy #0
+        jmp far
+qdiv:   ldy #L_QDIV8
+        jmp far
+qmul:   sta MULA                        ; AX * R, both Q8.8
+        stx MULA+1
+        ldy R
+        sty MULB
+        ldy R+1
+        sty MULB+1
+        tay
+        lda PROD+2                      ; what a number below zero does to the third byte
+        cpx #$80
+        bcc @a
+        sbc R
+@a:     sty W
+        bit R+1
+        bpl @b
+        sec
+        sbc W
+@b:     tax
+        lda PROD+1
+        rts
 
 swapr:  ldy R                           ; AX and R change places
         sta R

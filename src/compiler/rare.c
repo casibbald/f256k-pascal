@@ -20,9 +20,24 @@ ENTRY void unit_file_(struct sym* s) {  /* include_name: Math.Vector is in math/
 	include_name[0] = (char) n;
 }
 
-ENTRY void from_unit_(void) {           /* a name that is not known, but may be that of a unit, with one of its names behind it */
+ENTRY void from_unit_(void) {           /* a name that is not known, but may be that of a unit, with one of its names behind it;  or Q8.8 */
 	struct sym* s;
 	u8 from = word_col, first = at, end;
+	if (tname[0] == 'Q' && (tname_len == 2 || tname_len == 3)) {
+		s = 0;
+		if (letter(lin[at + 1]) == 2) {
+			at++;
+			tname[tname_len] = '.';
+			name_more((u8) (tname_len + 1));
+			s = find(0);
+		}
+		if (s) {
+			tsym = s;
+			return;
+		}
+		at = from;
+		name_more(0);
+	}
 	for (;;) {
 		s = find(UNITS);
 		end = at;
@@ -119,6 +134,11 @@ ENTRY void names_begin_(void) {
 	n = new_type(K_ARRAY, TY_BYTE, 0, 0, 0);        /* mem: all there is, from 0 to 65535 */
 	types[n].index = TY_INT;
 	new_type(K_INT, TY_INT, 2, 0, -1);              /* word: from 0 to 65535 */
+	new_type(K_INT, TY_INT, 1, -128, 127);
+	new_type(K_LONG, TY_LONG, 4, 0, 0);
+	new_type(K_LONG, TY_CARD, 4, 0, 0);
+	new_type(K_Q8, TY_Q8, 2, 0, 0);
+	new_type(K_Q12, TY_Q12, 4, 0, 0);
 }
 
 /* ---- the store ---- */
@@ -212,7 +232,7 @@ ENTRY u8 constant_(void) {
 	}
 	if (tok == T_CARET) { control_text(); }
 	if (tok == T_INT) {
-		t = twide ? TY_WORD : TY_INT;
+		t = twide ? TY_WORD : tlong ? tlong : TY_INT;
 	} else if (tok == T_REAL) {
 		t = TY_REAL;
 	} else if (tok == T_STR) {
@@ -227,6 +247,7 @@ ENTRY u8 constant_(void) {
 			if (s->kind != S_CONST) { err(41); return t; }
 			t = s->type;
 			tval = (i16) s->val;
+			thigh = s->ext;
 			p = behind(s);
 			if (t == TY_REAL) {
 				for (i = 0; i != 6; i++) { treal[i] = p[i]; }
@@ -244,14 +265,21 @@ ENTRY u8 constant_(void) {
 		t = TY_CHAR;
 		tval = tstr[1];
 	}
-	if (sign && t != TY_INT && t != TY_REAL && t != TY_WORD) { err(25); }
+	if (sign && !is_number(t)) { err(25); }
 	if (minus) {
 		if (t == TY_REAL) {
 			if (treal[0]) { treal[5] ^= 0x80; }
 		} else {
-			if (t == TY_WORD && (u16) tval > 0x8000) { err(56); }
-			t = TY_INT;
-			tval = (i16) (0 - (u16) tval);
+			c_lo = (u16) tval;
+			c_hi = thigh;
+			constant_to(t, t == TY_CARD ? TY_CARD : TY_LONG);
+			if (c_hi > 0x8000 || (c_hi == 0x8000 && c_lo)) { err(56); }
+			c_lo = (u16) (0 - c_lo);
+			c_hi = (u16) ~c_hi;
+			if (!c_lo) { c_hi++; }
+			t = c_hi == (c_lo & 0x8000 ? 0xffff : 0) ? TY_INT : TY_LONG;
+			tval = (i16) c_lo;
+			thigh = c_hi;
 		}
 	}
 	return t;                               /* (the word itself is still the one in hand: the value lies where the next would go) */

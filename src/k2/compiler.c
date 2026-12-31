@@ -31,7 +31,10 @@
 #pragma region(more, 0x9820, 0xa000, , 4, {more_code, more_data})
 #pragma section(call_code, 0)
 #pragma section(call_data, 0)
-#pragma region(call, 0x8000, 0xa000, , 5, {call_code, call_data})
+#pragma region(call, 0x8000, 0x9700, , 5, {call_code, call_data})       /* behind it is src/run/long.s */
+#pragma section(wide_code, 0)
+#pragma section(wide_data, 0)
+#pragma region(wide, 0x8000, 0xa000, , 6, {wide_code, wide_data})
 #if RT_GFX_END > 0x3820
 #error gfx.s is too long
 #endif
@@ -60,13 +63,18 @@
 #pragma code(call_code)
 #pragma data(call_data)
 #include "../compiler/calls.c"
+#include "../compiler/whole.c"
+#pragma code(wide_code)
+#pragma data(wide_data)
+#include "../compiler/wide.c"
+#include "../compiler/defines.c"
 #pragma code(code)
 #pragma data(data)
 
 /* from one part to another, and back to the one that asked.  tools/check_parts.py looks whether anybody goes another way */
 #define VISIT(block, call) do { u8 was = HERE(SLOT_8000); HERE(SLOT_8000) = block; call; HERE(SLOT_8000) = was; } while (0)
 __noinline void unit_file(struct sym* s) { VISIT(STD_BLOCK, unit_file_(s)); }
-__noinline void directive(void) { VISIT(CALL_BLOCK, directive_()); }
+__noinline void directive(void) { VISIT(WIDE_BLOCK, directive_()); }
 __noinline void from_unit(void) { VISIT(STD_BLOCK, from_unit_()); }
 __noinline void new_text(void) { VISIT(STD_BLOCK, new_text_()); }
 __noinline u8 scan_away(struct scan_place* p, struct sym* unit) { u8 r; VISIT(STD_BLOCK, r = scan_away_(p, unit)); return r; }
@@ -85,7 +93,23 @@ __noinline void other_side(struct opnd* l, u8 or_) { VISIT(FUNC_BLOCK, other_sid
 __noinline void call(struct sym* s) { VISIT(CALL_BLOCK, call_(s)); }
 __noinline void parameters(struct sym* self) { VISIT(CALL_BLOCK, parameters_(self)); }
 __noinline void calls_begin(void) { VISIT(CALL_BLOCK, calls_begin_()); }
-__noinline void defines_begin(void) { VISIT(CALL_BLOCK, defines_begin_()); }
+__noinline void defines_begin(void) { VISIT(WIDE_BLOCK, defines_begin_()); }
+__noinline void convert(u8 t, u8 cast) { VISIT(WIDE_BLOCK, convert_(t, cast)); }
+__noinline void constant_to(u8 c, u8 t) { VISIT(WIDE_BLOCK, constant_to_(c, t)); }
+__noinline void wide(u8 op, struct opnd* l) { VISIT(WIDE_BLOCK, wide_(op, l)); }
+__noinline void negative(void) { VISIT(WIDE_BLOCK, negative_()); }
+__noinline u8 of_wide(u8 which) { u8 r; VISIT(WIDE_BLOCK, r = of_wide_(which)); return r; }
+__noinline void inc_wide(u8 down) { VISIT(WIDE_BLOCK, inc_wide_(down)); }
+__noinline void for_wide(struct wide_for* w) { VISIT(WIDE_BLOCK, for_wide_(w)); }
+__noinline void end_wide(struct wide_for* w) { VISIT(WIDE_BLOCK, end_wide_(w)); }
+__noinline u8 write_wide(void) { u8 r; VISIT(WIDE_BLOCK, r = write_wide_()); return r; }
+__noinline void read_wide(struct opnd* v) { VISIT(WIDE_BLOCK, read_wide_(v)); }
+__noinline void val_wide(u8 tmp) { VISIT(WIDE_BLOCK, val_wide_(tmp)); }
+__noinline void limit(u8 t, u8 high) { VISIT(WIDE_BLOCK, limit_(t, high)); }
+__noinline void number(void) { VISIT(WIDE_BLOCK, number_()); }
+__noinline void whole_op(u8 op, struct opnd* l) { VISIT(CALL_BLOCK, whole_op_(op, l)); }
+__noinline void compare_whole(u8 op, struct opnd* l) { VISIT(CALL_BLOCK, compare_whole_(op, l)); }
+__noinline void one_bit(u8 right) { VISIT(CALL_BLOCK, one_bit_(right)); }
 __noinline void do_compound(void) { VISIT(STMT_BLOCK, compound()); }
 __noinline void do_statements_begin(void) { VISIT(STMT_BLOCK, statements_begin()); }
 __noinline void do_declare_here(void) { VISIT(DECL_BLOCK, declare_here()); }

@@ -97,7 +97,7 @@ void jump_back(u16 to) {
 u8 cls(u8 t) { return types[t].kind; }
 u8 is_number(u8 t) {
 	u8 k = types[t].kind;
-	return k == K_INT || k == K_REAL;
+	return k == K_INT || k == K_REAL || k >= K_Q8;
 }
 u8 fp_of(u8 lev) { return (u8) (RT_DISP + 2 * (lev - 1)); }
 
@@ -266,6 +266,17 @@ static void to_p1(void) {
 	ax_to(RT_P1);
 }
 
+static void byte_loaded(void) {         /* its high half to X */
+	u16 from = here;
+	b2(0xa2, 0);
+	if (types[E.t].lo < 0) {
+		b2(0xc9, 0x80);
+		b2(0x90, 1);
+		b1(0xca);
+	}
+	x_tail(from);
+}
+
 void load(void) {
 	u8 k = cls(E.t), zp, keep = 0;
 	u16 size = types[E.t].size, v, from;
@@ -273,9 +284,24 @@ void load(void) {
 	if (E.k == O_TEXT || k == K_STRING) { string_address(); return; }
 	if (E.k == O_COND || E.k == O_LIST) { truth(); return; }
 	if (E.k >= O_AX) { return; }
-	if (k == K_REAL) {
-		address();
-		jsr(RT_FLD);
+	if (k == K_REAL || k >= K_LONG) {
+		if (E.k == O_CONST) {
+			ax_const(E.v);
+			v = (u16) (E.lev | (u16) E.tmp << 8);
+			if (!v) {
+				jsr(RT_U2L);
+			} else if (v == 0xffff && (E.v & 0x8000)) {
+				jsr(RT_I2L);
+			} else {
+				ax_to(RT_LH);
+				ax_const(v);
+				ax_to(RT_LH + 2);
+			}
+			E.tmp = 0;
+		} else {
+			address();
+			jsr(k == K_REAL ? RT_FLD : RT_LLD);
+		}
 		E.k = O_FAC;
 		return;
 	}
@@ -292,7 +318,7 @@ void load(void) {
 	if (k == K_ARRAY || k == K_RECORD) { address(); return; }
 	v = E.v;
 	from = here;
-	if ((E.k == O_GLOB && v < 0xc000) || E.k == O_LOC) {    /* (what is above that may be a chip, and change) */
+	if (((E.k == O_GLOB && v < 0xc000) || E.k == O_LOC) && (size != 1 || types[E.t].lo >= 0)) {    /* (what is above that may be a chip, and change) */
 		if (here == had_at && E.k == had.k && v == had.v && (E.k == O_GLOB || E.lev == had.lev) && (had.tmp == size || (size == 2 && had.tmp == 3))) {
 			if (size == 1 && x_at != here) { x_zero(); }
 			if (had.tmp == 3) {
@@ -320,7 +346,7 @@ void load(void) {
 			if (size == 2) { b3(0xbe, v + 1); }
 			b3(0xb9, v);
 		}
-		if (size == 1) { x_zero(); }
+		if (size == 1) { byte_loaded(); }
 	} else if (E.k == O_CONST) {
 		ax_const(v);
 	} else if (E.k == O_GLOB) {
@@ -329,7 +355,7 @@ void load(void) {
 			b3(0xae, v + 1);
 			x_at = here;
 			x_n = 3;
-		} else { x_zero(); }
+		} else { byte_loaded(); }
 	} else {
 		if (v > 254) {
 			address();
@@ -353,7 +379,7 @@ void load(void) {
 			}
 		} else {
 			indirect(0xa0, zp, v);
-			x_zero();
+			byte_loaded();
 		}
 	}
 	if (keep) {
@@ -406,16 +432,6 @@ void drop(u8 tmp) {
 	if (tmp) { b2(0xc6, RT_SP + 1); }
 }
 
-void to_real(void) {
-	if (cls(E.t) == K_INT) {
-		load();
-		jsr(E.t == TY_WORD ? RT_U2F : RT_I2F);
-		set(O_FAC, TY_REAL, 0);
-	} else {
-		load();
-	}
-}
-
 void push_ax(struct opnd* l) {
 	b1(0xda);
 	b1(0x48);
@@ -430,7 +446,7 @@ void pull_to(u8 zp) {
 	b2(0x84, zp + 1);
 }
 void pair(struct opnd* l, u8 zp) {
-	if (l->v == here && !error && (E.k == O_CONST || E.k == O_GLOB || E.k == O_LOC) && cls(E.t) != K_REAL && cls(E.t) != K_SET) {
+	if (l->v == here && !error && (E.k == O_CONST || E.k == O_GLOB || E.k == O_LOC) && plain(E.t)) {
 		here -= 2;                      /* nothing happened meanwhile: it need not go over the stack */
 		if (narrow) {
 			low_only();
@@ -465,6 +481,7 @@ void variable_to(u8 zp, struct opnd* l) {
 }
 
 static void now_had(struct opnd* l, u8 how) {
+	if (how == 1 && types[l->t].lo < 0) { return; }
 	copy_opnd(&had, l);
 	had.tmp = how;
 	had_at = here;
@@ -503,7 +520,7 @@ static void store_(struct opnd* l) {
 		jsr(RT_COPY);
 		return;
 	}
-	if (k == K_REAL) {
+	if (k == K_REAL || k >= K_LONG) {
 		load();
 		if (l->k == O_HW) {
 			b1(0x68);
@@ -512,7 +529,7 @@ static void store_(struct opnd* l) {
 			copy_opnd(&E, l);
 			address();
 		}
-		jsr(RT_FST);
+		jsr(k == K_REAL ? RT_FST : RT_LST);
 		return;
 	}
 	through = l->k == O_HW && l->v == here && !error && (E.k == O_CONST || E.k == O_GLOB || (E.k == O_LOC && E.v < 255));

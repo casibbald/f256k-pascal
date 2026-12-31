@@ -4,7 +4,7 @@
 ; The fraction is between a half and one, so its first bit is always set; in its place stands the sign.
 ; Every result is cut off, not rounded, after 40 bits: Turbo Pascal does it so, and only thus do both print the same digits.
 
-        .export fld,fst,fpush,flit,i2f,i2push,u2f,u2push,fadd,fsub,fmul,fdiv,fcmp,fneg,fabs,trunc,round,int,frac,sqrt,sqr,exp,ln,sin,cos,arctan,tens
+        .export apop,fld,fst,fpush,flit,i2f,i2push,u2f,u2push,fadd,fsub,fmul,fdiv,fcmp,fneg,fabs,trunc,round,int,frac,sqrt,sqr,exp,ln,sin,cos,arctan,tens
 
 fld:    sta P1                          ; from AX
         stx P1+1
@@ -536,7 +536,7 @@ divaf:  lda FAC
 
 ; stack ? FAC:  A = $FF, 0 or 1, and the flags with it
 fcmp:   jsr apop
-        lda FAC
+cmpaf:  lda FAC
         bne @a
         lda ARG
         beq @eq

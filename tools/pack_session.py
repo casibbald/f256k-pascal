@@ -6,7 +6,7 @@ import os,re,subprocess,sys,tempfile
 from pack import compiler_at,pieces
 run,head,compiler,words,session,english,bulgarian,out=sys.argv[1:]
 names=re.findall(r'#define RT_(\w+) (0x\w+)',open(head).read()); at={k:int(v,16) for k,v in names}
-low,far,gfx=pieces(run,head)
+low,far,gfx,long=pieces(run,head)
 used=set(re.findall(r'[A-Z_0-9]{2,}',open(session).read()))
 with tempfile.TemporaryDirectory() as d:
     with open(d+'/names.s','w') as f: f.write(''.join('%s = $%s\n'%(k,v[2:]) for k,v in names if k in used))
@@ -27,7 +27,7 @@ def piece(language,where,b):
     assert where>>16==where+len(b)-1>>16; o+=bytes([language,where>>16])+(where&0xFFFF).to_bytes(2,'little')+len(b).to_bytes(2,'little')+b
 w=open(words,'rb').read(); assert len(w)<=0x700
 for a,b in compiler_at(compiler): piece(0,a,b)
-piece(0,SESSION,w); piece(0,*far); piece(0,*gfx); piece(0,SESSION+BLOCK+at['START'],low[1]); most=0
+piece(0,SESSION,w); piece(0,*far); piece(0,*gfx); piece(0,*long); piece(0,SESSION+BLOCK+at['START'],low[1]); most=0
 for i,p in enumerate((english,bulgarian),1):
     b,lists=sentences(p); first=0xA700+len(code); c=bytearray(code)
     for k,x in enumerate(lists): c[14+2*k:16+2*k]=(first+x).to_bytes(2,'little')

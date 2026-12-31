@@ -264,7 +264,9 @@ int pascal(const char* text, const char* keys, char* out, int most, uint64_t cyc
 	memcpy(cpu.mem + RT_START, run_time, (size_t) h);
 	memcpy(cpu.far + RT_FARS * 8192, run_time + h, RT_FAR_END - 0x2000);
 	h += RT_FAR_END - 0x2000;
-	memcpy(cpu.far + RT_G_BLOCK * 8192 + 0x1000, run_time + h, (size_t) (run_time_n - h));
+	memcpy(cpu.far + RT_G_BLOCK * 8192 + 0x1000, run_time + h, RT_GFX_END - 0x3000);
+	h += RT_GFX_END - 0x3000;
+	memcpy(cpu.far + RT_L_BLOCK * 8192 + 0x1700, run_time + h, (size_t) (run_time_n - h));
 	cpu.banks = 1;
 	for (h = 0; h < 5; h++) { cpu.mem[9 + h] = (uint8_t) (RT_RUNS_IN + h); }
 #define PUT(a, v) (cpu.mem[a] = (u8) (v), cpu.mem[(a) + 1] = (u8) ((v) >> 8))

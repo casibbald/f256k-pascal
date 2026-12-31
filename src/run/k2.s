@@ -20,6 +20,7 @@ CURSOR  = $D010
 RUNS_IN = 11                    ; blocks, as in src/k2/share.h
 FARS    = 55
 G_BLOCK = 54                    ; its upper half: gfx.s
+L_BLOCK = 51                    ; its last quarter: long.s
 COMPILER = 40
 NAMES   = 46
 
@@ -277,48 +278,10 @@ p_gotoxy: ldx R                         ; column R, line A, from 1
 @b:     stx k_row
         rts
 
-; the lines from this one on move: down, or up over this one
-p_insline: jsr line0
-        lda wlast
-        sta k_row
-@a:     lda k_row
-        cmp W2
-        beq lineend
-        jsr where                       ; from the line above
-        lda KP
-        sta KP2
-        lda KP+1
-        sta KP2+1
-        dec k_row
-        jsr where
-        jsr copyline
-        bra @a
-line0:  lda k_row
-        sta W2
-        ldy k_column
-        sty W
-        stz k_column
-        rts
-lineend: jsr where
-        jsr blank
-        lda W
-        sta k_column
-        lda W2
-        sta k_row
-        rts
-p_delline: jsr line0
-@b:     lda k_row
-        cmp wlast
-        beq lineend
-        jsr where
-        lda KP
-        sta KP2
-        lda KP+1
-        sta KP2+1
-        inc k_row
-        jsr where
-        jsr copyline
-        bra @b
+p_insline: ldy #L_INSLINE
+        jmp far
+p_delline: ldy #L_DELLINE
+        jmp far
 
 ; ---- the keys ----
 p_poll: stz k_event                     ; everything that waits

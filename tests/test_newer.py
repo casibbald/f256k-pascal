@@ -28,6 +28,26 @@ CASES=[
  ("var d: array[1..3] of string[5];\ntype s5 = string[5];\nbegin end.",''),
  ('procedure q(var a: array of integer); forward;\nprocedure p(var a: array of integer; n: integer); begin a[n] := n; if n < high(a) then p(a, n + 1) else q(a) end;\nprocedure q(var a: array of integer); begin write(a[0], a[high(a)]) end;\nvar b: array[0..9] of integer; begin p(b, 0) end.','09'),
  ('type m = array[1..2, 1..3] of integer; r3 = array[1..3] of integer; var x: m; i: integer;\nprocedure p(const a: array of integer); begin write(length(a), a[2]) end;\nbegin for i := 1 to 2 do x[i, 3] := i * 7; p(x[1]); p(x[2]) end.','37314'),
+ # whole numbers of four bytes
+ ('var a: longint; begin a := 70000; a := a * 3 - 1; write(a, a:8, -a, a div 1000, a mod 1000, a / 2:0:1, a > 65535, a = 209999) end.','209999  209999-209999209999104999.5TRUETRUE'),
+ ('var i: integer; begin\ni := 70000 end.',(56,2)),('var i: integer; begin\ni := -32769 end.',(56,2)),('var c: cardinal; begin\nc := -1 end.',(56,2)),('const a = 4294967296;\nbegin end.',(56,1)),('var a: longint; begin\na := 1.5 end.',(44,2)),('var a: longint; begin\nif a in [1] then end.',(31,2)),
+ ('var c: cardinal; begin c := 4294967295; write(c, c div 2, c > 1, high(cardinal), low(longint), high(longint)) end.','42949672952147483647TRUE4294967295-21474836482147483647'),
+ ('var a: longint; i: integer; begin for a := 99999 to 100001 do write(a); for a := 1 downto -1 do write(a); for a := 1 to 0 do write(9); for a := 1 to 9 do begin if a = 3 then continue; if a = 5 then break; write(a) end end.','9999910000010000110-1124'),
+ ('function f(n: longint): longint; begin if n < 2 then f := 1 else f := n * f(n - 1) end; begin write(f(12)) end.','479001600'),
+ ('type r = record a: byte; l: longint end; var x: array[1..3] of r; p: ^r; i: integer; begin for i := 1 to 3 do x[i].l := longint(i) * 100000; p := @x[2]; inc(p^.l); with x[3] do l += 5; write(x[1].l, p^.l, x[3].l, sizeof(r)) end.','1000002000013000055'),
+ ('var a: longint; r: real; begin r := 123456.5; a := trunc(r); write(a); a := round(r); write(a); write(trunc(1.9), round(-2.5)); r := a; write(r:0:1) end.','12345612345712-3123457.0'.replace('712-3','71-3')),
+ ('var r: real; begin r := 70000.0; write(trunc(r)) end.',('stops',0x92)),('var a: longint; begin write(5 div a) end.',('stops',2)),
+ ('var a: longint; s: string; i: integer; begin val(\'100001\', a, i); write(a, i); val(\'1x\', a, i); write(i); str(a + 7:4, s); write(s, length(s)) end.','100001010000842'[:7]+'2100008'+'6'),
+ ('begin write(%101, $FFFF, $10000, 65536, -65536) end.','5-16553665536-65536'),('begin write(longint($FFFF), cardinal(-1), integer(65537), byte(5)) end.','-1429496729515'),
+ ('type big = 1..1000000; var a: big; begin a := 999999; write(a) end.','999999'),
+ # one byte with a sign
+ ('var s: shortint; a: array[1..2] of shortint; i: integer; begin s := -5; a[2] := s; a[1] := 127; i := a[2]; write(s, a[1], a[2] + a[1], i, s < 0, abs(s), s * s); inc(a[1]); write(a[1]);\ncase s of -9..-5: write(1); 0: write(2) end; for s := -2 to 1 do write(s) end.','-5127122-5TRUE525-1281-2-101'),
+ # fixed point
+ ('var x, y: Q8.8; begin x := 10.5; y := 2; write(x + y, \' \', x * y, \' \', x / y, \' \', -x, \' \', round(x), trunc(-x), \' \', x:8, x:0:2, x:0:0) end.','12.5 21.0 5.25 -10.5 11-10     10.510.5011'),
+ ('var x: Q8.8; i: integer; begin i := 100; x := 1.5; write(round(i * x), i * x, x * 3, x > 1, x = 1.5) end.','150150.04.5TRUETRUE'),
+ ('var x: Q12.12; begin x := 2047.25; x := x * 100; write(x); x := 1; x := x / 3; write(x); x := sqrt(2); write(x) end.','204725.00.33331.4143'),
+ ('var x: Q8.8; begin\nx := 128 end.',(56,2)),('var x: Q8.8; begin\nx := x div 2 end.',(47,2)),('var x: Q8.8; i: integer; begin\ni := x end.',(44,2)),('var x: Q8.8; begin\ninc(x) end.',(30,2)),
+ ('const g: Q8.8 = -9.75; h: Q12.12 = 1000; function half(x: Q8.8): Q8.8; begin half := x * 0.5 end; var z: Q8.8 = 3; begin write(half(g), h, half(5), z); inc(z, 0.25); z *= 2.0; write(z, integer(z), Q8.8(7)) end.','-4.8751000.02.53.06.567.0'),
 ]
 def main():
     bad=0; k=None
