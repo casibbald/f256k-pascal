@@ -31,6 +31,7 @@ void string_address(void);              /* E, which is a string or a letter: whe
 void drop(u8 tmp);                      /* takes a string from the stack */
 /* The high half in X is often not needed.  What was made last, and does nothing but that, can be taken back */
 extern u16 x_at;                        /* it ends here, */
+extern u16 z_at;
 extern u8 x_n;                          /* and is so long */
 void x_tail(u16 from);                  /* that is what stands from there on */
 void x_zero(void);                      /* X is 0 */

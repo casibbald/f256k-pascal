@@ -286,7 +286,7 @@ What does not fit in 512 KB needs the core Core2x, with which a program can reac
 
 ## Compiling itself
 
-What that takes, with measurements: [SELFHOST.md](SELFHOST.md). In short: units and `asm`; the rest of steps 5 to 7 makes it nicer, not possible.
+Done: the compiler is there in its own Pascal, in [self/](../self), and makes exactly itself from its own text. How, and what is still to come: [SELFHOST.md](SELFHOST.md).
 
 ## And the Rust compiler
 

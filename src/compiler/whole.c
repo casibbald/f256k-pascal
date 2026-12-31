@@ -281,7 +281,7 @@ ENTRY void compare_whole_(u8 op, struct opnd* l) {
 	if (one) { low_only(); }
 	keep = keep && still_had();
 	if (op == T_EQ || op == T_NE) {
-		with_low(0xc0);
+		if (!one || m_k != 9 || m_v || here != z_at) { with_low(0xc0); }
 		if (!one) {
 			b2(0xd0, m_k == 0x0d ? (m_b ? 2 : 3) : 2);
 			if (m_b) {

@@ -93,11 +93,17 @@ test: build/pascal build/pascal.so build/pascal.k2 build/compiler.pgz build/word
 	$(PYTHON) tests/test_far.py 60
 	@if command -v fpc >/dev/null; then $(PYTHON) tests/free_chance.py 0 300 && $(PYTHON) tests/free_pointers.py 0 300 && $(PYTHON) tests/free_long.py 0 300 && $(PYTHON) tests/free_methods.py 0 200 && $(PYTHON) tests/free_classes.py 0 200 && $(PYTHON) tests/free_own.py 0 200 && $(PYTHON) tests/free_texts.py 0 200 && $(PYTHON) tests/free_texts.py 200 400 unicode && $(PYTHON) tests/free_arrays.py 0 200; else echo 'No Free Pascal (fpc): free_chance.py and free_pointers.py not tried.'; fi
 	$(PYTHON) tests/test_session.py
+	$(PYTHON) tests/test_self.py
 	$(PYTHON) tests/test_gfx.py 60
 	$(PYTHON) tests/test_k2.py
 	$(PYTHON) tests/stack.py
 	$(PYTHON) tests/test_tutor.py > /dev/null
 	build/pascal programs/hello.pas < /dev/null
+
+# the compiler in its own language, from the C sources
+.PHONY: self
+self: build/run.h
+	$(PYTHON) tools/c2pas.py self
 
 test-card: build/card.img
 	@mkdir -p build/shots

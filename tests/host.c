@@ -12,7 +12,7 @@
 static const char* source;
 static const char* program_source;      /* while the lines come from an included file */
 static char* include_text;
-static char* unit_texts[64];             /* all that were read in this run */
+static char* unit_texts[400];             /* all that were read in this run */
 static int unit_texts_n;
 static const char* line_source;         /* where the last line began, */
 static int line_more;                   /* and more then */
@@ -99,6 +99,7 @@ void src_return(struct src_place* p) {
 }
 static const char* main_text;
 void src_begin(void) {
+	memset(cpu.far, 0, 64 * 8192);          /* (nothing of an attempt before) */
 	source = main_text;
 	more = 1;
 	text_high = 32;
@@ -234,7 +235,7 @@ struct result {
 	uint64_t cycles;
 	uint16_t main;
 };
-static u8 run_time[65536], code_made[65536], far_made[40 * 8192];
+static u8 run_time[65536], code_made[65536], far_made[64 * 8192];
 static int run_time_n;
 
 int pascal_load(const char* path) {

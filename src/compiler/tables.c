@@ -3,6 +3,8 @@
 #include "expr.h"
 #include "decl.h"
 #include "rare.h"
+#include "scan.h"
+#include "stmt.h"
 
 
 struct place { u8 lev, t; u16 at; };
@@ -245,7 +247,42 @@ static void program_ends(void) {
 	code_main = at;
 }
 
+/* stmt.c: "if c then", and then only exit, break or continue: the condition jumps there itself.  1: that was so, and is done */
+static u16 last_of(u16 list) {
+	u16 to;
+	for (;;) {
+		to = (u16) (code_get(list) | (u16) code_get((u16) (list + 1)) << 8);
+		if (!to) { return list; }
+		list = to;
+	}
+}
+static u8 at_once(void) {
+	u8 i = at, which;
+	u16 a, *list = &exits;
+	if (error || tok != T_ID || !tsym || tsym->kind != S_STD || (E.k != O_COND && E.k != O_LIST)) { return 0; }
+	which = (u8) tsym->val;
+	if (which == P_EXIT) {
+		while (lin[i] == ' ') { i++; }
+		if (lin[i] == '(' || tries) { return 0; }
+	} else if (which == P_BREAK || which == P_CONTINUE) {
+		if (!loops || tries != loop_tries) { return 0; }
+		list = which == P_BREAK ? &breaks : &continues;
+	} else { return 0; }
+	a = jump(E.k == O_COND ? (u8) E.v : E.tmp);
+	patch(a, *list);
+	*list = a;
+	if (E.k == O_LIST) {
+		if (E.lev) {                    /* "or": those before jump there too */
+			patch(last_of(E.v), *list);
+			*list = E.v;
+		} else { chain_here(E.v); }
+	}
+	label();
+	next();
+	return 1;
+}
 ENTRY u8 table_job_at_(u8 job, u8 x) {
+	if (job == JOB_AT_ONCE) { return at_once(); }
 	if (large_used == 1) { begin(); }
 	switch (job) {
 	case JOB_NOTE: note(x ? job_l : &E); break;     /* (oscar64 leaves out job_l = &E) */

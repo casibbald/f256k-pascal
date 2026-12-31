@@ -12,9 +12,11 @@ static u16 had_at, had_from;            /*      if we are still at had_at;  it w
 					/* in_p1: P1 has this one (k 0: none) */
 static u16 step_at;                     /* if we are still there: AX is what had is, and one more, */
 static u8 step_down;                    /* or less */
+u16 z_at;                               /* here the processor knows whether A is 0: a byte was loaded just now */
 u16 label(void) {
 	had_at = 0;
 	step_at = 0;
+	z_at = 0;
 	in_p1.k = 0;
 	return here;
 }
@@ -278,7 +280,7 @@ static void byte_loaded(void) {         /* its high half to X */
 		b2(0xc9, 0x80);
 		b2(0x90, 1);
 		b1(0xca);
-	}
+	} else { z_at = from; }
 	x_tail(from);
 }
 

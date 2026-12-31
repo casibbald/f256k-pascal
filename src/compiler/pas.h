@@ -177,6 +177,7 @@ extern u8 far_mode;                     /* 0: all in one piece;  1 to 4: a block
                                          * + 16: all of them, else only when 16 KB or less are left of the ordinary memory */
 extern u8 far_now;                      /* the block that code goes to now, 0: none */
 extern u8 far_low;                      /* the lowest one behind the text, or FAR_TOP */
+extern u8 far_more;                     /* decl.c */
 extern u8 far_pic;                      /* how many from 16 on */
 extern u8 far_over;                     /* one was too small */
 extern u8 pictures;                     /* the program has pictures or sprites */

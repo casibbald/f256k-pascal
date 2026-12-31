@@ -3,3 +3,4 @@ py65
 mpmath
 pyfatfs
 setuptools<81
+pycparser

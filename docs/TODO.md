@@ -64,7 +64,7 @@ And with arrays that can grow:
 
 ## The compiler in Pascal
 
-[SELFHOST.md](SELFHOST.md) says that it would take 85 to 115 KB, which does not fit beside a large program in the Editor. With 2 MB it does. It does not have to wait for that: it can compile itself without the Editor before.
+It is there, and compiles itself: [SELFHOST.md](SELFHOST.md). With 151 KB it does not fit beside a large program in the Editor. What is still to come stands there too.
 
 ## What more memory does not change
 

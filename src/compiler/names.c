@@ -5,7 +5,7 @@
 #include "names.h"
 
 #ifndef MOST_TYPES
-#define MOST_TYPES 120
+#define MOST_TYPES 170
 #endif
 
 #ifndef TYPES_AT

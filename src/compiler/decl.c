@@ -267,11 +267,22 @@ static u8 type_spec(void) {
 /* ---- blocks for code ---- */
 static u8 far_block;                    /* the one that is not full yet */
 static u16 far_at;                      /* and where in it */
+#ifndef PARTS
+u8 far_more;                            /* 39: a very large program that is never started from the Editor may have the blocks from 40 on too.  (The K2's compiler lies there) */
+static u8 far_further(void) {
+	if (!far_more) { return 0; }
+	do { far_more++; } while (far_more == 46 || far_more == 51 || far_more == 54 || far_more == 55 || far_more == 58);      /* those are the run-time's */
+	return far_more < 64 ? far_more : 0;
+}
+#endif
 static u8 far_next(void) {
 	if (!(far_mode & 8) && !pictures && far_pic != 16) {
 		far_pic++;
 		return (u8) (15 + far_pic);
 	}
+#ifndef PARTS
+	if (far_low < (u8) (text_high + 3)) { return far_further(); }
+#endif
 	if (far_low < (u8) (text_high + 3)) { return 0; }       /* (some room for the texts of units that are still to come) */
 	far_low--;
 	return far_low;
@@ -313,6 +324,7 @@ static void go_near(void) {
 /* ---- constants, plain ones and those with a type ---- */
 static void constants(void) {
 	struct sym* s;
+	struct sym* o;
 	u16 at;
 	u8 block_;
 	u8 t, i, n;
@@ -348,10 +360,9 @@ static void constants(void) {
 		} else {
 			need(T_EQ, 2);
 			if (tok == T_ID) {      /* (only here a name that is no constant is a missing semicolon) */
-				p = 0;
-				if (find(0)) { p = &find(0)->kind; }
-				if (!p) { err(1); return; }
-				if (*p != S_CONST && *p != S_STD) { err(1); return; }
+				o = find(0);
+				if (!o) { err(1); return; }
+				if (o->kind != S_CONST && o->kind != S_STD) { err(1); return; }
 			} else if (tok != T_INT && tok != T_REAL && tok != T_STR && tok != T_MINUS && tok != T_PLUS && tok != T_CARET) { err(1); return; }
 			t = constant();
 			if (error) { return; }
@@ -827,6 +838,9 @@ u8 compile(u16 first, u16 stop) {
 	far_pic = 0;
 	far_over = 0;
 	far_block = 0;
+#ifndef PARTS
+	if (far_more) { far_more = 39; }
+#endif
 	pictures = 0;
 	stop_at = stop;
 	names_begin();

@@ -27,15 +27,16 @@ ENTRY void heading_type_(struct heading* h, u8 t) {
 }
 ENTRY void param_(struct heading* h) {  /* the next one: p_kind, p_type */
 	u8* w;
+	u8* f;                  /* (one in the store: tools/c2pas.py has to know them apart) */
 	if (h->t) {
 		w = listed(h->t, h->row);
 		h->row++;
 		p_kind = w[0];
 		p_type = w[1];
 	} else if (h->at) {
-		w = store_in(h->row) + h->at;
-		p_kind = w[0];
-		p_type = w[1];
+		f = store_in(h->row) + h->at;
+		p_kind = f[0];
+		p_type = f[1];
 		words_out();
 		h->at += 2;
 	} else {

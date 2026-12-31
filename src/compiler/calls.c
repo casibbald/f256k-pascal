@@ -125,6 +125,7 @@ static void argument(u8 kind, u8 t) {
 		const_to(RT_R, y->size);
 		jsr(RT_PUSHVAL);
 	} else {
+		if (y->size == 1) { low_only(); }
 		jsr(y->size == 1 ? RT_PUSH1 : RT_PUSH2);
 	}
 }

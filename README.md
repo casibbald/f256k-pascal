@@ -4,7 +4,9 @@ A small Pascal for the F256K2, in the spirit of Turbo Pascal 3.0: write a progra
 
 **Where it stands:** it works, on this computer and on a K2 in an emulator with the K2's real kernel. It has not been tried on a real K2 yet. Programs are written in the Editor of [Forge](https://github.com/casibbald/f256k-forge), the desktop for the K2: F5 runs them, and leads back to the mistake. [docs/EDITOR.md](docs/EDITOR.md) says how.
 
-**Where it goes:** all of Turbo Pascal 3 that makes sense on a K2 is there. The first comforts of newer Pascals are there as well: `Result`, `break`, `+=`, `inc`, `var x := 5`, `'Hello {name}'`, procedures in variables, classes, operators for one's own types, and mistakes that a program catches itself. So are `asm ... end`, and units, with [a few to begin with](units), and with them programs of more than 100 KB. Next comes as much of SuperPascal as one pass on a K2 allows: [docs/SUPERPASCAL.md](docs/SUPERPASCAL.md).
+**Where it goes:** all of Turbo Pascal 3 that makes sense on a K2 is there. The first comforts of newer Pascals are there as well: `Result`, `break`, `+=`, `inc`, `var x := 5`, `'Hello {name}'`, procedures in variables, classes, operators for one's own types, and mistakes that a program catches itself. So are `asm ... end`, and units, with [a few to begin with](units), and with them programs of more than 100 KB. As much of SuperPascal as one pass on a K2 allows: [docs/SUPERPASCAL.md](docs/SUPERPASCAL.md).
+
+**It compiles itself:** [self/](self) is the compiler in its own Pascal, and makes exactly itself from its own text: [docs/SELFHOST.md](docs/SELFHOST.md).
 
 - It compiles to 65C02 machine code, about 230 lines a second, straight into memory.
 - Turbo Pascal 3's language: whole numbers and reals, strings, arrays, records, sets, pointers, files, include files, procedures within procedures, recursion. Not there: `inline`, overlays, `chain`, and what calls CP/M.

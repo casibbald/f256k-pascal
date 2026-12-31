@@ -134,6 +134,7 @@ A small array (up to 128 whole numbers, or 256 letters) is reached by the 65C02'
 - `test_real.py` puts the run-time's reals beside `model.py`, which was found by giving Turbo Pascal many thousands of sums.
 - `test_programs.py`: all of `programs/`.
 - `test_heap.py` calls the large heap's routines by chance, beside Python, and looks each time whether every piece is there once. `test_texts.py` has programs with `ansistring`, on both kinds of K2.
+- `test_self.py` compiles with the compiler in its own language (`self/`) and compares with the one in C, byte for byte.
 - `test_unicode.py` has the heap's part of `unicodestring`, programs with it and the unit `Utf8`; `free_texts.py ... unicode` runs the programs for `ansistring` with it.
 - `test_arrays.py` does with growing arrays what `test_heap.py` does with texts; `test_growing.py` and `free_arrays.py` have programs with them.
 - `test_k2.py` runs the K2's own compiler and compares every byte it makes with what the same C makes here.

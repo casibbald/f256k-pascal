@@ -36,7 +36,7 @@ def main(n=150):
     def on_k2(src,d,r):
         k.folder=d; err,line,col,found,main_,end,data,code,inside=k.compile(src)
         if r.error: return err==r.error and line==r.mistake_line and inside==r.mistake_in
-        return not err and code==bytes(pas.memory(0x2000,r.size)) and (k.par(25,1),k.par(26,1))==(r.far_low,r.far_pic) and all(bytes(k.m.far[b*8192:b*8192+8192]).replace(b'\xEE',b'\0')==pas.far(b).replace(b'\xEE',b'\0') for b in [*range(r.far_low,38),*range(16,16+r.far_pic)])
+        return not err and code==bytes(pas.memory(0x2000,r.size)) and (k.par(25,1),k.par(26,1))==(r.far_low,r.far_pic) and all(bytes(k.m.far[b*8192:b*8192+len(x)])==x for b in [*range(r.far_low,38),*range(16,16+r.far_pic)] for x in[pas.far(b).rstrip(b'\0')])       # (behind that lies what an attempt before has left)
     for what,src,units,want in CASES:                       # all that test_units.py asks for, in blocks
         d=put(units)
         for m in(17,20,25): layout(m); out,r=pas.run(src); got=(r.error,r.mistake_line,pas.in_file() if r.mistake_in else '',r.mistake_in) if r.error else f'run {r.run_error} {r.run_line} {pas.in_file() if r.mistake_in else ""}'+(f' {r.mistake_in}' if r.mistake_in else '') if r.run_error>0 else out; done+=1; got!=want and (print(f'{what}, layout {m}: wanted {want!r}, got {got!r}'),bad:=bad+1)

@@ -13,6 +13,7 @@ static void to_store(u16 mark) {
 	struct sym* end = names_at(names_top());
 	struct sym* p;
 	u8* w;
+	u8* out;
 	u8* from;
 	u8 n, i, r;
 	u16 at, next_;
@@ -66,24 +67,24 @@ static void to_store(u16 mark) {
 		w[STORE_FREE] = (u8) next_;             /* (at the end of all this oscar64 forgets it) */
 		w[STORE_FREE + 1] = (u8) (next_ >> 8);
 		r = (u8) ((r & 15) << 1);
-		from = w + at;
-		from[0] = w[r];
-		from[1] = w[(u8) (r + 1)];
+		out = w + at;
+		out[0] = w[r];
+		out[1] = w[(u8) (r + 1)];
 		w[r] = (u8) at;
 		w[(u8) (r + 1)] = (u8) (at >> 8);
-		from[2] = given.owner;
-		from[3] = given.kind;
-		from[4] = given.type;
-		from[5] = (u8) given.val;
-		from[6] = (u8) (given.val >> 8);
-		from[7] = unit_now;
-		from[8] = given.flag;
-		from[9] = given.slot;
-		from[10] = tname_len;
-		from += STORE_LETTERS;
-		for (i = 0; i != tname_len; i++) { from[i] = (u8) tname[i]; }
-		from += tname_len;
-		for (i = 0; i != n; i++) { from[i] = tstr[i]; }
+		out[2] = given.owner;
+		out[3] = given.kind;
+		out[4] = given.type;
+		out[5] = (u8) given.val;
+		out[6] = (u8) (given.val >> 8);
+		out[7] = unit_now;
+		out[8] = given.flag;
+		out[9] = given.slot;
+		out[10] = tname_len;
+		out += STORE_LETTERS;
+		for (i = 0; i != tname_len; i++) { out[i] = (u8) tname[i]; }
+		out += tname_len;
+		for (i = 0; i != n; i++) { out[i] = tstr[i]; }
 		words_out();
 		s = p;
 	}

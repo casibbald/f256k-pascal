@@ -38,10 +38,10 @@ static void assign(void) {
 	store(&l);
 }
 /* ---- loops, and out of them ---- */
-static u16 breaks, continues;           /* the jumps of the innermost one that wait */
-static u8 loops;                        /* how many there are around this place */
+u16 breaks, continues;           /* the jumps of the innermost one that wait */
+u8 loops;                        /* how many there are around this place */
 struct around { u16 breaks, continues; u8 tries; };
-static u8 loop_tries;                   /* and how many try were open where it begins */
+u8 loop_tries;                   /* and how many try were open where it begins */
 
 static void loop_in(struct around* a) {
 	a->breaks = breaks;
@@ -65,8 +65,15 @@ static void if_(void) {
 	u16 no, end;
 	next();
 	condition();
-	no = jump_false();
 	need(T_THEN, 17);
+	if (table_job_at(JOB_AT_ONCE, 0)) {
+		if (tok == T_ELSE) {
+			next();
+			statement();
+		}
+		return;
+	}
+	no = jump_false();
 	if (tok != T_ELSE) { statement(); }
 	if (tok == T_ELSE) {
 		next();

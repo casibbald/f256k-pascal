@@ -84,7 +84,6 @@ ENTRY void binary_(u8 op, struct opnd* l) {
 	}
 	if (a == K_PTR && b == K_INT && (op == T_PLUS || op == T_MINUS)) {
 		times(l->t);
-		E.t = TY_INT;
 		whole_op(op, l);
 		E.t = l->t;
 		return;

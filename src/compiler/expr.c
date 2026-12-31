@@ -235,7 +235,7 @@ void variable(struct sym* s) {
 }
 
 /* ---- kinds ---- */
-u8 open_array(u8 t) { return cls(t) == K_ARRAY && !types[t].size; }
+u8 open_array(u8 t) { return cls(t) == K_ARRAY && !types[t].size && t != TY_MEM; }
 u8 letters(u8 t) {               /* a string, or what can pass for one */
 	u8 k = cls(t);
 	if (open_array(t)) { return 0; }

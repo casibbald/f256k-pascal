@@ -1,6 +1,7 @@
 #ifndef STMT_H
 #define STMT_H
-extern u16 exits;
+extern u16 exits, breaks, continues;
+extern u8 loops, loop_tries;
 extern u8 open_labels, to_text;
 extern u8 tries, left_try;              /* class.c */
 void leave_tries(u8 n);                 /* that many are left now */

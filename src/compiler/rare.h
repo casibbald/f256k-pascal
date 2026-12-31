@@ -100,6 +100,7 @@ extern u16 table_at;
 #define JOB_ENDED 5
 #define JOB_PROGRAM_ENDS 6
 #define JOB_GROWS 7
+#define JOB_AT_ONCE 8
 #define JOB_INDEX 0
 #define JOB_LETTER 1
 #define JOB_FUNCTION 2

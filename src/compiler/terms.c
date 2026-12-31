@@ -4,12 +4,13 @@
 
 ENTRY void times_(u8 t) {               /* E times the size of what a t points to */
 	u16 size = types[types[t].base].size;
+	if (size > 1 && E.k != O_CONST) { load(); }
+	if (size > 1 || types[E.t].size != 1) { E.t = TY_INT; } /* (else a variable of one byte stays one) */
 	if (size < 2) { return; }
 	if (E.k == O_CONST) {
 		E.v = (u16) (E.v * size);
 		return;
 	}
-	load();
 	const_to(RT_R, size);
 	jsr(RT_MUL);
 }
@@ -17,7 +18,6 @@ ENTRY void times_(u8 t) {               /* E times the size of what a t points t
 static void point_on(struct opnd* l) {
 	if (cls(E.t) != K_INT) { err(23); return; }
 	times_(l->t);
-	E.t = TY_INT;
 	whole_op(T_PLUS, l);
 }
 
