@@ -7,7 +7,7 @@ IN_TIME  = perl -e 'alarm 120; exec @ARGV'
 K2C      = $(IN_TIME) $(OSCAR64) -tm=f256k -n -Os -i=src/k2 -i=build
 CARD    := build/card/Applications/Programming/Pascal
 WARN    := -std=gnu99 -Wall -Wextra -Werror
-CORE    := $(addprefix src/compiler/,scan.c names.c gen.c expr.c decl.c stmt.c std.c func.c unit.c)
+CORE    := $(addprefix src/compiler/,scan.c names.c gen.c expr.c decl.c stmt.c std.c func.c unit.c rare.c logic.c)
 HEADERS := $(wildcard src/compiler/*.h) tests/sim65.h build/run.h build/words.h
 RUN     := $(addprefix src/run/,core.s k2.s files.s text.s real.s far.s farfiles.s consts.s gfx.s)
 CARDED  := $(wildcard programs/*.pas programs/*.inc programs/*.bin programs/*/*.pas units/*.pas units/*/*.pas)
@@ -83,7 +83,7 @@ test: build/pascal build/pascal.so build/pascal.k2 build/compiler.pgz build/word
 	$(PYTHON) tests/test_programs.py
 	$(PYTHON) tests/test_units.py
 	$(PYTHON) tests/test_far.py 60
-	@if command -v fpc >/dev/null; then $(PYTHON) tests/free_chance.py 0 300; else echo 'No Free Pascal (fpc): free_chance.py not tried.'; fi
+	@if command -v fpc >/dev/null; then $(PYTHON) tests/free_chance.py 0 300 && $(PYTHON) tests/free_pointers.py 0 300; else echo 'No Free Pascal (fpc): free_chance.py and free_pointers.py not tried.'; fi
 	$(PYTHON) tests/test_session.py
 	$(PYTHON) tests/test_gfx.py 60
 	$(PYTHON) tests/test_k2.py

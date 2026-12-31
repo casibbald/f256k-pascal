@@ -1,6 +1,6 @@
 # When can this Pascal compile itself?
 
-The language is there. Since units came, with code in blocks of 8 KB, a program can have several files and more than 100 KB of code. Nothing from the later steps of [SUPERPASCAL.md](SUPERPASCAL.md) is needed. What is missing is room for names, and code that is shorter and quicker.
+The language is there. Since units came, with code in blocks of 8 KB, a program can have several files and more than 100 KB of code. Nothing from the later steps of [SUPERPASCAL.md](SUPERPASCAL.md) is needed. Room for names is there too. Its code is now short enough to begin.
 
 ## Tried
 
@@ -8,9 +8,9 @@ The language is there. Since units came, with code in blocks of 8 KB, a program 
 
 | | C, by oscar64 | Pascal, by ourselves | |
 | --- | --- | --- | --- |
-| Names: find, add, follow, forget, and four small functions | 630 bytes | 1,880 bytes | 3.0 times |
-| Reading words: `next`, `comment`, text | 1,520 bytes | 2,460 bytes with numbers and names; the C has include files, `{$..}` and `^A` as well | about 2 times |
-| Reading 322 lines on a K2 | | 17 million cycles, 2.7 seconds | |
+| Names: find, add, follow, forget, and four small functions | 630 bytes | 1,190 bytes; before the savings below 1,880 | 1.9 times |
+| Reading words: `next`, `comment`, text | 1,520 bytes | 2,130 bytes with numbers and names, before 2,460; the C has include files, `{$..}` and `^A` as well | about 1.5 times |
+| Reading 322 lines on a K2 | | 12.6 million cycles, 2.0 seconds; before 17 million | |
 
 ## What the compiler needs from the language
 
@@ -25,25 +25,26 @@ The language is there. Since units came, with code in blocks of 8 KB, a program 
 | Leaving a loop or a procedure in the middle | yes |
 | Several source files | yes, units |
 | More than 40 KB of code | yes, units in blocks. Programs of 113 KB are among the tests |
-| More than about 330 names at once (the compiler has about 600) | **no.** Built-in words no longer take any of that room, but it is still too little: a second block for the names of units that are done |
+| More than about 330 names at once (the compiler has about 600) | yes, about 900 over several units: the names of units that are done have two blocks of their own |
 
 Not needed: classes, exceptions, generics, long whole numbers, dynamic strings. One place multiplies with 32 bits, to see whether an array is too large; a division does that too.
 
 ## What stands in the way is size, not language
 
-The compiler is about 40 KB of machine code made by oscar64. Our own code is two to three times as long, because one pass cannot keep values in registers from one statement to the next. So the compiler would be 80 to 120 KB: 10 to 15 blocks of the K2's 64. That fits into memory, but not beside a large program in the Editor, and it would compile several times slower than now.
+The compiler is about 50 KB of machine code made by oscar64. Our own code is one and a half times to twice as long. So the compiler would be 75 to 100 KB: 10 to 13 blocks of the K2's 64. That fits into memory, but not beside a large program in the Editor, and it would compile a few times slower than now.
 
-Worth doing before, as every program gains from it:
+Savings, of which every program has something (`python tests/speed.py` measures them):
 
-1. `s^.field` in a row: keep the pointer in the zero page while it does not change.
-2. Bytes: compute and compare with one byte where both are bytes.
-3. Compare two strings where they are, without copying.
-4. Constants `const` in procedures' parameters without a copy.
+1. Done: a value that is still in the processor, or a pointer that is still in the zero page, is not loaded again.
+2. Done: bytes are computed and compared as bytes, and `i := i + 1` is one instruction where it can be.
+3. Done: strings are compared where they are, arrays are reached by a shorter way, and `for` between two constants knows beforehand how often.
+4. Done: with `{$B-}`, `and` and `or` stop when the answer is known. That takes no room for the left side's answer.
+5. To come: `const` parameters without a copy.
 
 ## The steps
 
-1. Units with their code in blocks: done. A second block for names: next.
-2. The four savings above, measured with `scanner.pas`: below twice the size of oscar64's is the aim.
+1. Units with their code in blocks: done. Blocks for the names of units: done.
+2. The savings above, measured with `scanner.pas`: below twice the size of oscar64's was the aim, and is reached.
 3. The compiler in Pascal, file by file, each beside its C original: every test program must give the same bytes from both.
 4. The proof. The C compiler compiles the Pascal one: A. A compiles itself: B. B compiles itself: C. B and C must be the same, byte for byte.
 5. The same on the K2.

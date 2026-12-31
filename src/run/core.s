@@ -54,10 +54,10 @@ rt_error_code:  .byte 0         ; 0: ended well
 rt_error_io:    .byte 0         ; 1: it was reading that went wrong
 rt_error_at:    .word 0         ; the instruction
 rt_error_block: .byte 0         ; and the block it is in, 0: not in one of these:
-rt_far_low:     .byte 40        ; code of units, seen at $A000 while it runs: in the blocks from here to 39,
+rt_far_low:     .byte 38        ; code of units, seen at $A000 while it runs: in the blocks from here to 37,
 rt_far_pic:     .byte 0         ; and in so many from 16 on
         .export far,iores,boot,rt_main,rt_codeend,rt_data,rt_top,rt_error_code,rt_error_io,rt_error_at,rt_error_block,rt_far_low,rt_far_pic,farcall,CODE,SP,DISP,P1,P2,R,L,T,TICK,STOPPED
-        .export run,halt,poll,enter,leave,leavestr,mul,div,mod,udiv,umod,shl,shr,index,err90,range,new,dispose,mark,release,memavail
+        .export run,halt,poll,enter,leave,leavestr,mul,div,mod,udiv,umod,shl,shr,index,indexb,addhw,err90,range,new,dispose,mark,release,memavail
         .export random,frandom,randomize,fillchar,move,pushval,copy,negate,push1,push2,swapr,forup,fordown,uforup,ufordown,locadr,put1,put2,putr,count,inc1,inc2,dec1,dec2
 
 run:    ldx #$F7
@@ -640,7 +640,35 @@ index:  ply
         sty P1
         ply
         sty P1+1
+        jsr times
+        lda PROD
+        ldx PROD+1
+        jmp (P1)
+
+; the same and .word base         AX: base + how far in
+indexb: ply
+        sty P1
+        ply
+        sty P1+1
+        jsr times
         ldy #1
+        clc
+        lda (P1)
+        adc PROD
+        sta W
+        lda (P1),y
+        adc PROD+1
+        tax
+        clc
+        lda P1
+        adc #2
+        sta P1
+        bcc @k
+        inc P1+1
+@k:     lda W
+        jmp (P1)
+
+times:  ldy #1
         sec
         sbc (P1),y
         sta W
@@ -670,14 +698,35 @@ index:  ply
         sta P1
         bcc @j
         inc P1+1
-@j:     lda PROD
-        ldx PROD+1
-        jmp (P1)
-@bad:   lda P1+1
+@j:     rts
+@bad:   pla
+        pla
+        lda P1+1
         pha
         lda P1
         pha
         jmp err90
+
+; what was put on the 65C02's stack (high half first) and AX
+addhw:  ply
+        sty P1
+        ply
+        sty P1+1
+        stx R+1
+        clc
+        sta R
+        pla
+        adc R
+        tay
+        pla
+        adc R+1
+        tax
+        tya
+        inc P1
+        beq @a
+        jmp (P1)
+@a:     inc P1+1
+        jmp (P1)
 
 ; jsr range   .word lowest   .word highest        is AX between them?
 range:  ply

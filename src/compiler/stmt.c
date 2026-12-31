@@ -1,5 +1,6 @@
 /* stmt.c: statements. */
 #include "expr.h"
+#include "rare.h"
 #include "stmt.h"
 
 u16 exits;                              /* the jumps of exit, which wait for the end */
@@ -65,16 +66,16 @@ static void if_(void) {
 	if (tok == T_ELSE) {
 		next();
 		end = jump(0);
-		patch(no, here);
+		chain_here(no);
 		statement();
 		patch(end, here);
 	} else {
-		patch(no, here);
+		chain_here(no);
 	}
 }
 
 static void while_(void) {
-	u16 top = here, end;
+	u16 top = label(), end;
 	struct around a;
 	next();
 	condition();
@@ -84,13 +85,13 @@ static void while_(void) {
 	statement();
 	chain_here(continues);
 	tick();
-	b3(0x4c, top);
-	patch(end, here);
+	jump_back(top);
+	chain_here(end);
 	loop_out(&a);
 }
 
 static void repeat_(void) {
-	u16 top = here, end, names = names_top();
+	u16 top = label(), end, names = names_top();
 	struct around a;
 	next();
 	loop_in(&a);
@@ -103,8 +104,12 @@ static void repeat_(void) {
 	chain_here(continues);
 	tick();
 	condition();
-	end = jump_false();
-	patch(end, top);
+	if (E.k == O_COND && here - top < 124) {
+		b2(E.v ^ 0x20, (u8) (0xfe - (u8) (here - top)));
+	} else {
+		end = jump_false();
+		chain_to(end, top);
+	}
 	loop_out(&a);
 	names_drop(names, 0);
 }
@@ -160,7 +165,7 @@ static void for_in(struct opnd* v, struct sym* s, u16 names) {
 		s->type = v->t;
 		s->val = v->v;
 	}
-	top = here;
+	top = label();
 	copy_opnd(&E, &n);
 	load();
 	b2(0x86, RT_L);
@@ -186,18 +191,49 @@ static void for_in(struct opnd* v, struct sym* s, u16 names) {
 	statement();
 	chain_here(continues);
 	tick();
-	b3(0x4c, top);
+	jump_back(top);
 	patch(end, here);
 	loop_out(&a);
 	names_drop(names, 0);
 }
 
+/* two bytes in the zero page (or one) to the variable v; 0: that needs P2 */
+static u8 zp_to(struct opnd* v, u8 zp, u8 one) {
+	u8 f = fp_of(v->lev);
+	if (v->k == O_GLOB) {
+		b2(0xa4, zp);
+		b3(0x8c, v->v);
+		b2(0xa4, zp + 1);
+		b3(0x8c, v->v + 1);
+		return 1;
+	}
+	if (v->k != O_LOC || v->v > 253) { return 0; }
+	b2(0xa0, (u8) v->v);
+	b2(0xa5, zp);
+	b2(0x91, f);
+	if (!one) {
+		b1(0xc8);
+		b2(0xa5, zp + 1);
+		b2(0x91, f);
+	}
+	return 1;
+}
+static u8 never;
+ENTRY static u16 how_often(u16 a, u16 b, u8 t) {        /* from a to b, less one; never: b is below a */
+	u16 n = (u16) (b - a);
+	if (t != TY_WORD) {                     /* (compared without a sign: that is what oscar64 gets right) */
+		a ^= 0x8000;
+		b ^= 0x8000;
+	}
+	never = b < a;
+	return n;
+}
 static void for_(void) {
 	struct opnd v, l, h;
 	struct sym* s;
 	struct around a;
 	u8 down, one;
-	u16 none, top, end, names = names_top();
+	u16 none, top, end, n, names = names_top();
 
 	next();
 	if (tok == T_VAR) {                     /* one of its own, of the kind that the first value is */
@@ -250,66 +286,96 @@ first:
 	expr();
 	conform(v.t);
 	if (error) { return; }
-	load();
-	ax_to(RT_R);
-	if (l.k == O_CONST) {
-		ax_const(l.v);
+	if (l.k == O_CONST && E.k == O_CONST && v.k != O_ADR) {         /* it is known now how often */
+		if (down) { n = how_often(E.v, l.v, v.t); } else { n = how_often(l.v, E.v, v.t); }
+		none = never ? jump(0) : 0;
+		set(O_CONST, v.t, l.v);
+		store(&v);
+		hidden(&h, n < 256 && (level == 1 || local_n < 255) ? TY_BYTE : TY_INT);
+		set(O_CONST, h.t, n);
+		store(&h);
 	} else {
-		b1(0x68);
-		b1(0xfa);
+		if (E.k == O_CONST) {
+			const_to(RT_R, E.v);
+		} else {
+			load();
+			ax_to(RT_R);
+		}
+		if (l.k == O_CONST) {
+			ax_const(l.v);
+		} else {
+			b1(0x68);
+			b1(0xfa);
+		}
+		if (v.t == TY_WORD) { jsr(down ? RT_UFORDOWN : RT_UFORUP); } else { jsr(down ? RT_FORDOWN : RT_FORUP); }
+		none = jump(0x90);
+		if (v.k == O_GLOB) {
+			b3(0x8d, v.v);
+			if (!one) { b3(0x8e, v.v + 1); }
+		} else if (!zp_to(&v, RT_L, one)) {
+			to_p2(&v);
+			jsr(one ? RT_PUT1 : RT_PUT2);
+		}
+		hidden(&h, TY_INT);
+		if (!zp_to(&h, RT_R, 0)) {
+			to_p2(&h);
+			jsr(RT_PUTR);
+		}
 	}
-	if (v.t == TY_WORD) { jsr(down ? RT_UFORDOWN : RT_UFORUP); } else { jsr(down ? RT_FORDOWN : RT_FORUP); }
-	none = jump(0x90);
-	if (to_p2(&v)) {
-		jsr(one ? RT_PUT1 : RT_PUT2);
-	} else {
-		b3(0x8d, v.v);
-		if (!one) { b3(0x8e, v.v + 1); }
-	}
-	hidden(&h, TY_INT);
-	if (to_p2(&h)) {
-		jsr(RT_PUTR);
-	} else {
-		b2(0xa4, RT_R);
-		b3(0x8c, h.v);
-		b2(0xa4, RT_R + 1);
-		b3(0x8c, h.v + 1);
-	}
-	top = here;
+	top = label();
 	need(T_DO, 13);
 	loop_in(&a);
 	statement();
 	chain_here(continues);
 	tick();
-	if (to_p2(&h)) {
-		jsr(RT_COUNT);
-		end = jump(0xf0);
-	} else {
+	n = types[h.t].size;
+	if (h.k == O_GLOB) {
 		b3(0xad, h.v);
-		b3(0x0d, h.v + 1);
-		end = jump(0xf0);
-		b3(0xad, h.v);
-		b2(0xd0, 3);
-		b3(0xce, h.v + 1);
+		if (n == 2) {
+			b2(0xd0, 8);
+			b3(0xad, h.v + 1);
+			b2(0xf0, 0);
+			end = here;
+			b3(0xce, h.v + 1);
+		} else {
+			b2(0xf0, 0);
+			end = here;
+		}
 		b3(0xce, h.v);
-	}
-	if (to_p2(&v)) {
-		jsr(down ? (one ? RT_DEC1 : RT_DEC2) : (one ? RT_INC1 : RT_INC2));
-	} else if (one) {
-		b3(down ? 0xce : 0xee, v.v);
-	} else if (down) {
-		b3(0xad, v.v);
-		b2(0xd0, 3);
-		b3(0xce, v.v + 1);
-		b3(0xce, v.v);
+	} else if (n == 1 && h.v < 255) {
+		n = fp_of(h.lev);
+		b2(0xa0, (u8) h.v);
+		b2(0xb1, (u8) n);
+		b2(0xf0, 0);
+		end = here;
+		b1(0x3a);
+		b2(0x91, (u8) n);
 	} else {
-		b3(0xee, v.v);
-		b2(0xd0, 3);
-		b3(0xee, v.v + 1);
+		to_p2(&h);
+		jsr(RT_COUNT);
+		b2(0xf0, 0);
+		end = here;
 	}
-	b3(0x4c, top);
-	patch(end, here);
-	patch(none, here);
+	if (v.k == O_LOC && v.v < 254 && (one || !down)) {
+		n = fp_of(v.lev);
+		b2(0xa0, (u8) v.v);
+		b2(0xb1, (u8) n);
+		b1(down ? 0x3a : 0x1a);
+		b2(0x91, (u8) n);
+		if (!one) {
+			b2(0xd0, 6);
+			b1(0xc8);
+			b2(0xb1, (u8) n);
+			b1(0x1a);
+			b2(0x91, (u8) n);
+		}
+	} else if (to_p2(&v)) {
+		jsr(down ? (one ? RT_DEC1 : RT_DEC2) : (one ? RT_INC1 : RT_INC2));
+	} else { one_more_or_less(v.v, one ? 1 : 2, down); }
+	jump_back(top);
+	if (!error) { code_put((u16) (end - 1), (u8) (here - end)); }
+	label();
+	if (none) { patch(none, here); }
 	loop_out(&a);
 	names_drop(names, 0);
 }
@@ -330,7 +396,10 @@ static void case_(void) {
 	if (cls(t) < K_INT || cls(t) > K_ENUM) { err(31); return; }
 	one = types[t].size == 1;
 	load();
-	ax_to(RT_L);                            /* AX has it whenever a new label is tried; L too, but only until then */
+	if (one) {
+		low_only();
+		b2(0x85, RT_L);
+	} else { ax_to(RT_L); }                 /* AX has it whenever a new label is tried; L too, but only until then */
 	need(T_OF, 15);
 	for (;;) {
 		body = 0;
@@ -354,7 +423,14 @@ static void case_(void) {
 					b2(0xe0, (u8) (lo >> 8));
 				}
 				b2(0xd0, 3);
+			} else if (one && lo < 256 && n < 256 && lo + n <= 256) {
+				b1(0x38);
+				b2(0xe9, (u8) lo);
+				b2(0xc9, (u8) n);
+				b2(0xa5, RT_L);
+				b2(0xb0, 3);
 			} else {
+				if (one) { b2(0xa2, 0); }
 				b1(0x38);
 				b2(0xe9, (u8) lo);
 				b1(0xa8);
@@ -440,9 +516,116 @@ static void put_label(void) {
 		open_labels--;
 		chain_here(s->ext);
 	}
-	s->val = here;
+	s->val = label();
 	s->flag |= F_PLACED;
 	need(T_COLON, 2);
+}
+
+/* ---- something out of an array: a piece of expressions, here because there is room ---- */
+ENTRY void index_into_(i16 lo, i16 hi, u16 size, u8 element) {  /* E [ expression ] */
+	struct opnd l;
+	u16 off, n;
+	u8 in = cls(E.t) == K_STRING ? TY_INT : types[E.t].index, checks, low;
+
+	if (E.k == O_IDX) { address(); }
+	off = E.v;
+	copy_opnd(&l, &E);
+	if (l.k == O_ADR) { push_ax(&l); }
+	deeper(8);
+	expr();
+	deep -= 8;
+	if (in == TY_INT && element == TY_CHAR && size == 1 && !lo && cls(E.t) != K_INT) { err(23); }
+	checks = opt_range;                     /* (an index too large is a mistake of its own) */
+	opt_range = 0;
+	if (E.t == TY_WORD && lo == -32767 - 1) { E.t = TY_INT; }       /* mem[] */
+	conform(in);
+	opt_range = checks;
+	if (E.k == O_CONST) {
+		if ((i16) E.v >= lo && (i16) E.v <= hi && (l.k != O_HW || l.v == here)) {
+			off += (u16) ((u16) (E.v - (u16) lo) * size);
+			if (l.k == O_HW) {
+				here -= 2;
+				l.k = O_ADR;
+			}
+			copy_opnd(&E, &l);
+			E.t = element;
+			E.v = off;
+			return;
+		}
+	}
+	load();
+	n = (u16) ((u16) hi - (u16) lo + 1);
+	low = 0;
+	if (!n) {                               /* mem[..] */
+		set(O_ADR, element, (u16) (off - (u16) lo));
+		return;
+	}
+	low = x_is_zero() && (u16) lo < 256 && hi < 256;                /* the index is not above 255 */
+	if ((opt_index || low) && (size == 1 || size == 2) && plain(element) && n && n <= (u16) (size == 1 ? 256 : 128)
+		&& (l.k == O_GLOB || (l.k == O_LOC && off + n * size <= 256))) {
+		if (low) { low_only(); }
+		if (lo) {                       /* few enough: the place fits into Y */
+			b1(0x38);
+			b2(0xe9, (u8) lo);
+		}
+		b1(0xa8);
+		if (!low) {
+			b1(0x8a);
+			if (lo) { b2(0xe9, (u8) ((u16) lo >> 8)); }
+		}
+		if (!opt_index) {
+			low = 1;
+			n = 256;
+		}
+		if (n == 256) {
+			if (!low) { b2(0xf0, 3); }
+		} else {
+			if (!low) { b2(0xd0, 4); }
+			b2(0xc0, (u8) n);
+			b2(0x90, 3);
+		}
+		if (n != 256 || !low) { jsr(RT_ERR90); }
+		if (l.k == O_LOC || size == 2) {
+			b1(0x98);
+			if (size == 2) { b1(0x0a); }
+			if (l.k == O_LOC && off) {
+				b1(0x18);
+				b2(0x69, (u8) off);
+			}
+			b1(0xa8);
+		}
+		set(O_IDX, element, l.k == O_LOC ? 0 : off);
+		E.lev = l.k == O_LOC ? l.lev : 0;
+		return;
+	}
+	if (!opt_index && (size == 1 || size == 2)) {   /* nobody looks whether it is there: so it is only added */
+		if (size == 2) {
+			one_bit(0);
+			lo *= 2;
+		}
+		off -= (u16) lo;
+	} else {
+	jsr(l.k == O_GLOB ? RT_INDEXB : RT_INDEX);
+	w2((u16) lo);
+	w2(opt_index ? n : 0xffff);
+	w2(size);
+	if (l.k == O_GLOB) {
+		w2(off);
+		off = 0;
+	}
+	}
+	if (l.k == O_HW) { jsr(RT_ADDHW); }
+	if (l.k == O_LOC) {
+		n = fp_of(l.lev);
+		b1(0x18);
+		b2(0x65, (u8) n);
+		b1(0xa8);
+		b1(0x8a);
+		b2(0x65, (u8) (n + 1));
+		b1(0xaa);
+		b1(0x98);
+	}
+	set(O_ADR, element, off);
 }
 
 void statement(void) {

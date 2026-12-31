@@ -32,4 +32,11 @@ extern struct opnd withs[];
 extern u8 with_n;
 void apply(u8 op);                      /* E op the expression that comes now; op: T_PLUS to T_SLASH */
 extern struct sym* in_function;         /* whose body is being read, 0: none.  Its result is what Result means */
+void whole_op(u8 op, struct opnd* l);
+void real_both(struct opnd* l);         /* the left one on the program's stack, the right one in hand */
+void one_bit(u8 right);
+void is_true(u8 branch);
+u8 set_base(void);
+extern u8 unsigned_;
+void one_unsigned(struct opnd* l);
 #endif

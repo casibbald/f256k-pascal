@@ -40,6 +40,7 @@ struct sym {
 };
 #define UNITS           254
 #define MOST_UNITS      32
+#define FAR_TOP         38      /* the program's text, and code behind it, go up to the block before this one, when there are units: then 38 and 39 are the store of names */
 #define FILE_SIZE       68      /* a file variable: src/run/files.s.  Its type's lo: 0 a text, else the bytes of a record; its base: of what, or 0 */
 #define F_FORWARD       1       /* its body is still to come */
 #define F_PLACED        2       /* it has an address */
@@ -70,6 +71,7 @@ enum {
 	O_FAC,                  /* a real in hand */
 	O_STK,                  /* a string or a set on the stack */
 	O_COND,                 /* a comparison was made; v: the branch that is taken when it is true */
+	O_LIST,                 /* the same with "and" or "or" before it: tmp is the branch, and the jumps in the list v were made already, lev: with 0 false, 1 true */
 	O_TEXT,                 /* the string in tstr: only until the next word is read */
 	O_HW,                   /* AX was put on the 65C02's stack, just before v */
 	O_HWY                   /* the same with an O_IDX's Y, and v is still the array's */
@@ -153,7 +155,7 @@ struct src_place {                      /* the beginning of a line of the source
 extern u8 far_mode;                     /* 0: all in one piece;  1 to 4: a block is left when less than 1, 2, 4, 8 KB of it are free;  + 8: not where pictures are;
                                          * + 16: all of them, else only when 16 KB or less are left of the ordinary memory */
 extern u8 far_now;                      /* the block that code goes to now, 0: none */
-extern u8 far_low;                      /* the lowest one behind the text, or 40 */
+extern u8 far_low;                      /* the lowest one behind the text, or FAR_TOP */
 extern u8 far_pic;                      /* how many from 16 on */
 extern u8 far_over;                     /* one was too small */
 extern u8 pictures;                     /* the program has pictures or sprites */
@@ -162,6 +164,7 @@ extern u8 stop_block;                   /* belongs to compile()'s stop */
 extern u8 text_high;                    /* from outside: the highest block in which there was text */
 /* compile() until it fits;  mode: 255, or the far_mode with which the program was made that has now stopped */
 u8 compile_all(u16 first, u16 stop, u8 block, u8 mode);
+u8* store_in(u8 row);                   /* from outside: the store of names comes in sight, the half for this row;  words_out() when done */
 void src_begin(void);                   /* from outside: to the beginning of the text */
 
 /* ---- wanted from outside ---- */

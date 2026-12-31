@@ -1,12 +1,13 @@
 #ifndef NAMES_H
 #define NAMES_H
 #include "pas.h"
+#include "rare.h"
 extern char tname[];
 extern u8 tname_len;
 extern struct sym* tsym;
 extern u8 word;                         /* W_: the word in hand is one that only units have, and means that here;  0: no */
 extern u8 only_unit;                    /* not 255: the name in hand was written with its unit, this one */
-extern u8 opt_index, opt_range, opt_io;
+extern u8 opt_index, opt_range, opt_io, opt_short;
 void err(u8 n);
 void next(void);
 void need(u8 t, u8 n);
@@ -16,7 +17,7 @@ void scan_begin(void);
 struct scan_place {                     /* where reading goes on, when the text of a unit comes between */
 	struct src_place src;
 	u16 line, word_line;
-	u8 at, word_col, index, range, io;
+	u8 at, word_col, index, range, io, shorter;
 };
 u8 scan_away(struct scan_place* p, struct sym* unit);   /* from now on that unit's text;  0: it is not there */
 void scan_back(struct scan_place* p);
@@ -29,6 +30,9 @@ extern u8 deep;
 #else
 extern struct type types[];
 #endif
+#ifndef POOL_BYTES
+#define POOL_BYTES 8192
+#endif
 extern u8 type_n;
 extern u8 level;                        /* 1: the program, 2 and up: procedures */
 struct sym* find(u8 owner);             /* the name in tname; 0: unknown */
@@ -40,7 +44,18 @@ u8 in_with(void);                       /* is the name in tname a field of the r
 u16 names_top(void);
 struct sym* names_at(u16 mark);
 void names_drop(u16 mark, u8 keep);     /* forget all names made since; keep: so many of them stay to be asked for, without their names */
-void names_hide(u16 mark, u8 unit);     /* what is newer than mark and belongs to unit cannot be found any more */
+/* The store: names of the units that are done, short and without those of parameters.  Two blocks, 16 rows in each: where each row's newest name is and
+ * where there is still room (two bytes each), and then of each name: the one before it (2), owner, kind, type, value (2), unit, flag, how many letters, the
+ * letters;  of a procedure how many parameters, and of each its kind and type;  of a constant the real, or length and letters. */
+#define STORE_FREE      32
+#define STORE_FIRST     34
+#define STORE_LETTERS   10
+void store_begin(void);
+u8 row(void);                           /* of the name in tname */
+u16 even(u16 n);
+u8* store_in(u8 row);
+void words_out(void);
+#define from_store(s)   ((s)->link == 0xffff)   /* is it one of these?  Then n is its row, and ext where its parameters are */
 void names_begin(void);
 u8 new_type(u8 kind, u8 base, u16 size, i16 lo, i16 hi);
 void number_name(void);                 /* the number in hand as a name, for labels */

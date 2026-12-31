@@ -417,19 +417,8 @@ ENTRY void standard(u8 which) {
 			step = types[types[k].base].size;
 		} else if (cls(k) < K_INT || cls(k) > K_ENUM) { err(30); return; }
 		if (tok != T_COMMA && E.k == O_GLOB && !opt_range && step == 1) {
-			size = E.v;
-			if (types[k].size == 1) {
-				b3(which == P_INC ? 0xee : 0xce, size);
-			} else if (which == P_INC) {
-				b3(0xee, size);
-				b2(0xd0, 3);
-				b3(0xee, size + 1);
-			} else {
-				b3(0xad, size);
-				b2(0xd0, 3);
-				b3(0xce, size + 1);
-				b3(0xce, size);
-			}
+			size = types[k].size;
+			one_more_or_less(E.v, (u8) size, which == P_DEC);
 			need(T_RPAR, 5);
 			return;
 		}

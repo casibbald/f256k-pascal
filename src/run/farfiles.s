@@ -887,7 +887,7 @@ x_save: jsr ours
         ldy #0
         jsr @piece
         ldx rt_far_low                  ; its units
-@f:     cpx #40
+@f:     cpx #38
         bcs @g
         jsr @block
         bra @f

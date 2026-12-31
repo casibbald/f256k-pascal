@@ -26,6 +26,12 @@
 #pragma section(func_code, 0)
 #pragma section(func_data, 0)
 #pragma region(func, 0x8000, 0x9000, , 4, {func_code, func_data})
+#pragma section(more_code, 0)           /* in the same block, behind src/run/gfx.s: it is there whenever func is */
+#pragma section(more_data, 0)
+#pragma region(more, 0x9820, 0xa000, , 4, {more_code, more_data})
+#if RT_GFX_END > 0x3820
+#error gfx.s is too long
+#endif
 
 #include "../compiler/scan.c"
 #include "../compiler/names.c"
@@ -40,15 +46,36 @@
 #pragma code(std_code)
 #pragma data(std_data)
 #include "../compiler/std.c"
+#include "../compiler/rare.c"
 #pragma code(func_code)
 #pragma data(func_data)
 #include "../compiler/func.c"
 #include "../compiler/unit.c"
+#pragma code(more_code)
+#pragma data(more_data)
+#include "../compiler/logic.c"
 #pragma code(code)
 #pragma data(data)
 
 /* from one part to another, and back to the one that asked.  tools/check_parts.py looks whether anybody goes another way */
 #define VISIT(block, call) do { u8 was = HERE(SLOT_8000); HERE(SLOT_8000) = block; call; HERE(SLOT_8000) = was; } while (0)
+__noinline void unit_file(struct sym* s) { VISIT(STD_BLOCK, unit_file_(s)); }
+__noinline void directive(void) { VISIT(STD_BLOCK, directive_()); }
+__noinline void from_unit(void) { VISIT(STD_BLOCK, from_unit_()); }
+__noinline void new_text(void) { VISIT(STD_BLOCK, new_text_()); }
+__noinline u8 scan_away(struct scan_place* p, struct sym* unit) { u8 r; VISIT(STD_BLOCK, r = scan_away_(p, unit)); return r; }
+__noinline void scan_back(struct scan_place* p) { VISIT(STD_BLOCK, scan_back_(p)); }
+__noinline void names_begin(void) { VISIT(STD_BLOCK, names_begin_()); }
+__noinline void store_begin(void) { VISIT(STD_BLOCK, store_begin_()); }
+__noinline void times(u8 t) { VISIT(STD_BLOCK, times_(t)); }
+__noinline void further(void) { VISIT(STD_BLOCK, further_()); }
+__noinline void set_of(void) { VISIT(STD_BLOCK, set_of_()); }
+__noinline u8 constant(void) { u8 r; VISIT(STD_BLOCK, r = constant_()); return r; }
+__noinline void index_into(i16 lo, i16 hi, u16 size, u8 element) { VISIT(STMT_BLOCK, index_into_(lo, hi, size, element)); }
+__noinline void binary(u8 op, struct opnd* l) { VISIT(FUNC_BLOCK, binary_(op, l)); }
+__noinline void conform(u8 t) { VISIT(FUNC_BLOCK, conform_(t)); }
+__noinline void one_side(struct opnd* l, u8 or_) { VISIT(FUNC_BLOCK, one_side_(l, or_)); }
+__noinline void other_side(struct opnd* l, u8 or_) { VISIT(FUNC_BLOCK, other_side_(l, or_)); }
 __noinline void do_compound(void) { VISIT(STMT_BLOCK, compound()); }
 __noinline void do_statements_begin(void) { VISIT(STMT_BLOCK, statements_begin()); }
 __noinline void do_declare_here(void) { VISIT(DECL_BLOCK, declare_here()); }
@@ -61,6 +88,10 @@ __noinline void do_function(u8 which) { VISIT(FUNC_BLOCK, function(which)); }
 const u8* words_in(void) {
 	HERE(SLOT_A000) = WORDS_BLOCK;
 	return (const u8*) 0xa000;
+}
+u8* store_in(u8 row) {
+	HERE(SLOT_A000) = (u8) (FAR_TOP + (row >> 4));
+	return (u8*) 0xa000;
 }
 void words_out(void) { HERE(SLOT_A000) = NAMES_BLOCK; }
 
@@ -120,7 +151,7 @@ static u8 read_behind(const char* folder, const char* name) {
 	HERE(RT_STRBUF) = n;
 	PAR8(P_TEXT) = text_block;
 	PAR16(P_TEXT + 1) = text_at;
-	PAR8(P_TEXT + 3) = (u8) (far_low - 1);
+	PAR8(P_TEXT + 3) = (u8) (unit_n ? far_low - 1 : 39);
 	__asm volatile { jsr RT_K_INCLUDE }
 	i = PAR8(P_TEXT);
 	if (!i) { return 0; }

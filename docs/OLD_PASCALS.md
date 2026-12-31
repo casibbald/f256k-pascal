@@ -18,6 +18,6 @@ Found with `tools/turbo.py`, and done the same way here:
 - It stops at the first mistake, with a number and the place: a missing bracket is error 5, an unknown name 41, the wrong type 44. Dividing by zero is run-time error 02.
 - Reals have a fraction of 40 bits, and what lies behind is cut off, never rounded. To write one, it is divided by a power of ten guessed from its exponent.
 - `for` counts how often before it begins, so changing the variable inside does not make it longer. Afterwards the variable keeps its last value.
-- `and` and `or` always work out both sides.
+- `and` and `or` always work out both sides (here only until `{$B-}`).
 - Each `read` or `readln` takes a new line from the keyboard. Nothing typed leaves the variable as it was.
 - Only once we do otherwise on purpose: `-5 mod 7` is 5 there. See [DESIGN.md](DESIGN.md).

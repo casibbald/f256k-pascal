@@ -26,11 +26,11 @@ Forge's plan for its Pascal decides the main things: the language of Turbo Pasca
 | and `gfx.s` with pictures and sprites, at `$3000` | 54, upper half | 2 KB |
 | What one sees, in `pascal.pgz`: list, messages, the card | 1 to 5 | |
 | The program that runs: `$2000` to `$BFFF` | 11 to 15 | 40 KB |
-| More code of its units, if it does not fit there: seen at `$A000` while it runs | 16 to 31, then from 39 down behind the text | 128 KB and more |
+| More code of its units, if it does not fit there: seen at `$A000` while it runs | 16 to 31, then from 37 down behind the text | 128 KB and more |
 | Its picture and its sprites, or its files | 16 to 31, 46 | 136 KB |
-| The program's text, and included files behind it | 32 to 39 | 64 KB |
+| The program's text, and included files behind it; with units, 38 and 39 have the names of those that are done | 32 to 39 | 64 KB |
 | The compiler: what is always there, with its variables and stack | 40 to 42 | 24 KB |
-| its parts that take turns at `$8000` | 43, 52, 53, 54 (lower half) | 28 KB |
+| its parts that take turns at `$8000` | 43, 52, 53, 54 (lower half, and the end, behind `gfx.s`) | 30 KB |
 | The words the compiler knows from the beginning | 44 | 2 KB |
 | Its names, about 330 of one's own, and 170 types | 46 | 8 KB |
 
@@ -40,9 +40,20 @@ A program's code begins at `$2000`, its global variables end at `$BFFF`. Between
 
 **Code in further blocks.** `compile_all` in `decl.c` first tries to put everything in one piece. If that fails and there are units, it starts again with `far_mode` set: the variables then end at `$9FFF`, and when only 16 KB are left below them, the procedures of units go into blocks. What is called is a stub of six bytes in the ordinary memory, `jsr farcall`, block, address; `farcall` switches the block in and, afterwards, back. A block that turns out too small for a procedure means starting again and leaving blocks earlier. Constants with a type, inside such a procedure, stay in the ordinary memory, as others may be given their address. The run-time marks these blocks as taken, so neither a file nor a picture can get them. `tests/test_far.py` compiles hundreds of programs both ways.
 
-**Names.** The built-in words have a table of their own in block 44, sorted by a small sum of their letters, and are never copied. Each name in block 46 has the number of its unit. `find` looks at who may see it: `sees[]` has a bit for every unit that is just being read. When a unit is done, the names of its implementation are cut off, or, if other units were read meanwhile, taken out of the lists.
+**Names.** The built-in words have a table of their own in block 44, sorted by a small sum of their letters, and are never copied. Each name in block 46 has the number of its unit. `find` looks at who may see it: `sees[]` has a bit for every unit that is just being read. When a unit is done, `to_store` in `unit.c` copies what is in its interface to blocks 38 and 39, 34 bytes for the lists and then name behind name, and everything of it is cut off in block 46. `find` looks there last, and what it finds comes back in a small buffer, as a built-in word does. So nobody may keep a `struct sym*` while more than one word is read.
 
-**The parts of the compiler.** `scan.c`, `names.c`, `gen.c` and `expr.c` are always there. `decl.c`, `stmt.c`, `std.c` and `func.c` with `unit.c` lie at the same place in different blocks. `compiler.c` has the few calls that lead from one to another; `tools/check_parts.py` looks after every build whether anybody goes another way. `tests/stack.py` measures how deep it all gets.
+**The parts of the compiler.** `scan.c`, `names.c`, `gen.c` and `expr.c` are always there. `decl.c`, `stmt.c`, `std.c` with `rare.c`, and `func.c` with `unit.c` and `logic.c` lie at the same place in different blocks. `compiler.c` has the few calls that lead from one to another; `tools/check_parts.py` looks after every build whether anybody goes another way. `tests/stack.py` measures how deep it all gets.
+
+**Short code in one pass.** Nothing is moved once it is written, but what was written last can be taken back. `gen.c` remembers four things about the place where it stands:
+
+- whether the last few bytes do nothing but fill X, the high half: `low_only()` takes them back when a byte is wanted (`x_at`)
+- which variable's value is in AX, or was just stored from there: it is not loaded again (`had`)
+- which pointer variable `P1` in the zero page has, for the next `p^.x` (`in_p1`)
+- whether AX is a variable and one more, for `i := i + 1` (`step_at`)
+
+`label()` forgets it all. Whoever writes a place to which a jump may lead, or changes a variable without `store()`, has to call it. Variables from `$C000` on are chips and are always read anew. `tests/free_pointers.py` makes programs by chance that would notice if something were remembered too long.
+
+After `{$B-}`, `and` and `or` make lists of jumps: an operand of the kind `O_LIST` in `pas.h`.
 
 The 65C02's stack has only 256 bytes. When it gets full in deep recursion, `enter` puts it aside, and `leave` brings it back.
 
@@ -75,10 +86,10 @@ Left over:
 
 | | Cycles | |
 | --- | --- | --- |
-| Compiling | 24,200 a line | 260 lines a second |
-| `bubble.pas`: 8 numbers | 15,300 | 2.4 ms |
-| `primes.pas`: up to 200 | 97,800 | 16 ms |
-| `fibonacci.pas`, which calls itself 1200 times | 667,000 | 0.11 s |
+| Compiling | 27,200 a line | 230 lines a second |
+| `bubble.pas`: 8 numbers | 15,200 | 2.4 ms |
+| `primes.pas`: up to 200 | 91,300 | 15 ms |
+| `fibonacci.pas`, which calls itself 1200 times | 685,000 | 0.11 s |
 | Reals: `+`, `*`, `/` | 560, 1070, 3700 | |
 | `sqrt`, `sin`, `ln` | 12,400, 15,400, 23,600 | |
 
@@ -95,6 +106,8 @@ A small array (up to 128 whole numbers, or 256 letters) is reached by the 65C02'
 - `test_card.py`: the whole K2 in an emulator, with its real kernel: chooses each program from the list, types into it, and reads the screen.
 - `test_units.py`: units and what can go wrong with them, here and in the K2's compiler. `test_session.py`: Pascal called as the Editor does it.
 - `turbo_mistakes.py`, `turbo_chance.py`: programs by chance, beside the real Turbo Pascal.
+- `free_pointers.py`: the same for programs that do little but move values between variables, records behind pointers, arrays and parameters.
+- `speed.py`: how long the code of some programs is, and how many cycles they take.
 - `free_chance.py`: programs by chance with what Turbo Pascal 3 has not, beside Free Pascal, if `fpc` is there.
 
 ## Faults of oscar64 that came up here

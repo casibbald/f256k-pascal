@@ -4,10 +4,82 @@
 #include "stmt.h"
 #include "decl.h"
 
+static struct sym given;
+
+/* Names that this unit gives to others go to the store: all from mark on */
+static void to_store(u16 mark) {
+	struct sym* s = names_at(mark);
+	struct sym* end = names_at(names_top());
+	struct sym* p;
+	u8* w;
+	u8* from;
+	u8 n, i, r;
+	u16 at, next_;
+	while (s != end && !error) {
+		tname_len = s->len;
+		for (i = 0; i != tname_len; i++) { tname[i] = s->name[i]; }
+		p = follow(s);
+		n = 0;
+		if (s->kind == S_PROC) {
+			tstr[0] = s->n;
+			for (i = s->n; i; i--) {
+				n++;
+				tstr[n] = p->kind;
+				n++;
+				tstr[n] = p->type;
+				p = follow(p);
+			}
+			n++;
+		} else if (s->kind == S_CONST && (s->type == TY_REAL || s->type == TY_STR)) {
+			from = (u8*) p;
+			n = s->type == TY_REAL ? 6 : (u8) (from[0] + 1);
+			i = n;
+			while (i) {
+				i--;
+				tstr[i] = from[i];
+			}
+			p = (struct sym*) (void*) (from + (u8) (s->type == TY_REAL ? 6 : 0));
+			if (s->type == TY_STR) { p = (struct sym*) (void*) (from + even(tstr[0]) + 2); }
+		}
+		given.owner = s->owner;
+		given.kind = s->kind;
+		given.type = s->type;
+		given.val = s->val;
+		given.flag = s->flag;
+		r = row();
+		w = store_in(r);
+		at = (u16) (w[STORE_FREE] | (u16) w[STORE_FREE + 1] << 8);
+		if (at > 8192 - 160 - 256) { err(99); }
+		next_ = (u16) (at + STORE_LETTERS + tname_len + n);
+		w[STORE_FREE] = (u8) next_;             /* (at the end of all this oscar64 forgets it) */
+		w[STORE_FREE + 1] = (u8) (next_ >> 8);
+		r = (u8) ((r & 15) << 1);
+		from = w + at;
+		from[0] = w[r];
+		from[1] = w[(u8) (r + 1)];
+		w[r] = (u8) at;
+		w[(u8) (r + 1)] = (u8) (at >> 8);
+		from[2] = given.owner;
+		from[3] = given.kind;
+		from[4] = given.type;
+		from[5] = (u8) given.val;
+		from[6] = (u8) (given.val >> 8);
+		from[7] = unit_now;
+		from[8] = given.flag;
+		from[9] = tname_len;
+		from += STORE_LETTERS;
+		for (i = 0; i != tname_len; i++) { from[i] = (u8) tname[i]; }
+		from += tname_len;
+		for (i = 0; i != n; i++) { from[i] = tstr[i]; }
+		words_out();
+		s = p;
+	}
+}
+
 /* from the word unit to the end behind its last end */
 static void unit_text(void) {
 	struct sym* self;
-	u16 mark, list;
+	u16 mark, first = names_top(), list;
 	u8 types_before, units_before, labels;
 
 	if (word != W_UNIT) { err(209); return; }
@@ -57,11 +129,11 @@ static void unit_text(void) {
 	}
 	if (error) { return; }
 	if (tok != T_DOT) { err(10); return; }
-	if (unit_n == units_before) {
-		names_drop(mark, 0);
-		type_n = types_before;
-	} else {                                /* what other units have lies among them */
-		names_hide(mark, unit_now);
+	names_drop(mark, 0);
+	if (unit_n == units_before) { type_n = types_before; }  /* (else those of other units lie among them) */
+	if (unit_now) {
+		to_store(first);
+		names_drop(first, 0);
 	}
 }
 
@@ -79,6 +151,10 @@ static struct sym* read_unit(void) {
 	s->flag = F_FORWARD;
 	if (!was) { unit_line = line; }
 	if (!scan_away(&place, s)) { err(210); return 0; }
+	if (unit_n == 1) {
+		if (text_high >= FAR_TOP) { err(98); return 0; }
+		store_begin();
+	}
 	unit_now = unit_n;
 	unit_sym = s;
 	unit_depth <<= 1;

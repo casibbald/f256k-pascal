@@ -19,7 +19,7 @@ static int line_more;                   /* and more then */
 static int more, program_more;
 static long text_end, program_end;      /* where the text in hand would end on the K2, which puts one behind the other: from there on are its blocks */
 u8 text_high;
-#define TEXT_MOST ((far_low - 32) * 8192L)
+#define TEXT_MOST (((unit_n ? far_low : 40) - 32) * 8192L)
 static int begin_mode = 255;            /* not 255: how the code of units is laid out, whether it is needed or not */
 static sim65 cpu;
 #define PROGRAM(a) (cpu.far[RT_RUNS_IN * 8192 + (a) - 0x2000])
@@ -380,7 +380,7 @@ int main(int argc, char** argv) {
 	if (r.error) { printf("Error %d, line %d (look at line %d, letter %d)\n", r.error, r.line, r.mistake_line, r.mistake_col + 1); return 1; }
 	if (size) {
 		printf("%d bytes, main at $%04X, %llu cycles", r.size, r.main, (unsigned long long) r.cycles);
-		if (far_mode) { printf("; and %d blocks of units", 40 - r.far_low + r.far_pic); }
+		if (far_mode) { printf("; and %d blocks of units", FAR_TOP - r.far_low + r.far_pic); }
 		printf("\n");
 		return 0;
 	}

@@ -14,7 +14,7 @@ A written page keeps in blocks 40 to 47 how its letters look. A program has no s
 | --- | --- |
 | 11 to 15 | the program that runs, `$2000` to `$BFFF`. Only 15 is the Editor's, for the plain ground of its screen, which it lays anew |
 | 16 to 31 | the program's picture and sprites, or large files. The Editor has its letters there, and makes them again if they were touched |
-| 32 to 39 | the text, just as the Editor has it, in one piece and with a 0 behind it; then included files |
+| 32 to 39 | the text, just as the Editor has it, in one piece and with a 0 behind it; then included files; with units, 38 and 39 have the names of those that are done |
 | 40 to 43, 52 to 54 | the compiler |
 | 44 | the words it knows, the sentences, and `src/k2/session.s` |
 | 45 | the run-time from `$0280` to `$1FFF` |

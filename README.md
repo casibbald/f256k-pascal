@@ -6,7 +6,7 @@ A small Pascal for the F256K2, in the spirit of Turbo Pascal 3.0: write a progra
 
 **Where it goes:** all of Turbo Pascal 3 that makes sense on a K2 is there. The first comforts of newer Pascals are there as well: `Result`, `break`, `+=`, `inc`, `var x := 5`. So are units, with [a few to begin with](units), and with them programs of more than 100 KB. Next comes as much of SuperPascal as one pass on a K2 allows: [docs/SUPERPASCAL.md](docs/SUPERPASCAL.md).
 
-- It compiles to 65C02 machine code, about 250 lines a second, straight into memory.
+- It compiles to 65C02 machine code, about 230 lines a second, straight into memory.
 - Turbo Pascal 3's language: whole numbers and reals, strings, arrays, records, sets, pointers, files, include files, procedures within procedures, recursion. Not there: `inline`, overlays, `chain`, and what calls CP/M.
 - The K2's own: colours, windows, a picture of 320 by 240 dots, sprites, sound, joystick. [docs/K2.md](docs/K2.md) lists it all.
 - A finished program goes onto the card as a `.pgz` of its own, which Forge starts like any other.

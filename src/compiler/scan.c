@@ -1,6 +1,7 @@
 /* scan.c: the source as words. */
 #include "pas.h"
 #include "names.h"
+#include "scan.h"
 
 u8 tok, tstr[256], treal[6];
 i16 tval;
@@ -8,39 +9,23 @@ u8 twide, error, mistake_col;
 u16 error_line, mistake_line, line;
 u8 opt_index, opt_range;                /* {$R-}, {$R+} */
 u8 opt_io;                              /* {$I-}, {$I+} */
+u8 opt_short;                           /* {$B+}, {$B-} */
 char tname[128];
 u8 tname_len;
 u8 word, only_unit;
 struct sym* tsym;                       /* what the name means, 0: nothing */
 
-static char lin[256];
-static u8 at;                           /* the next letter of it */
-static u16 before_line;                 /* where the word before ended */
-static u8 before_col, word_col, ended;
-static u16 word_line;
+char lin[256];
+u8 at;                           /* the next letter of it */
+u16 before_line;                 /* where the word before ended */
+u8 before_col, word_col, ended;
+u16 word_line;
 static u8 after_dot;                    /* the word before was a dot: this one is a field */
 u8 included;                            /* 1: the lines come from an included file; 2: the next ones will */
 static u16 main_line;                   /* and this is the line of the program that asked for it */
 char include_name[66];                  /* its length first */
 u16 mistake_in;                         /* the line in it that is wrong */
 
-static void unit_file(struct sym* s) {  /* include_name: Math.Vector is in math/vector.pas */
-	u8 i, n = s->len;
-	char c;
-	const char* pas = ".pas";
-	if (n > 60) { n = 60; }
-	for (i = 0; i != n; i++) {
-		c = s->name[i];
-		if (c == '.') { c = '/'; }
-		if (c >= 'A' && c <= 'Z') { c = (char) (c + 32); }
-		include_name[(u8) (i + 1)] = c;
-	}
-	for (i = 0; i != 4; i++) {
-		n++;
-		include_name[n] = pas[i];
-	}
-	include_name[0] = (char) n;
-}
 
 void err(u8 n) {
 	if (error) { return; }
@@ -69,14 +54,14 @@ void err(u8 n) {
 	tok = T_EOF;
 }
 
-static u8 letter(char c) {              /* what a name is made of: 1 letter, 2 digit */
+u8 letter(char c) {              /* what a name is made of: 1 letter, 2 digit */
 	if (c >= 'a' && c <= 'z') { return 1; }
 	if (c >= 'A' && c <= 'Z') { return 1; }
 	if (c == '_') { return 1; }
 	if (c >= '0' && c <= '9') { return 2; }
 	return 0;
 }
-static char upper(char c) { return c >= 'a' && c <= 'z' ? (char) (c - 32) : c; }
+char upper(char c) { return c >= 'a' && c <= 'z' ? (char) (c - 32) : c; }
 
 static u8 next_line(void) {             /* 0: that was all */
 	u8 more;
@@ -103,48 +88,6 @@ static u8 next_line(void) {             /* 0: that was all */
 	return 1;
 }
 
-static void include(void) {             /* {$I name}: its lines come behind this one */
-	u8 n = 0;
-	char c;
-	while (lin[at] == ' ') { at++; }
-	for (;;) {
-		c = lin[at];
-		if (!c || c == '}' || c == '*' || c == ' ') { break; }
-		if (n != 64) {
-			n++;
-			include_name[n] = c;
-		}
-		at++;
-	}
-	include_name[0] = (char) n;
-	if (included) { err(201); return; }
-	word_line = line;                       /* (if it is not there, this is the line) */
-	word_col = 0;
-	if (!src_include(include_name)) { err(90); return; }
-	included = 2;
-}
-static void directive(void) {           /* {$R+} and the like */
-	char c;
-	at++;
-	for (;;) {
-		c = upper(lin[at]);
-		if (c == 'I' && lin[at + 1] != '+' && lin[at + 1] != '-') {
-			at++;
-			include();
-			return;
-		}
-		if (c == 'I') { opt_io = lin[at + 1] == '+'; }
-		if (c == 'R') {
-			if (lin[at + 1] == '+') { opt_index = 1; opt_range = 1; }
-			if (lin[at + 1] == '-') { opt_index = 0; opt_range = 0; }
-		}
-		if (!letter(c)) { return; }
-		at++;
-		if (lin[at]) { at++; }
-		if (lin[at] != ',') { return; }
-		at++;
-	}
-}
 
 static void comment(u8 star) {          /* at is behind its beginning */
 	if (lin[at] == '$') { directive(); }
@@ -290,7 +233,7 @@ void control_text(void) {               /* the word was ^, and a string is wante
 	text();
 }
 
-static void name_more(u8 n) {           /* the letters and digits that come now are tname from n on */
+void name_more(u8 n) {           /* the letters and digits that come now are tname from n on */
 	while (letter(lin[at])) {
 		if (n < 127) {
 			tname[n] = upper(lin[at]);
@@ -300,7 +243,7 @@ static void name_more(u8 n) {           /* the letters and digits that come now 
 	}
 	tname_len = n;
 }
-static u8 another(void) {               /* a dot and a name come now: they too are tname */
+u8 another(void) {               /* a dot and a name come now: they too are tname */
 	u8 n = tname_len;
 	if (lin[at] != '.' || letter(lin[at + 1]) != 1 || n > 120) { return 0; }
 	at++;
@@ -310,31 +253,6 @@ static u8 another(void) {               /* a dot and a name come now: they too a
 }
 void dotted(void) {
 	while (another()) { }
-}
-static void from_unit(void) {           /* a name that is not known, but may be that of a unit, with one of its names behind it */
-	struct sym* s;
-	u8 from = word_col, first = at, end;
-	for (;;) {
-		s = find(UNITS);
-		end = at;
-		if (s && lin[at] == '.' && letter(lin[at + 1]) == 1) {
-			if ((u8) s->val == unit_now || (sees[(u8) s->val] & unit_depth)) {
-				at++;
-				name_more(0);
-				only_unit = (u8) s->val;
-				tsym = find(0);
-				if (tsym) { return; }
-				only_unit = 255;
-				at = from;
-				name_more(0);
-				while (at != end) { another(); }
-			}
-		}
-		if (!another()) { break; }
-	}
-	at = from;                              /* it was nothing of that kind */
-	name_more(0);
-	at = first;
 }
 
 static void name(void) {
@@ -408,46 +326,7 @@ void next(void) {
 	at++;
 }
 
-static void new_text(void) {
-	line = 0;
-	at = 0;
-	lin[0] = 0;
-	ended = 0;
-	word_line = 1;
-	word_col = 0;
-	opt_index = 1;
-	opt_range = 0;
-	opt_io = 1;
-}
 
-u8 scan_away(struct scan_place* p, struct sym* unit) {
-	unit_file(unit);
-	if (!src_unit(include_name, &p->src)) { return 0; }
-	p->line = line;
-	p->word_line = word_line;
-	p->at = at;
-	p->word_col = word_col;
-	p->index = opt_index;
-	p->range = opt_range;
-	p->io = opt_io;
-	new_text();
-	return 1;
-}
-void scan_back(struct scan_place* p) {
-	src_return(&p->src);
-	src_line(lin);
-	line = p->line;
-	word_line = p->word_line;
-	before_line = word_line;
-	at = p->at;
-	word_col = p->word_col;
-	before_col = word_col;
-	opt_index = p->index;
-	opt_range = p->range;
-	opt_io = p->io;
-	ended = 0;
-	tok = T_ID;
-}
 
 void need_name(void) {                  /* a new name must come now */
 	if (tok == T_ID || error) { return; }

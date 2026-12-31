@@ -114,7 +114,7 @@ static u16 fields(u8 owner, u16 at) {   /* the size so far; also what a variant 
 
 static u8 array_of(void) {              /* behind "[", or the comma in it */
 	u8 i, t, e;
-	uint32_t n;
+	u16 n, each;
 	next();
 	if (tok != T_ID && tok != T_INT && tok != T_STR && tok != T_MINUS && tok != T_PLUS && tok != T_LPAR) { err(30); return 0; }
 	i = type_spec();
@@ -130,11 +130,14 @@ static u8 array_of(void) {              /* behind "[", or the comma in it */
 		e = type_spec();
 	}
 	if (error) { return t; }
-	n = (uint32_t) ((uint32_t) ((int32_t) (types[i].hi) - types[i].lo + 1) * types[e].size);
-	if (n > 40000) { err(98); }
+	n = (u16) (types[i].hi - types[i].lo + 1);
+	each = types[e].size;
+	if (each) {
+		if (!n || n > (u16) (40000 / each)) { err(98); }
+	}
 	types[t].base = e;
 	types[t].index = i;
-	types[t].size = (u16) n;
+	types[t].size = (u16) (n * each);
 	return t;
 }
 
@@ -242,7 +245,7 @@ static u8 far_next(void) {
 		far_pic++;
 		return (u8) (15 + far_pic);
 	}
-	if (far_low < (u8) (text_high + 4)) { return 0; }       /* (some room for the texts of units that are still to come) */
+	if (far_low < (u8) (text_high + 3)) { return 0; }       /* (some room for the texts of units that are still to come) */
 	far_low--;
 	return far_low;
 }
@@ -258,18 +261,21 @@ static void stub(struct sym* self) {    /* what stands for a procedure whose bod
 		b3(0x4c, 0);
 	}
 }
-static void go_far(struct sym* self) {
+static u8 go_far(struct sym* self) {     /* 0: there is no block left, so it stays here */
 	u16 room = (u16) (0xc000 - far_at), wanted = (u16) (512 << (far_mode & 7));
-	if (!(self->flag & F_JUMP)) { stub(self); }
+	u8 i;
 	if (!far_block || room < wanted) {
-		far_block = far_next();
+		i = far_next();
+		if (!i) { return 0; }
+		far_block = i;
 		far_at = 0xa000;
-		if (!far_block) { err(98); return; }
 	}
+	if (!(self->flag & F_JUMP)) { stub(self); }
 	code_put((u16) (self->val + 3), far_block);
 	near_here = here;
 	here = far_at;
 	far_now = far_block;
+	return 1;
 }
 static void go_near(void) {
 	far_at = here;
@@ -764,7 +770,7 @@ static void procedure(struct sym* outer, u8 is_function) {
 		deeper(5);
 		k = far_mode && unit_now && level == 2;
 		if (k && !(far_mode & 16) && (u16) (data_top - here) > 16384) { k = 0; }
-		if (k) { go_far(self); }
+		if (k) { k = go_far(self); }
 		block(self);
 		if (k) { go_near(); }
 		deep -= 5;
@@ -868,7 +874,7 @@ u8 compile(u16 first, u16 stop) {
 	here = first;
 	data_top = far_mode ? 0xa000 : 0xc000;
 	far_now = 0;
-	far_low = 40;
+	far_low = FAR_TOP;
 	far_pic = 0;
 	far_over = 0;
 	far_block = 0;

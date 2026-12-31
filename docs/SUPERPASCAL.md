@@ -17,10 +17,10 @@ The compiler reads the text once and writes machine code as it goes. It keeps na
 
 | | Used | Of |
 | --- | --- | --- |
-| The compiler | 43 KB | 52 KB, its variables and stack included |
-| Names and types | about 200 names of one's own | 8 KB |
+| The compiler | 50 KB | 54 KB, its variables and stack included |
+| Names and types | about 330 names of the program, and 16 KB for those of its units | 8 KB |
 | A program with its data | | 40 KB |
-| The run-time | 7.0, 7.4 and 2.0 KB | 7.4, 8 and 4 KB |
+| The run-time | 7.3, 7.4 and 2.0 KB | 7.4, 8 and 4 KB |
 
 The compiler is in five parts, four of which take turns, so each new thing goes where there is room.
 
@@ -59,7 +59,7 @@ Done, in 5 KB of compiler and 150 bytes of run-time ([programs/find.pas](../prog
 | `peek`, `poke`, `peekw`, `pokew` | |
 | `const` parameters | for now they are copied like others, and may be changed |
 
-None of these words is reserved, so an older program may use `result` or `inc` for something of its own. As in Turbo Pascal, both sides of `and` and `or` are always worked out. Newer Pascals stop when the answer is known.
+None of these words is reserved, so an older program may use `result` or `inc` for something of its own. As in Turbo Pascal 3, both sides of `and` and `or` are always worked out. After `{$B-}` it stops as soon as the answer is known, as newer Pascals do, so that `while (i <= n) and (a[i] <> x) do` never asks for `a[n + 1]`: [programs/shortcut.pas](../programs/shortcut.pas). That is shorter and quicker too. (In Turbo Pascal 3 itself `{$B-}` had to do with the keyboard; it is rare.)
 
 To come:
 
@@ -80,7 +80,7 @@ To come:
 | | |
 | --- | --- |
 | Where a unit is | one file each: beside the program, or in `Applications/Programming/Pascal/Units` on the card. `Math.Vector` is `math/vector.pas` |
-| When it is compiled | with the program, each time, from its text. That goes at 270 lines a second and needs no file format of its own. A unit is there only once, however many ask for it |
+| When it is compiled | with the program, each time, from its text. That goes at 230 lines a second and needs no file format of its own. A unit is there only once, however many ask for it |
 | Who sees what | a program sees the interfaces of the units that it names itself, not those that these use in turn. Its own names come first, then the units, then what is built in. With `Counter.most` one says which is meant |
 | Two units that need each other | allowed when one of them says so only in its implementation |
 | Headings | in the implementation again in full, or only the name |
@@ -91,7 +91,7 @@ To come:
 
 **More than 40 KB.** A program that does not fit is compiled once more, and then the procedures of its units go into further blocks of 8 KB, up to 16 of them, that are switched in while they run. That happens by itself; a program that fits is not changed. Such a call takes about 70 cycles more. One procedure can have 8 KB at most. A program with pictures or sprites needs those blocks itself, so it has only what its text leaves free of 64 KB.
 
-Not there: `finalization`, `uses X in 'file'`. All of a unit gets into the program, also what is not used. At most 31 units, seven deep, 64 KB of text at one time. The table of names holds about 330 names, or 120 procedures with two parameters each.
+Not there: `finalization`, `uses X in 'file'`. All of a unit gets into the program, also what is not used. At most 31 units, seven deep, 64 KB of text at one time. There is room for about 330 names, or 120 procedures with two parameters each, of the unit or program that is just being read, and for about 900 together: a unit that is done leaves only what is in its interface, in blocks of its own.
 
 The libraries of SuperPascal have about 14,000 lines, among them vectors, collisions, sorting and paths. How much of that compiles as it is, has to be tried.
 

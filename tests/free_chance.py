@@ -104,7 +104,7 @@ def alike(a,b):                                              # (10.8125 to three
     return len(a)==len(b) and all(map(same,a,b))
 def one(seed):
     src=Make(seed).program(); d=tempfile.mkdtemp(); p=f'{d}/a.pas'
-    open(p,'w').write('{$pointermath on}{$T-}{$H-}{$R-}{$Q-}{$B+}\n'+src.replace('{I}','integer = smallint; '))
+    open(p,'w').write('{$pointermath on}{$T-}{$H-}{$R-}{$Q-}{$B'+'+-'[seed&1]+'}\n'+src.replace('{I}','integer = smallint; '))
     r=subprocess.run(['fpc','-Mdelphi','-Sc','-v0e',f'-o{d}/a',p],capture_output=True,text=True)
     if r.returncode: return seed,src,'FPC: '+r.stdout[-400:],''
     try: want=subprocess.run([f'{d}/a'],capture_output=True,timeout=5).stdout.decode('latin1')
@@ -115,7 +115,7 @@ def main(a,b):
     with ThreadPoolExecutor(8) as ex: got=list(ex.map(one,range(a,b)))
     for seed,src,want,_ in got:
         if want.startswith(('FPC','(never')): skip+=1; (want[0]=='F' and skip<3) and print(seed,want); continue
-        have=pas.ask(src.replace('{I}',''),'',True,400_000_000)
+        have=pas.ask('{$B-}'*(seed&1)+src.replace('{I}',''),'',True,400_000_000)
         if 'Run-time error 10' in have: skip+=1; continue       # a string over 255 letters: Turbo Pascal stops, Free Pascal cuts
         have,want=(''.join(c for c in x if c>=' ' or c=='\n') for x in (have,want))
         if not alike(have.split(),want.split()):

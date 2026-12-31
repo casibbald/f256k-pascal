@@ -11,7 +11,10 @@ def pgz(p):
 def compiler_at(p):
     """its pieces, and where in all of the K2's memory: tools of oscar64 put part n at n * 65536 (scripts/deps.sh)"""
     for a,b in pgz(p):
-        if b: yield (a-0x2000+40*8192 if a<0x10000 else PARTS[(a>>16)-1]*8192+(a&0xFFFF)-0x8000),b
+        if not b: continue
+        to=a-0x2000+40*8192 if a<0x10000 else PARTS[(a>>16)-1]*8192+(a&0xFFFF)-0x8000
+        if to==54*8192 and len(b)>0x1820: yield to,b[:0x1000]; yield to+0x1820,b[0x1820:]          # between them is src/run/gfx.s
+        else: yield to,b
 def pieces(run,head):
     """the run-time: what is always there; far.s in its block; gfx.s in the upper half of its own"""
     at={k:int(v,16) for k,v in re.findall(r'#define RT_(\w+) (0x\w+)',open(head).read())}; assert at['START']==0x280; r=open(run,'rb').read(); a=at['LOW_END']-0x280; b=a+at['FAR_END']-0x2000; c=b+at['GFX_END']-0x3000; assert c==len(r); return [(0x280,r[:a]),(at['FARS']*8192,r[a:b]),(at['G_BLOCK']*8192+0x1000,r[b:])]
