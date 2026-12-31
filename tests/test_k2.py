@@ -15,7 +15,7 @@ class K2:
     def par(s,n,k=2): a=s.at['K_PAR']+n; return int.from_bytes(bytes(s.m.mem[a:a+k]),'little')
     def compile(s,source,stop=0):
         """as the shell does it: what k_par says afterwards, and the code"""
-        m=s.m; m.banks=1; ctypes.memset(m.far,0xEE,64*8192)
+        m=s.m; m.banks=1; ctypes.memset(m.far,0xEE,256*8192)
         for a,b in s.parts: m.far[a:a+len(b)]=list(b)
         m.far[59*8192:59*8192+len(s.words)]=list(s.words); (a,b),*far=s.run; m.mem[a:a+len(b)]=list(b)
         for a,b in far: m.far[a:a+len(b)]=list(b)

@@ -23,6 +23,8 @@ u8 text_high;
 static int begin_mode = 255;            /* not 255: how the code of units is laid out, whether it is needed or not */
 static sim65 cpu;
 #define PROGRAM(a) (cpu.far[RT_RUNS_IN * 8192 + (a) - 0x2000])
+static int large;                       /* 1: it is a K2 with the core Core2x, so with 2 MB */
+void pascal_large(int yes) { large = yes; }
 static int stray;                       /* code was put where none belongs */
 
 u8 src_line(char* to) {
@@ -266,7 +268,10 @@ int pascal(const char* text, const char* keys, char* out, int most, uint64_t cyc
 	h += RT_FAR_END - 0x2000;
 	memcpy(cpu.far + RT_G_BLOCK * 8192 + 0x1000, run_time + h, RT_GFX_END - 0x3000);
 	h += RT_GFX_END - 0x3000;
-	memcpy(cpu.far + RT_L_BLOCK * 8192 + 0x1700, run_time + h, (size_t) (run_time_n - h));
+	memcpy(cpu.far + RT_L_BLOCK * 8192 + 0x1700, run_time + h, RT_LONG_END - 0x3700);
+	h += RT_LONG_END - 0x3700;
+	memcpy(cpu.far + RT_H_BLOCK * 8192, run_time + h, (size_t) (run_time_n - h));
+	cpu.mem[0xd6a7] = (u8) (large ? 0x91 : 0x11);
 	cpu.banks = 1;
 	for (h = 0; h < 5; h++) { cpu.mem[9 + h] = (uint8_t) (RT_RUNS_IN + h); }
 #define PUT(a, v) (cpu.mem[a] = (u8) (v), cpu.mem[(a) + 1] = (u8) ((v) >> 8))

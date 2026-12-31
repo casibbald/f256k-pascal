@@ -26,6 +26,35 @@ function box.area: integer; begin area := w * w end;
 procedure fail(const s: string); var e: error; begin e := error.create; e.text := s; raise e end;
 procedure show(s: shape); begin write('[', s.area, ' ', s.left, ' ', s.place, ']') end;
 end."""
+TEXTS="""unit book; interface
+type entry = record name: ansistring; words: array[1..3] of ansistring end;
+  note = class text: ansistring; constructor create(const s: ansistring); procedure more(const s: ansistring); virtual; end;
+var all: ansistring = 'all';
+procedure make(var e: entry; const s: ansistring; n: integer);
+procedure say(e: entry);
+procedure add(s: ansistring);
+procedure clear;
+procedure fail(n: integer; s: ansistring);
+function long(n: integer): ansistring;
+implementation
+var kept: array[0..3] of ansistring; i: integer;
+constructor note.create(const s: ansistring); begin text := s end;
+procedure note.more(const s: ansistring); begin text := text + s end;
+procedure make(var e: entry; const s: ansistring; n: integer); var k: integer; begin e.name := s; for k := 1 to 3 do e.words[k] := copy(s + '-word', k, n) end;
+procedure say(e: entry); begin write(e.name, ':', e.words[1], ',', e.words[2], ',', e.words[3], ' '); e.name := '' end;
+procedure add(s: ansistring); begin all := all + s; kept[length(all) and 3] := all end;
+procedure clear; begin all := ''; for i := 0 to 3 do kept[i] := all end;
+procedure fail(n: integer; s: ansistring); var t: entry; begin make(t, s + s, 5); if n = 0 then raise note.create(t.words[2]); fail(n - 1, t.name) end;
+function long(n: integer): ansistring; begin if n = 0 then exit('.'); long := 'x' + long(n - 1) end;
+end."""
+TEXTS_USER="""program p; uses book;
+var b, d: entry; c: array[1..2] of entry; n: note; i: integer; m: longint; t: ansistring;
+begin
+  m := bigavail; make(b, 'one', 3); c[2] := b; c[2].words[1] := c[2].words[1] + '+'; say(b); say(c[2]); add('x'); add('y'); write(all, ' ');
+  n := note.create('hello'); n.more('!'); write(n.text, ' '); n.free;
+  for i := 1 to 3 do try fail(i, b.name) except on e: note do t := t + e.text end;
+  write(t, length(long(40)), ' '); b := d; c[2] := d; t := ''; clear; write(m - bigavail)
+end."""
 SHAPE_USER="""program p; uses shapes;
 type my = class(shape) k: integer; function area: integer; override; procedure move(d: integer); override; end;
 function my.area: integer; begin area := -k end;
@@ -40,7 +69,8 @@ begin
   write(shapes.box.create(1, 1).x);
   fail('end')
 end."""
-CASES=[ # what it is, the program, its units, what we want: what it writes, or (the mistake, the line to look at in the program, the file, the line there)
+CASES=[ ('texts of any length',TEXTS_USER,{'book':TEXTS},'one:one,ne-,e-w one:one+,ne-,e-w allxy hello! neoneneoneneone41 -32'),
+ # what it is, the program, its units, what we want: what it writes, or (the mistake, the line to look at in the program, the file, the line there)
  ('a private name','program p; uses a;\nbegin write(hid) end.',{'a':B%('A','','var hid: integer;')},(41,2,'',0)),
  ("a unit's unit is not seen",'program p; uses a;\nbegin write(x) end.',{'a':B%('A','uses b;',''),'b':B%('B','var x: integer;','')},(41,2,'',0)),
  ('they need each other','program p;\nuses a;\nbegin end.',{'a':B%('A','\nuses b;',''),'b':B%('B','\n\nuses a;','')},(208,2,'b.pas',3)),

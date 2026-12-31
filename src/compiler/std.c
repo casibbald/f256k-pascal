@@ -9,7 +9,7 @@ static void changed(u8 n) {             /* a variable that gets another value */
 static void a_string(void) {            /* a string variable */
 	changed(41);
 	if (error) { return; }
-	if (cls(E.t) != K_STRING) { err(34); }
+	if (cls(E.t) != K_STRING && E.t != TY_ANSI) { err(34); }
 }
 static void comma(void) { need(T_COMMA, 3); }
 static void close(void) { need(T_RPAR, 5); }
@@ -88,6 +88,18 @@ static void out(u16 routine) {
 	jsr(routine);
 }
 static void letters_out(void);
+static void file_end(void);
+static void all_of_it(void) {           /* a text of any length, 255 letters at a time */
+	struct opnd l;
+	u16 top;
+	large_job(JOB_WRITE, 0, &l);
+	top = l.v;
+	out(RT_WSTR);
+	large_job(JOB_WRITE_ON, 0, &l);
+	file_end();
+	b3(0x4c, top);
+	patch(l.v, here);
+}
 static void item(void) {
 	struct opnd l;
 	u8 k, tmp, wide, word;
@@ -107,6 +119,13 @@ static void item(void) {
 	if (to_text == 1 && !is_number(E.t)) { err(26); return; }
 	if (k == K_ENUM || k == K_SET || k == K_PTR) { err(66); return; }
 	wide = tok == T_COLON;
+	if (k == K_ANSI) {
+		if (!wide) {
+			all_of_it();
+			return;
+		}
+		k = K_STRING;
+	}
 	if (tok == T_ASSIGN) { err(41); return; }       /* (":=" is read as a width and "=") */
 	if (k == K_STRING || k == K_ARRAY) {
 		string_address();
@@ -177,6 +196,7 @@ ENTRY void text_with_values(void) {
 		next();
 		expr();
 		if (letters(E.t) && tok != T_COLON) {
+			if (E.t == TY_ANSI) { string_address(); }
 			one_more();
 		} else if (!error) {
 			ready = 1;
@@ -271,7 +291,12 @@ static void read_items(u8 end) {
 			set(O_AX, TY_CHAR, 0);
 			store(&l);
 		} else {
-			if (k == K_STRING) {
+			if (k == K_ANSI) {
+				large_words(JOB_READ, 0, &l);
+				l.v = label();
+				if (got) { file_to(RT_INF); }
+				large_words(JOB_READ_ON, 0, &l);
+			} else if (k == K_STRING) {
 				address();
 				b2(0xa0, (u8) (types[E.t].hi));
 				b2(0x84, RT_L);
@@ -454,7 +479,7 @@ static const u8 own_n[] = { 0, 0, 0, 3, 5, 4, 5, 4, 4, 1, 1, 0, 0, 1, 1, 4 };
 /* ---- the built-in procedures ---- */
 ENTRY void standard(u8 which) {
 	struct opnd l, l2;
-	u8 k, tmp;
+	u8 k, tmp = 0;
 	u16 size, step;
 
 	if ((which >= P_GRAPHMODE && which <= P_HIDESPRITE) || which == P_LOADSPRITES) {
@@ -543,6 +568,10 @@ ENTRY void standard(u8 which) {
 		b1(1);
 		return;
 	case P_NOTYET: err(200); return;
+	case P_SETLENGTH:
+		need(T_LPAR, 4);
+		large_words_at(JOB_SETLENGTH, 0);
+		return;
 	case P_TAKEOVER:
 		need(T_LPAR, 4);
 		do_job(JOB_TAKEOVER);
@@ -572,6 +601,10 @@ ENTRY void standard(u8 which) {
 		comma();
 		a_string();
 		if (error) { return; }
+		if (E.t == TY_ANSI) {
+			large_job_at(JOB_TEXT_MADE, 0);
+			break;
+		}
 		k = (u8) (types[E.t].hi);
 		address();
 		ax_to(RT_R);
@@ -582,7 +615,7 @@ ENTRY void standard(u8 which) {
 	case P_VAL:
 		expr();
 		if (error) { return; }
-		if (cls(E.t) != K_STRING && cls(E.t) != K_CHAR) { err(33); return; }
+		if (cls(E.t) != K_STRING && cls(E.t) != K_CHAR && E.t != TY_ANSI) { err(33); return; }
 		string_address();
 		tmp = E.tmp;
 		push_ax(&l);
@@ -621,6 +654,10 @@ ENTRY void standard(u8 which) {
 		break;
 	case P_DELETE:
 		a_string();
+		if (E.t == TY_ANSI) {
+			large_words_at(JOB_DELETE, 0);
+			break;
+		}
 		address();
 		push_ax(&l);
 		comma();
@@ -636,13 +673,24 @@ ENTRY void standard(u8 which) {
 	case P_INSERT:
 		expr();
 		if (error) { return; }
-		if (cls(E.t) != K_STRING && cls(E.t) != K_CHAR) { err(33); return; }
-		string_address();
-		tmp = E.tmp;
-		push_ax(&l);
+		if (E.t == TY_ANSI) {
+			large_job(JOB_WAITS, 0, &l);
+		} else {
+			if (cls(E.t) != K_STRING && cls(E.t) != K_CHAR) { err(33); return; }
+			string_address();
+			tmp = E.tmp;
+			push_ax(&l);
+			l.t = TY_STR;
+			l.tmp = tmp;
+		}
 		comma();
 		a_string();
 		if (error) { return; }
+		if (E.t == TY_ANSI) {
+			large_words(JOB_INSERT, 0, &l);
+			break;
+		}
+		if (l.t == TY_ANSI) { err(34); }
 		k = (u8) (types[E.t].hi);
 		address();
 		push_ax(&l2);
@@ -676,6 +724,7 @@ ENTRY void standard(u8 which) {
 		if (which == P_NEW) {
 			ax_const(types[types[l.t].base].size);
 			jsr(RT_NEW);
+			if (large_used) { large_job_at(JOB_RECORD, types[l.t].base); }
 		} else {
 			jsr(RT_MARK);
 		}
@@ -716,6 +765,7 @@ ENTRY void standard(u8 which) {
 		size = types[types[E.t].base].size;
 		load();
 		if (which == P_DISPOSE) {
+			if (large_used) { large_job_at(JOB_RECORD + 1, types[E.t].base); }
 			const_to(RT_R, size);
 			jsr(RT_DISPOSE);
 		} else {

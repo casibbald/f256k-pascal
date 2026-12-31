@@ -72,7 +72,11 @@ freeobj: cpx #0                         ; the object AX, if it is one: its destr
         jsr vcall
         plx
         pla
-        sta P1
+        ldy heap_on
+        beq @a
+        ldy #H_OBJ
+        jsr big
+@a:     sta P1
         stx P1+1
         pha
         lda (P1)
@@ -121,8 +125,8 @@ isobj:  cpx #0                          ; is AX an object of the class whose tab
         rts
 
 ; ---- try ----
-; Each try puts a frame on the stack:  the one before (2), where to go on (2), the 65C02's stack, SPILL (2), the block at $A000, DISP
-FRAME   = 24
+; Each try puts a frame on the stack:  the one before (2), where to go on (2), the 65C02's stack, SPILL (2), the block at $A000, DISP, notes (2)
+FRAME   = 26
 handler: .word 0                        ; the innermost one
 excobj: .word 0                         ; what was raised, 0: a mistake of the run-time
 excode: .byte 0                         ; and its number
@@ -160,6 +164,12 @@ tryin:  sta W                           ; AX: where to go on
         inx
         cpx #16
         bne @b
+        iny
+        lda notes
+        sta (SP),y
+        iny
+        lda notes+1
+        sta (SP),y
         lda SP
         sta handler
         ldx SP+1
@@ -228,7 +238,18 @@ spilled: lda handler                    ; as long as parts of the 65C02's stack 
         inx
         cpx #16
         bne @d
-        ldy #3
+        lda heap_on                     ; the texts of the procedures that end here
+        beq @e
+        iny
+        lda (SP),y
+        pha
+        iny
+        lda (SP),y
+        tax
+        pla
+        ldy #H_UNWIND
+        jsr big
+@e:     ldy #3
         lda (SP),y
         tax
         dey

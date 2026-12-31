@@ -397,7 +397,9 @@ static void stack_top(void) {           /* AX: the string on top */
 }
 void string_address(void) {
 	u8 k = cls(E.t), i, n;
-	if (E.k == O_TEXT) {
+	if (E.t == TY_ANSI) {
+		large_job_at(JOB_SHORTER, 0);
+	} else if (E.k == O_TEXT) {
 		jsr(RT_LITERAL);
 		n = tstr[0];
 		b1(n);
@@ -494,6 +496,7 @@ static void store_(struct opnd* l) {
 	u8 k = t->kind, zp, c;
 	u16 v = l->v, n;
 
+	if (large_used && large_job(JOB_STORE, 0, l)) { return; }
 	if (k == K_STRING) {
 		string_address();
 		drop(E.tmp);
@@ -645,4 +648,5 @@ void hidden(struct opnd* v, u8 t) {
 	v->lev = level;
 	v->tmp = 0;
 	v->v = room_for(types[t].size);
+	if (large_used) { table_job(JOB_NOTE, 1, v); }
 }

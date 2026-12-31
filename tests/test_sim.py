@@ -2,7 +2,7 @@
 import ctypes,random,sys,os,subprocess
 from py65.devices.mpu65c02 import MPU
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'); so=R+'/build/sim65.so'
-class Sim(ctypes.Structure): _fields_=[('mem',ctypes.c_uint8*65536),('pc',ctypes.c_uint16),('a',ctypes.c_uint8),('x',ctypes.c_uint8),('y',ctypes.c_uint8),('s',ctypes.c_uint8),('p',ctypes.c_uint8),('cycles',ctypes.c_uint64),('hook',ctypes.c_uint8*65536),('bad',ctypes.c_int),('banks',ctypes.c_int),('low',ctypes.c_uint8),('far',ctypes.c_uint8*(64*8192))]
+class Sim(ctypes.Structure): _fields_=[('mem',ctypes.c_uint8*65536),('pc',ctypes.c_uint16),('a',ctypes.c_uint8),('x',ctypes.c_uint8),('y',ctypes.c_uint8),('s',ctypes.c_uint8),('p',ctypes.c_uint8),('cycles',ctypes.c_uint64),('hook',ctypes.c_uint8*65536),('bad',ctypes.c_int),('banks',ctypes.c_int),('low',ctypes.c_uint8),('far',ctypes.c_uint8*(256*8192))]
 def lib():
     if not os.path.exists(so) or os.path.getmtime(so)<os.path.getmtime(R+'/tests/sim65.c'): os.makedirs(R+'/build',exist_ok=True); subprocess.check_call(['cc','-O2','-shared','-fPIC','-o',so,R+'/tests/sim65.c'])
     L=ctypes.CDLL(so); L.sim_run.argtypes=[ctypes.POINTER(Sim),ctypes.c_uint64]; return L

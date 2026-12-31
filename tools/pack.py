@@ -3,7 +3,7 @@
 The compiler goes to blocks 40 to 42, its parts that take turns to 43 and 52 on, src/run/far.s to block 55, the words it knows to block 59: see src/run/k2.s.  A piece that begins below
 $8000 and goes on above it is cut there, because the K2's loader would lose the rest."""
 import re,sys
-WORDS=59; PARTS=(43,52,53,54,51,61,60,59)      # as in src/k2/share.h
+WORDS=59; PARTS=(43,52,53,54,51,61,60,59,58,50)      # as in src/k2/share.h
 def pgz(p):
     d=open(p,'rb').read(); i=1
     while i<len(d):
@@ -16,8 +16,10 @@ def compiler_at(p):
         if to==54*8192 and len(b)>0x1820: yield to,b[:0x1000]; yield to+0x1820,b[0x1820:]          # between them is src/run/gfx.s
         else: yield to,b
 def pieces(run,head):
-    """the run-time: what is always there; far.s in its block; gfx.s in the upper half of its own; long.s in the last quarter of its"""
-    at={k:int(v,16) for k,v in re.findall(r'#define RT_(\w+) (0x\w+)',open(head).read())}; assert at['START']==0x280; r=open(run,'rb').read(); a=at['LOW_END']-0x280; b=a+at['FAR_END']-0x2000; c=b+at['GFX_END']-0x3000; assert c+at['LONG_END']-0x3700==len(r); return [(0x280,r[:a]),(at['FARS']*8192,r[a:b]),(at['G_BLOCK']*8192+0x1000,r[b:c]),(at['L_BLOCK']*8192+0x1700,r[c:])]
+    """the run-time: what is always there; far.s in its block; gfx.s in the upper half of its own; long.s in the last quarter of its; heap.s"""
+    at={k:int(v,16) for k,v in re.findall(r'#define RT_(\w+) (0x\w+)',open(head).read())}; assert at['START']==0x280; r=open(run,'rb').read(); a=at['LOW_END']-0x280; o=[(0x280,r[:a])]
+    for block,at_,end in (('FARS',0x2000,'FAR_END'),('G_BLOCK',0x3000,'GFX_END'),('L_BLOCK',0x3700,'LONG_END'),('H_BLOCK',0x2000,'HEAP_END')): n=at[end]-at_; o.append((at[block]*8192+at_-0x2000,r[a:a+n])); a+=n
+    assert a==len(r); return o
 def main(a):
     shell,run,head,compiler,words,out=sys.argv[1:]
     parts=[]; go=0

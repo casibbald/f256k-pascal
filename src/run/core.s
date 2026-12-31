@@ -59,7 +59,7 @@ rt_error_block: .byte 0         ; and the block it is in, 0: not in one of these
 rt_far_low:     .byte 38        ; code of units, seen at $A000 while it runs: in the blocks from here to 37,
 rt_far_pic:     .byte 0         ; and in so many from 16 on
         .export far,iores,boot,rt_main,rt_codeend,rt_data,rt_top,rt_error_code,rt_error_io,rt_error_at,rt_error_block,rt_far_low,rt_far_pic,farcall,CODE,SP,HEAP,DISP,P1,P2,R,L,LH,T,TICK,OUTSTR,STOPPED
-        .export run,halt,poll,enter,leave,leavestr,mul,div,mod,udiv,umod,shl,shr,index,indexb,openix,addhw,err90,rterror,range,new,dispose,mark,release,memavail
+        .export room,big,run,halt,poll,enter,leave,leavestr,mul,div,mod,udiv,umod,shl,shr,index,indexb,openix,addhw,err90,rterror,range,new,dispose,mark,release,memavail
         .export random,frandom,randomize,fillchar,move,pushval,copy,negate,push1,push2,swapr,far,lld,lst,lpush,i2lpush,u2lpush,i2l,u2l,lbin,qmul,qdiv,forup,fordown,uforup,ufordown,locadr,put1,put2,putr,count,inc1,inc2,dec1,dec2
 
 run:    ldx #$F7
@@ -93,6 +93,9 @@ run:    ldx #$F7
         stz FREE+1
         stz STOPPED
         stz deep
+        stz heap_on
+        stz notes
+        stz notes+1
         stz rt_error_code
         stz rt_error_io
         stz handler
@@ -318,6 +321,8 @@ L_MIX = $80+$78
 L_QDIV8 = $80+$7A
 L_INSLINE = $80+$7C
 L_DELLINE = $80+$7E
+big:    sty HJOB                        ; the large heap: heap.s, Y says what of it
+        ldy #$64
 far:    sta @a+1
         tya
         and #$7F
@@ -325,8 +330,11 @@ far:    sta @a+1
         stx @x+1
         lda SLOT1
         pha
-        lda #FARS
+        lda #H_BLOCK
         ldx #$20
+        cpy #$64
+        beq @f
+        lda #FARS
         cpy #$80
         bcc @f
         lda #G_BLOCK
@@ -354,6 +362,8 @@ far:    sta @a+1
         rts
 @go:    jmp ($2000)
 deep:   .byte 0
+heap_on: .byte 0
+notes:  .word 0                         ; the innermost procedure that has texts: heap.s
 
 ; What stands for a procedure in another block:  jsr farcall  .byte the block  .word where in it.  It gets A and X and gives them back.
 farcall: ply

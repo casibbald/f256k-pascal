@@ -10,10 +10,16 @@ static u8 pending;                      /* pointers to types that are not known 
 u8 open_forwards;
 static u8 type_spec(void);
 static void method_heading(u8 owner);
+u8 variant;
 u8 class_waits;                  /* what was read is class; and nothing more: the rest comes later in the same list */
 static struct sym* naming;               /* the name whose type is being read, 0: it has none */
 static void block(struct sym* self);
 
+static void tell(u8 job, u8 x, u8 t, u16 at) {  /* large.c: something that may have ansistrings in it */
+	if (!large_used) { return; }
+	set(O_GLOB, t, at);
+	table_job_at(job, x);
+}
 static u8 ordinal(u8 t) { return cls(t) >= K_INT && cls(t) <= K_ENUM; }
 
 /* ---- types ---- */
@@ -70,6 +76,7 @@ ENTRY u16 class_fields_(u8 owner, u16 at) {   /* the size so far; also what a va
 		while (n) {
 			s->type = t;
 			s->val = at;
+			tell(JOB_FIELD, owner, t, at);
 			at += types[t].size;
 			s = follow(s);
 			n--;
@@ -110,7 +117,9 @@ ENTRY u16 class_fields_(u8 owner, u16 at) {   /* the size so far; also what a va
 		}
 		need(T_COLON, 2);
 		need(T_LPAR, 4);
+		variant++;
 		part = class_fields_(owner, at);
+		variant--;
 		if (part > most) { most = part; }
 		need(T_RPAR, 5);
 		if (tok != T_SEMI) { break; }
@@ -238,7 +247,7 @@ static u8 type_spec(void) {
 			next();
 			k = type_spec();
 			if (error) { return 0; }
-			if (cls(k) == K_FILE) { err(68); return 0; }
+			if (cls(k) == K_FILE || (large_used && table_job_at(JOB_HAS, k))) { err(68); return 0; }
 			lo = (i16) (types[k].size);
 		}
 		return new_type(K_FILE, k, FILE_SIZE, lo, 0);
@@ -478,7 +487,6 @@ static void value(struct sym* s, u8 t, u8 here_) {
 
 static void group_of(u8 here_) {        /* some names, and what they are;  here_: among the statements */
 	struct sym* s;
-	struct sym* o;
 	u8 n, t;
 	n = name_list(0, S_VAR, &s);
 	if (tok == T_ASSIGN && !error) {
@@ -495,30 +503,15 @@ static void group_of(u8 here_) {        /* some names, and what they are;  here_
 		return;
 	}
 	if (tok == T_ABSOLUTE) {        /* in the place of another one */
-		next();
 		if (n != 1) { err(75); return; }
-		if (tok == T_INT) {
-			s->type = t;
-			s->val = (u16) tval;
-			s->flag = F_STATIC;
-			next();
-			return;
-		}
-		if (tok != T_ID) { err(75); return; }
-		o = find(0);
-		if (!o) { err(41); return; }
-		if (o->kind != S_VAR && o->kind != S_REF) { err(75); return; }
-		s->type = t;
-		s->kind = o->kind;
-		s->val = o->val;
-		s->flag = o->flag;
-		if (o->lev == 1) { s->flag = F_STATIC; } else if (o->lev != level) { err(75); }
-		next();
-		n = 0;
+		job_sym = s;
+		absolute(t);
+		return;
 	}
 	while (n) {
 		s->type = t;
 		s->val = room_for(types[t].size);
+		tell(JOB_NOTE, 0, t, s->val);
 		s = follow(s);
 		n--;
 	}
@@ -592,7 +585,7 @@ static void procedure(struct sym* outer, u8 is_function) {
 	struct sym* q;
 	u16 mark, outer_locals = local_n, outer_exits = exits, outer_first = first_value, outer_last = last_value;
 	struct sym* outer_function = in_function;
-	u8 types_before, n, i, outer_labels = open_labels, outer_forwards = open_forwards, keep, k, owner = 0, outer_self = self_t, outer_lev = self_lev;
+	u8 types_before, n, outer_labels = open_labels, outer_forwards = open_forwards, keep, k, owner = 0, outer_self = self_t, outer_lev = self_lev;
 	struct sym* outer_method = self_method;
 
 	if (outer) {                            /* its own body comes later: until then a jump stands for it */
@@ -660,14 +653,7 @@ static void procedure(struct sym* outer, u8 is_function) {
 			n = 0;
 		} else {
 			n = self->n;
-			while (n) {
-				for (i = 0; i != p->len; i++) { tname[i] = p->name[i]; }
-				tname_len = p->len;
-				params_size = (u16) (p->val + place_of(p->kind, p->type));
-				add(0, p->kind, p->type, p->val);
-				p = follow(p);
-				n--;
-			}
+			names_again(p, n);
 		}
 		n = 0;
 	} else {
@@ -820,27 +806,28 @@ static void block(struct sym* self) {
 	chain_here(exits);
 	if (!self) {
 		b3(0x4c, RT_HALT);
+		if (large_used) { table_job_at(JOB_PROGRAM_ENDS, 0); }
 		return;
 	}
-	patch(size_at, (u16) (local_n - params));
 	calls_begin();
+	k = 0;
 	self->flag &= (u8) ~F_OPEN;
 	if (self->type) {
 		k = cls(self->type);
-		if (k == K_STRING) {
-			jsr(RT_LEAVESTR);
-			b1(f);
-			w2(params);
-			w2(self->ext);
-			return;
-		}
 		set(O_LOC, self->type, self->ext);
 		E.lev = level;
-		if (k == K_ARRAY || k == K_RECORD || k == K_SET) { address(); } else { load(); }
+		if (k == K_ARRAY || k == K_RECORD || k == K_SET) { address(); } else if (k != K_STRING) { load(); }
 	}
-	jsr(RT_LEAVE);
+	job_sym = self;
+	if (large_used) { table_job_at(JOB_LEAVES, 0); }
+	jsr(k == K_STRING ? RT_LEAVESTR : RT_LEAVE);
 	b1(f);
 	w2(params);
+	if (k == K_STRING) { w2(self->ext); }
+	patch(size_at, (u16) (local_n - params));
+	job_sym = self;
+	E.v = size_at;
+	if (large_used) { table_job_at(JOB_ENDED, 0); }
 }
 
 u8 compile(u16 first, u16 stop) {

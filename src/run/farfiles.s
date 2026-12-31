@@ -863,27 +863,22 @@ x_save: jsr ours
         lda #$02
         ldy #$80
         jsr @piece0
-        lda #<(far_end-$2000)           ; this block
+        ldx #12                         ; and its other blocks
+@q:     lda @rest,x
         sta L
-        lda #>(far_end-$2000)
+        lda @rest+1,x
         sta L+1
-        ldx #FARS
-        ldy #0
+        ldy @rest+3,x
+        phx
+        lda @rest+2,x
+        tax
         jsr @piece
-        lda #<(gfx_end-$3000)
-        sta L
-        lda #>(gfx_end-$3000)
-        sta L+1
-        ldx #G_BLOCK
-        ldy #$10
-        jsr @piece
-        lda #<(long_end-$3700)
-        sta L
-        lda #>(long_end-$3700)
-        sta L+1
-        ldx #L_BLOCK
-        ldy #$17
-        jsr @piece
+        plx
+        dex
+        dex
+        dex
+        dex
+        bpl @q
         sec                             ; the program
         lda rt_codeend
         sta L
@@ -935,6 +930,14 @@ x_save: jsr ours
         plx
         inx
         rts
+@rest:  .word far_end-$2000
+        .byte FARS,0
+        .word gfx_end-$3000
+        .byte G_BLOCK,$10
+        .word long_end-$3700
+        .byte L_BLOCK,$17
+        .word heap_end-$2000
+        .byte H_BLOCK,0
 ; L bytes of block X, from Y * 256 in it on
 @piece: stz FQ
         stx SLOT5
@@ -1038,11 +1041,11 @@ x_after: lda #<k_event
         cmp #$C0                        ; it was stopped
         beq @leave
         pha
-        lda #1
-        sta k_column
+        ldx #1
+        stx k_column
         lda wlast
         sta k_row
-        ldx #0
+        dex
 @a:     lda @text,x
         beq @n
         phx

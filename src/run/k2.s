@@ -20,6 +20,7 @@ CURSOR  = $D010
 RUNS_IN = 11                    ; blocks, as in src/k2/share.h
 FARS    = 55
 G_BLOCK = 54                    ; its upper half: gfx.s
+H_BLOCK = 58                    ; heap.s
 L_BLOCK = 51                    ; its last quarter: long.s
 COMPILER = 40
 NAMES   = 46

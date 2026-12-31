@@ -25,6 +25,11 @@ def main():
     deep('through a variable',lambda n:d+'i := '+"v.g('a',\n"*n+'i'+')'*n+' end.')
     deep('methods',lambda n:d+'i := '+"v.m('a',\n"*n+'i'+')'*n+' end.')
     deep('values in a text',lambda n:d+'begin\n'*n+"i := v.m('{abs(abs(i)):4}{abs(abs(abs(i)))}', 1)"+'\nend'*n+' end.')
+    e='var a, b: ansistring; i: integer; c: char; function f(x: ansistring; y: char): ansistring; begin f := x end; begin\n'
+    deep('copies',lambda n:e+'a := '+'copy(b + '*n+'a'+', 1, 2)'*n+' end.')
+    deep('functions of texts',lambda n:e+'a := '+'b + f(\'x\' + '*n+'a'+',\nc)'*n+' end.')
+    deep('letters of texts',lambda n:e+'i := '+'ord(a['*n+'i'+'])\n'*n+' end.')
+    deep('places in texts',lambda n:e+'begin\n'*n+'i := '+'pos(a, copy(a, '*n+'i'+', 2))\n'*n+' end'*n+' end.')
     print('its other stack: at most',most,'of',stack[1]-stack[0],'bytes')
     assert worst>=0x10 and most<stack[1]-stack[0]-200,'too deep'
 if __name__=='__main__': main()

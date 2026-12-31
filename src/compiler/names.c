@@ -46,14 +46,12 @@ static u8 same(struct sym* s) {
 /* What is there from the beginning.  tools/make_words.py makes the table: for each row where it begins (two bytes), and where the last one ends;
  * then the words: what it is * 16 + how many letters, a number, the letters. */
 #ifdef FAR_WORDS                                /* on the K2 it lies in a block of its own */
-const u8* words_in(void);
-void words_out(void);
 #else
 const u8 words[] = {
 #include "words.h"
 };
 const u16 words_size = sizeof(words);
-#define words_in() words
+const u8* words_in(void) { return words; }
 void words_out(void) { }
 static u8 store[2][8192];
 u8* store_in(u8 row) { return store[row >> 4]; }
@@ -62,7 +60,7 @@ u8* store_in(u8 row) { return store[row >> 4]; }
 static struct sym known_ones[4];        /* the last ones of them that were asked for: whoever goes on reading words must not keep one */
 u8 known_n;
 
-static struct sym* another_known(u8 unit) {
+struct sym* another_known(u8 unit) {
 	struct sym* s;
 	known_n = (u8) ((known_n + 1) & 3);
 	s = &known_ones[known_n];
@@ -132,49 +130,6 @@ static struct sym* store_find(u8 owner) {
 		}
 	}
 	words_out();
-	return s;
-}
-
-static struct sym* from_beginning(void) {
-	const u8* w = words_in();
-	const u8* p;
-	const u8* end;
-	u8 r = row(), c, v, n, i;
-	struct sym* s;
-	r = (u8) (r << 1);
-	p = w + (u16) (w[r] | (u16) w[(u8) (r + 1)] << 8);
-	end = w + (u16) (w[(u8) (r + 2)] | (u16) w[(u8) (r + 3)] << 8);
-	for (;;) {
-		if (p == end) { words_out(); return 0; }
-		c = p[0];
-		n = c & 15;
-		if (n == tname_len) {
-			i = 0;
-			while (i != n && p[(u8) (i + 2)] == (u8) tname[i]) { i++; }
-			if (i == n) { break; }
-		}
-		p += (u8) (n + 2);
-	}
-	v = p[1];
-	words_out();
-	s = another_known(255);
-	i = S_CONST;
-	switch (c >> 4) {
-	case 0: i = S_KEY; s->type = v; break;
-	case 1: i = S_TYPE; s->type = v; break;
-	case 2: i = S_STD; s->val = v; break;
-	case 3: i = S_DEV; s->val = v; break;
-	case 4: s->type = TY_BOOL; s->val = v; break;
-	case 5: s->type = TY_INT; s->val = 32767; break;
-	case 6: s->type = TY_INT; s->val = v; break;
-	case 7: i = S_WORD; s->val = v; break;
-	default:
-		i = S_VAR;
-		s->type = TY_MEM;
-		s->val = 0x8000;
-		s->flag = F_STATIC;
-	}
-	s->kind = i;
 	return s;
 }
 

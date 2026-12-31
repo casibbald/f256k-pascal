@@ -98,6 +98,7 @@ static void argument(u8 kind, u8 t) {
 	value_for(t);
 	settled();
 	if (error) { return; }
+	if (large_used && large_job_at(JOB_GIVEN, t)) { return; }
 	if (k == K_STRING) {
 		string_address();
 		drop(E.tmp);
@@ -140,11 +141,11 @@ static void arguments(struct heading* h) {
 	}
 	need(T_LPAR, 4);
 	for (;;) {
-		deeper(6);
+		deeper(12);
 		param(h);
 		so_far += place_of(p_kind, p_type);
 		argument(p_kind, p_type);
-		deep -= 6;
+		deep -= 12;
 		if (error) { return; }
 		n--;
 		if (!n) { break; }
@@ -178,6 +179,7 @@ ENTRY void given_back_(u8 t) {
 		return;
 	}
 	set(k == K_REAL || k >= K_LONG ? O_FAC : k == K_STRING ? O_STK : O_AX, k == K_STRING ? TY_STR : t, 0);
+	if (k == K_ANSI) { E.tmp = 1; }
 }
 ENTRY void call_(struct sym* s) {
 	struct heading h;

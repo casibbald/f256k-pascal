@@ -2,12 +2,23 @@
 enum { C = 1, Z = 2, I = 4, D = 8, B = 16, V = 64, N = 128 };
 
 static uint8_t* place(sim65* m, uint16_t a) {
-	return m->banks && a >= 0x2000 && a < 0xc000 ? &m->far[(m->mem[8 + (a >> 13)] & 63) << 13 | (a & 0x1fff)] : &m->mem[a];
+	uint8_t b;
+	if (!m->banks || a < 0x2000 || a >= 0xc000) { return &m->mem[a]; }
+	b = m->mem[8 + (a >> 13)] & 63;
+	return b ? &m->far[b << 13 | (a & 0x1fff)] : &m->mem[a & 0x1fff];     /* (block 0 is what lies at the beginning) */
 }
 static uint8_t rd(sim65* m, uint16_t a) { return *place(m, a); }
 static uint32_t w(sim65* m, uint16_t a) { return *place(m, a) | (uint32_t) *place(m, (uint16_t) (a + 1)) << 8; }
+static uint8_t* flat(sim65* m, uint32_t a) { return a < 0x2000 ? &m->mem[a] : &m->far[a & 0x1fffff]; }
+static void dma(sim65* m) {             /* from $DF04 to $DF08, $DF0C bytes.  Without a Core2x, which $D6A7 tells, there are 512 KB */
+	uint32_t s = w(m, 0xdf04) | (uint32_t) rd(m, 0xdf06) << 16, d = w(m, 0xdf08) | (uint32_t) rd(m, 0xdf0a) << 16, n = w(m, 0xdf0c) | (uint32_t) rd(m, 0xdf0e) << 16;
+	if (((s + n) | (d + n)) > (rd(m, 0xd6a7) & 128 ? 0x200000u : 0x80000u) || !n) { m->bad = 3; return; }
+	m->cycles += n;
+	while (n--) { *flat(m, d++) = *flat(m, s++); }
+}
 static void wr(sim65* m, uint16_t a, uint8_t v) {
 	*place(m, a) = v;
+	if (a == 0xdf00 && v == 0x81 && !m->mem[1]) { dma(m); }
 	if (a >= 0xde00 && a < 0xde08) {        /* the multiplier and the divider */
 		uint32_t p = w(m, 0xde00) * w(m, 0xde02), d = w(m, 0xde04), n = w(m, 0xde06), q = d ? n / d : 0xffff, r = d ? n % d : n;
 		int i;

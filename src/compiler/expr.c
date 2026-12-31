@@ -21,6 +21,9 @@ static struct sym result;               /* Result, as a variable */
 u8 self_t, self_lev, direct, starts_here;
 struct sym* self_method;
 struct sym* job_sym;
+struct opnd* job_l;
+u8 large_used;
+u16 table_at;
 static struct opnd had_sign;             /* stands for a left side that is not there */
 struct sym* find_member(u8 owner) {
 	struct sym* s;
@@ -149,6 +152,10 @@ static void parts(u8 fixed, u8 was) {        /* [..], .name and ^ behind a varia
 			next();
 			index_into(0, t->hi, 1, TY_CHAR);
 			need(T_RBRA, 9);
+		} else if (tok == T_LBRA && k == K_ANSI) {      /* a letter, which may get another value here */
+			large_words_at(JOB_LETTER, fixed);
+			was = 1;
+			fixed = 1;
 		} else if (tok == T_LBRA && k == K_PTR) {       /* p[i]: so many further on */
 			further();
 			fixed = 0;
@@ -228,7 +235,7 @@ u8 open_array(u8 t) { return cls(t) == K_ARRAY && !types[t].size; }
 u8 letters(u8 t) {               /* a string, or what can pass for one */
 	u8 k = cls(t);
 	if (open_array(t)) { return 0; }
-	if (k == K_STRING || k == K_CHAR) { return 1; }
+	if (k == K_STRING || k == K_CHAR || k == K_ANSI) { return 1; }
 	return k == K_ARRAY && cls(types[t].base) == K_CHAR;
 }
 u8 a_heading(u8 t) { return cls(t) == K_PTR && types[t].lo == 1; }
@@ -248,12 +255,6 @@ u16 table_of(u8 t) {
 u8 gives_back(u8 t) {
 	i16 v = types[t].hi;
 	return (u8) v;
-}
-u8 pointers_fit(u8 t) {
-	if (E.t == t || E.t == TY_NIL || t == TY_NIL) { return 1; }
-	if (is_class(t) && is_class(E.t)) { return class_fits(t, E.t); }        /* what descends from it will do */
-	if (!a_heading(t) || !a_heading(E.t)) { return 0; }
-	return same_heading(t, E.t);
 }
 void value_for(u8 t) {
 	if (a_heading(t)) { a_procedure(t); return; }
@@ -279,46 +280,19 @@ void condition(void) {
 }
 
 /* ---- two operands ---- */
-static u8 whole_thing(u8 t) {           /* an array or a record */
+u8 whole_thing(u8 t) {           /* an array or a record */
 	u8 k = cls(t);
 	return (k == K_ARRAY || k == K_RECORD) && !letters(t);
 }
 static void joined(u8 op, struct opnd* l) {
-	if (whole_thing(l->t) || whole_thing(E.t)) {
+	if (l->t == TY_ANSI || E.t == TY_ANSI) {
+		large_job(JOB_JOINED, op, l);
+	} else if (whole_thing(l->t) || whole_thing(E.t)) {
 		own_operator(op, l);
 	} else if (op >= T_EQ && op <= T_LE) {
 		compare(op, l);
 	} else { binary(op, l); }
 }
-static void aside(struct opnd* l) {     /* the left one waits */
-	u8 k = cls(E.t);
-	copy_opnd(l, &E);
-	if (letters(E.t) && k != K_CHAR) {
-		string_address();
-		l->tmp = E.tmp;
-		push_ax(l);
-		l->t = TY_STR;
-		return;
-	}
-	if (whole_thing(E.t)) {                 /* (an operator of one's own: own.c) */
-		keep_address(l);
-		return;
-	}
-	if (E.k == O_CONST && k < K_LONG) { return; }
-	if (E.k == O_FAC && here == x_at && x_n == 9) { l->tmp = 9; }   /* a real just as it stands in the program: wide.c */
-	load();
-	if (k == K_REAL || k >= K_LONG) {
-		jsr(k == K_REAL ? RT_FPUSH : RT_LPUSH);
-		l->k = O_STK;
-		l->v = here;
-	} else if (k == K_SET) {
-		l->k = O_STK;
-		if (E.t != TY_SET) { l->lev = host(types[E.t].base); }
-	} else {
-		push_ax(l);
-	}
-}
-
 u8 unsigned_;                    /* one of the two is a word, so both are taken as from 0 to 65535 */
 void one_unsigned(struct opnd* l) { unsigned_ = l->t == TY_WORD || E.t == TY_WORD; }
 
@@ -336,7 +310,7 @@ void real_both(struct opnd* l) { /* the left one on the program's stack, the rig
 
 void apply(u8 op) {
 	struct opnd l;
-	if (op == T_PLUS && letters(E.t)) {
+	if (op == T_PLUS && letters(E.t) && E.t != TY_ANSI) {
 		first_string();
 		expr();
 		if (!error) { one_more(); }
@@ -608,6 +582,7 @@ static void term(void) {
 
 /* a string for what comes behind it: onto the stack */
 void first_string(void) {
+	if (E.k == O_STK) { return; }
 	if (cls(E.t) == K_CHAR) {
 		load();
 		jsr(RT_SCHR);
@@ -618,6 +593,10 @@ void first_string(void) {
 	set(O_STK, TY_STR, 0);
 }
 void one_more(void) {
+	if (E.t == TY_ANSI) {
+		large_job_at(JOB_BEHIND, 0);
+		return;
+	}
 	if (!letters(E.t)) { err(44); return; }
 	if (cls(E.t) == K_CHAR) {
 		load();
@@ -635,7 +614,7 @@ static void simple(void) {
 	term();
 	while (tok == T_PLUS || tok == T_MINUS || tok == T_OR || tok == T_XOR) {
 		op = tok;
-		if (op == T_PLUS && letters(E.t)) {
+		if (op == T_PLUS && letters(E.t) && E.t != TY_ANSI) {
 			first_string();
 			next();
 			term();

@@ -20,7 +20,7 @@ class Run:
         m=s.m; m.s=0xF0; m.mem[0x1F1]=(s.end-1)&255; m.mem[0x1F2]=(s.end-1)>>8; m.a=ax&255; m.x=ax>>8&255; m.pc=s.at[name]; m.p=0x30; c=m.cycles; s.out=bytearray()
         for k,v in zp.items(): s.word(s.at[k],v)
         while True:
-            h=s.L.sim_run(ctypes.byref(m),3000000)
+            h=s.L.sim_run(ctypes.byref(m),60000000)
             if h==3: s.out.append(m.a); m.pc=m.mem[0x101+m.s]+m.mem[0x102+m.s]*256+1; m.s+=2; continue
             break
         s.cycles=m.cycles-c

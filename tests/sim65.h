@@ -11,7 +11,7 @@ typedef struct {
 	int bad;                                /* it met something that is no instruction */
 	int banks;                              /* 1: $2000 to $BFFF are blocks of far[], as $0009 to $000D say; else it is all in mem[] */
 	uint8_t low;                            /* the deepest that the stack has been */
-	uint8_t far[64 * 8192];
+	uint8_t far[256 * 8192];                /* all 2 MB;  the program's blocks reach the first quarter, the DMA all of it */
 } sim65;
 void sim_step(sim65* m);
 int sim_run(sim65* m, uint64_t most);           /* until a hook (its number), or 0 when it takes too long, or -1 */

@@ -61,7 +61,7 @@ struct sym {
 #define PROP_NO_WRITE   8
 
 /* ---- types ---- */
-enum { K_NONE, K_INT, K_CHAR, K_BOOL, K_ENUM, K_REAL, K_STRING, K_ARRAY, K_RECORD, K_SET, K_PTR, K_FILE,
+enum { K_NONE, K_INT, K_CHAR, K_BOOL, K_ENUM, K_REAL, K_STRING, K_ARRAY, K_RECORD, K_SET, K_PTR, K_FILE, K_ANSI,
 	K_Q8, K_LONG, K_Q12 };                  /* fixed point in two bytes;  whole, and fixed point, in four: like a real they are "in hand" (O_FAC) or on the stack (O_STK) */
 struct type {
 	u8 kind;
@@ -70,7 +70,7 @@ struct type {
 	u16 size;               /* 0 for an array: open, a parameter;  behind its address stands its highest index */
 	i16 lo, hi;             /* the smallest and largest;  string: hi is its length */
 };
-enum { TY_NONE, TY_INT, TY_BYTE, TY_CHAR, TY_BOOL, TY_REAL, TY_STR, TY_NIL, TY_SET, TY_TEXT, TY_MEM, TY_WORD, TY_SHORT, TY_LONG, TY_CARD, TY_Q8, TY_Q12, TY_FIRST };
+enum { TY_NONE, TY_INT, TY_BYTE, TY_CHAR, TY_BOOL, TY_REAL, TY_STR, TY_NIL, TY_SET, TY_TEXT, TY_MEM, TY_WORD, TY_SHORT, TY_LONG, TY_CARD, TY_Q8, TY_Q12, TY_ANSI, TY_FIRST };
 
 /* ---- an operand ---- */
 enum {

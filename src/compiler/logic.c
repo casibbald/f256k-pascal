@@ -3,24 +3,6 @@
 #include "expr.h"
 #include "rare.h"
 
-static void check_range(u8 t) {
-	struct type* p = &types[t];
-	i16 lo = p->lo, hi = p->hi;
-	if (E.k == O_CONST && E.t == TY_WORD && t != TY_WORD && E.v > 32767) { err(56); return; }
-	if (!opt_range) { return; }
-	if (t == TY_WORD) {                     /* (the check is one with signs) */
-		if (types[E.t].lo >= 0 || E.k == O_CONST) { return; }
-		hi = 32767;
-	} else {
-		if (E.t == TY_WORD && lo < 0) { lo = 0; }
-		if (lo == -32767 - 1 && hi == 32767) { return; }
-	}
-	load();
-	jsr(RT_RANGE);
-	w2((u16) lo);
-	w2((u16) hi);
-}
-
 ENTRY void conform_(u8 t) {
 	u8 k = cls(t), e = cls(E.t), b;
 	if (error) { return; }
@@ -37,10 +19,11 @@ ENTRY void conform_(u8 t) {
 		convert(t, 0);
 		return;
 	case K_STRING:
+	case K_ANSI:
 		if (!letters(E.t)) { err(44); }
 		return;
 	case K_CHAR:
-		if (e == K_STRING) {
+		if (e == K_STRING || E.t == TY_ANSI) {
 			string_address();
 			drop(E.tmp);
 			jsr(RT_SCHR1);

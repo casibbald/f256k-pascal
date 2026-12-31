@@ -25,13 +25,16 @@ Forge's plan for its Pascal decides the main things: the language of Turbo Pasca
 | Its rest: `far.s` with the larger functions and the card, seen at `$2000` while it is called | 55 | 8 KB |
 | and `gfx.s` with pictures and sprites, at `$3000` | 54, upper half | 2 KB |
 | and `long.s` with numbers of four bytes and fixed point, at `$3700` | 51, the end | 2 KB |
+| and `heap.s` with the large heap and texts of any length, at `$2000` | 58, lower half | 4 KB |
+| The large heap: with the core Core2x | all above `$080000` | 1.5 MB |
+| and without it | 24 to 31, or 16 to 23 | 64 KB |
 | What one sees, in `pascal.pgz`: list, messages, the card | 1 to 5 | |
 | The program that runs: `$2000` to `$BFFF` | 11 to 15 | 40 KB |
 | More code of its units, if it does not fit there: seen at `$A000` while it runs | 16 to 31, then from 37 down behind the text | 128 KB and more |
 | Its picture and its sprites, or its files | 16 to 31, 46 | 136 KB |
 | The program's text, and included files behind it; with units, 38 and 39 have the names of those that are done | 32 to 39 | 64 KB |
 | The compiler: what is always there, with its variables and stack | 40 to 42 | 24 KB |
-| its parts that take turns at `$8000` | 43, 51 (the first three quarters), 52, 53, 54 (lower half, and the end, behind `gfx.s`), 59 (behind the words), 60, 61 | 58 KB |
+| its parts that take turns at `$8000` | 43, 50, 51 (the first three quarters), 52, 53, 54 (lower half, and the end, behind `gfx.s`), 58 (behind `heap.s`), 59 (behind the words), 60, 61 | 70 KB |
 | The words the compiler knows from the beginning | 59 | 2 KB |
 | Its names, about 330 of one's own, and 170 types | 46 | 8 KB |
 
@@ -43,7 +46,7 @@ A program's code begins at `$2000`, its global variables end at `$BFFF`. Between
 
 **Names.** The built-in words have a table of their own in block 59, sorted by a small sum of their letters, and are never copied. Each name in block 46 has the number of its unit. `find` looks at who may see it: `sees[]` has a bit for every unit that is just being read. When a unit is done, `to_store` in `unit.c` copies what is in its interface to blocks 38 and 39, 34 bytes for the lists and then name behind name, and everything of it is cut off in block 46. `find` looks there last, and what it finds comes back in a small buffer, as a built-in word does. So nobody may keep a `struct sym*` while more than one word is read.
 
-**The parts of the compiler.** `scan.c`, `names.c`, `gen.c` and `expr.c` are always there. `decl.c`, `stmt.c`, `std.c` with `rare.c`, `func.c` with `logic.c`, `calls.c` with `whole.c`, `wide.c` with `defines.c` and `typed.c`, `asm.c` with `class.c` and `value.c`, and `unit.c` with `own.c` lie at the same place in different blocks. `compiler.c` has the few calls that lead from one to another. As each of them takes room where everything is always there, `asm.c` and `class.c` have one for all, `object_job`; `tools/check_parts.py` looks after every build whether anybody goes another way. `tests/stack.py` measures how deep it all gets.
+**The parts of the compiler.** `scan.c`, `names.c`, `gen.c` and `expr.c` are always there. `decl.c`, `stmt.c`, `std.c`, `func.c` with `logic.c`, `calls.c` with `whole.c`, `wide.c` with `defines.c` and `typed.c`, `asm.c` with `class.c` and `value.c`, `unit.c` with `own.c`, `large.c`, and `little.c` with `rare.c` and `tables.c` lie at the same place in different blocks. `compiler.c` has the few calls that lead from one to another. As each of them takes room where everything is always there, `asm.c` and `class.c` have one for all, `object_job`; `tools/check_parts.py` looks after every build whether anybody goes another way. `tests/stack.py` measures how deep it all gets.
 
 **Parameters.** A `var` parameter is an address (`S_REF`), and so is a `const` one that is a text, an array or a record (`S_CREF`); other `const` ones are values (`S_CVAL`). `read_only` says of the variable read last whether it may be changed; a `^` ends that. A text that was only just worked out has no address, so `put_aside` in `calls.c` gives it a place among the variables of who calls, six at most, used again and again. An open array is a type with the size 0; behind its address on the stack stands its highest index, which `openix` in the run-time compares with.
 
@@ -54,6 +57,12 @@ A program's code begins at `$2000`, its global variables end at `$BFFF`. Between
 **Classes.** The variable is a pointer whose `lo` is 2, to a record of its own that nobody can name. That record has its ancestor in `base` and how many virtual methods there are in `lo`. An object begins with the address of its class's table: the ancestor's table, the size, then the methods, `destroy` the first (`src/run/objects.s`). The table is written where the class ends, and takes over the ancestor's entries; methods have stubs, so their addresses are known by then. `find_member` looks through the ancestors, so `with`, `Self` and a dot all see what is inherited. A property is a kind of name that leads to two others (`property_` in `calls.c`).
 
 **What a function gives back** when it is large lies in its own variables. `leave` keeps its address in AX, and the bytes are still there above the stack's pointer; the caller copies them before anything else is put on the stack (`given_back_`), or, when the statement ends right there, straight to where they belong. An operator is a procedure whose name is five signs nobody can write, with the numbers of the two types in it (`own.c`).
+
+**The large heap** (`src/run/heap.s`). A variable has two bytes: where the piece begins, divided by 32. So 65,536 of them reach all 2 MB, and 0 is an empty text. Pieces are 32, 64, 128 ... bytes long and begin at a multiple of their size, so the two halves of a larger one find each other again by one bit when both are free. Eight bytes stand before the letters: the size, how many variables have the piece, the length. What is above 512 KB no program can see, for the kernel's table does not lead there; the DMA copies it. Everything goes through one routine, `xfer`, so another way would change only that. Whether the DMA on a real Core2x wants to wait for the picture's edge, as the f256 library does, has to be tried there.
+
+**`ansistring`** is a type of its own, `K_ANSI`. `E.tmp` is 1 when the text in AX is in no variable: then whoever uses it lets it go. A left side that waits is counted once more, in case the right side changes the variable. `tables.c` notes which variables of a procedure have such texts in them, also within records and arrays. Only at the end of the procedure is it known whether there are any. Then its first instruction becomes a jump to a piece behind it, which does what the beginning should have done, with a table of the places. So a procedure without such texts stays as it was. The procedures under way are linked by a note of seven bytes among their variables, which is how `try` finds what to let go. `string_address` makes a short string of a long text, so everything that knows only `string` works with it too.
+
+`large_used` is 0 until the compiler reads the word `ansistring`, and then none of this happens. Two doors lead to `large.c`, one for what reads words and one for what does not: with a single one, oscar64 would take everything that uses it for something that calls itself, and make it 900 bytes longer.
 
 **`try`** puts a note on the program's stack: where the last note was, both stacks, the frames, the block at `$A000`, and where to go on. `raise`, and every mistake of the run-time but RUN/STOP, takes them back from there and jumps. `finally` is code that stands once: before it, two hidden variables say whether something was raised, and after it that is raised again. That is why nothing may leave the first part by a jump.
 
@@ -120,6 +129,7 @@ A small array (up to 128 whole numbers, or 256 letters) is reached by the 65C02'
 - `tests/sim65.c` is a 65C02 with the K2's multiplier and blocks of memory. After every instruction it spoils the bytes below the stack's pointer, as an interrupt could: a program that ended at the wrong moment once lost the way back to the shell. `test_sim.py` compares it with py65.
 - `test_real.py` puts the run-time's reals beside `model.py`, which was found by giving Turbo Pascal many thousands of sums.
 - `test_programs.py`: all of `programs/`.
+- `test_heap.py` calls the large heap's routines by chance, beside Python, and looks each time whether every piece is there once. `test_texts.py` has programs with `ansistring`, on both kinds of K2.
 - `test_k2.py` runs the K2's own compiler and compares every byte it makes with what the same C makes here.
 - `test_card.py`: the whole K2 in an emulator, with its real kernel: chooses each program from the list, types into it, and reads the screen.
 - `test_units.py`: units and what can go wrong with them, here and in the K2's compiler. `test_session.py`: Pascal called as the Editor does it.
@@ -129,6 +139,7 @@ A small array (up to 128 whole numbers, or 256 letters) is reached by the 65C02'
 - `test_long.py`: the run-time's routines for four bytes and fixed point, against Python.
 - `free_long.py`: programs by chance with them, beside Free Pascal and Python.
 - `free_classes.py`: programs by chance with classes, properties and exceptions, beside Free Pascal.
+- `free_texts.py`: the same with `ansistring`, half of them on a K2 with 2 MB; and no piece of the large heap may be lost.
 - `free_own.py`: the same with operators and with functions that give back records, arrays and sets.
 - `test_asm.py`: every instruction of `asm ... end` against the run-time's assembler.
 - `speed.py`: how long the code of some programs is, and how many cycles they take.

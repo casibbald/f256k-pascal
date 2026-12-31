@@ -92,6 +92,7 @@
 226 This property can only get a value with := .
 227 This property can only be written, not read.
 228 There is no virtual method of this name that could be replaced.
+229 An ansistring cannot stand in a variant part (behind case) of a record.
 229 An operator has a sign like +, one or two parameters and a result.
 219 One cannot leave a try with a finally this way.
 212 This else or endif has no ifdef before it.
@@ -113,6 +114,7 @@
 149 something was raised, and nobody caught it.
 150 this method is abstract: only classes that descend from it have it.
 151 this object is not of that class.
+152 there is no more room in the large heap.
 255 the memory is full. Does a procedure call itself for ever?
 0 something went wrong.
 --

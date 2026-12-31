@@ -59,6 +59,48 @@ u8 object_job(u8 job, u8 x, u8 y);
 #define method_before(x) object_job(13, x, 0)
 #define method_ends(x, y) object_job(14, x, y)
 #define class_fits(x, y) object_job(15, x, y)
+/* and so has that of texts of any length (large.c) */
+extern struct opnd* job_l;
+extern u8 large_used;                   /* not 0: the program has the word ansistring */
+u8 large_job_at(u8 job, u8 x);
+u8 large_words_at(u8 job, u8 x);   /* the first ones: these read what comes */
+u8 table_job_at(u8 job, u8 x);     /* tables.c */
+#define large_job(job, x, l)    (job_l = l, large_job_at(job, x))
+#define large_words(job, x, l)  (job_l = l, large_words_at(job, x))
+#define table_job(job, x, l)    (job_l = l, table_job_at(job, x))
+void absolute(u8 t);
+void text(u8 inside);
+struct sym* from_beginning(void);
+u8 pointers_fit(u8 t);
+void names_again(struct sym* p, u8 n);
+void check_range(u8 t);
+void aside(struct opnd* l);            /* the left operand, E, waits */
+extern u16 table_at;
+#define JOB_NOTE 0
+#define JOB_FIELD 1
+#define JOB_HAS 2
+#define JOB_TABLE 3
+#define JOB_LEAVES 4
+#define JOB_ENDED 5
+#define JOB_PROGRAM_ENDS 6
+#define JOB_LETTER 0
+#define JOB_FUNCTION 1
+#define JOB_DELETE 2
+#define JOB_INSERT 3
+#define JOB_SETLENGTH 4
+#define JOB_WAITS 5
+#define JOB_JOINED 6
+#define JOB_BEHIND 7
+#define JOB_SHORTER 8
+#define JOB_STORE 9
+#define JOB_GIVEN 10
+#define JOB_TEXT_MADE 11
+#define JOB_READ 12
+#define JOB_READ_ON 13
+#define JOB_WRITE 14
+#define JOB_WRITE_ON 15
+#define JOB_AVAIL 16
+#define JOB_RECORD 17                   /* + 0: it begins, 1: it ends */
 u8 alike(struct heading* a, struct heading* b);
 void calls_begin(void);
 void defines_begin(void);
@@ -66,6 +108,16 @@ void one_side(struct opnd* l, u8 or_);
 void other_side(struct opnd* l, u8 or_);
 #ifdef PARTS
 u8 object_job_(u8 job, u8 x, u8 y);
+u8 large_job_at_(u8 job, u8 x);
+u8 table_job_at_(u8 job, u8 x);
+u8 large_words_at_(u8 job, u8 x);
+void absolute_(u8 t);
+void text_(u8 inside);
+struct sym* from_beginning_(void);
+u8 pointers_fit_(u8 t);
+void names_again_(struct sym* p, u8 n);
+void check_range_(u8 t);
+void aside_(struct opnd* l);
 void whole_op_(u8 op, struct opnd* l);
 void compare_whole_(u8 op, struct opnd* l);
 void one_bit_(u8 right);
@@ -158,6 +210,16 @@ void other_side_(struct opnd* l, u8 or_);
 #define own_named_ own_named
 #define given_back_ given_back
 #define object_job_ object_job
+#define large_job_at_ large_job_at
+#define table_job_at_ table_job_at
+#define large_words_at_ large_words_at
+#define absolute_ absolute
+#define text_ text
+#define from_beginning_ from_beginning
+#define pointers_fit_ pointers_fit
+#define names_again_ names_again
+#define check_range_ check_range
+#define aside_ aside
 #define property_ property
 #define alike_ alike
 #define typed_ typed

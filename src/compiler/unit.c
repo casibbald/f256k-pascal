@@ -242,6 +242,9 @@ ENTRY void names_begin_(void) {
 	new_type(K_LONG, TY_CARD, 4, 0, 0);
 	new_type(K_Q8, TY_Q8, 2, 0, 0);
 	new_type(K_Q12, TY_Q12, 4, 0, 0);
+	new_type(K_ANSI, TY_ANSI, 2, 0, 0);
+	large_used = 0;
+	variant = 0;
 }
 
 /* ---- the store ---- */

@@ -130,78 +130,9 @@ static void blanks(void) {
 	}
 }
 
-static u8 hex(char c) {
-	c = upper(c);
-	if (c >= '0' && c <= '9') { return (u8) (c - '0'); }
-	if (c >= 'A' && c <= 'F') { return (u8) (c - 'A' + 10); }
-	return 255;
-}
-
 /* Values in a text: 'Hello {name}'.  Then the letters before it are the word, mixed is 1, and the next word is the first of the value.  Behind its } goes on
  * text_on().  {{ is one {, and behind that }} one }.  A { without a } in the same text, or with nothing between, is only a letter. */
 u8 mixed;
-static u8 braces;
-static u8 value_comes(void) {
-	u8 i = at;
-	if (lin[i] == '}') { return 0; }
-	while (lin[i] && lin[i] != '\'') {
-		if (lin[i] == '}') { return 1; }
-		i++;
-	}
-	return 0;
-}
-static void text(u8 inside) {           /* 'letters', #65, ^A, one behind the other;  inside: it goes on within the letters */
-	u8 n = 0, v, c;
-	if (inside) { goto letters_; }
-	braces = 0;
-	for (;;) {
-		c = (u8) lin[at];
-		if (c == '\'') {
-			at++;
-letters_:
-			for (;;) {
-				c = (u8) lin[at];
-				if (!c) { err(55); return; }
-				at++;
-				if (c == '\'') {
-					if (lin[at] != '\'') { break; }
-					at++;
-				} else if (c == '{') {
-					if (lin[at] == '{') {
-						at++;
-						braces = 1;
-					} else if (value_comes()) {
-						mixed = 1;
-						goto done;
-					}
-				} else if (c == '}' && braces && lin[at] == '}') { at++; }
-				n++;
-				tstr[n] = c;
-			}
-		} else if (c == '#') {
-			at++;
-			v = 0;
-			if (letter(lin[at]) != 2 && lin[at] != '$') { err(41); return; }
-			if (lin[at] == '$') {
-				at++;
-				while (hex(lin[at]) != 255) { v = (u8) (v << 4 | hex(lin[at])); at++; }
-			} else {
-				while (letter(lin[at]) == 2) { v = (u8) (v * 10 + (u8) (lin[at] - '0')); at++; }
-			}
-			n++;
-			tstr[n] = v;
-		} else if (c == '^') {
-			at++;
-			c = (u8) upper(lin[at]);
-			if (c) { at++; }
-			n++;
-			tstr[n] = c ^ 64;
-		} else { break; }
-	}
-done:
-	tstr[0] = n;
-	tok = T_STR;
-}
 void control_text(void) {               /* the word was ^, and a string is wanted */
 	at--;
 	text(0);

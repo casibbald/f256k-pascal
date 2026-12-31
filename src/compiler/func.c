@@ -86,6 +86,7 @@ ENTRY void function(u8 which) {
 			return;
 		}
 		break;
+	case P_BIGAVAIL: large_job_at(JOB_AVAIL, 0); return;
 	case P_NOTYET: err(200); return;
 	}
 	if (which != P_AT) { need(T_LPAR, 4); }
@@ -162,6 +163,10 @@ ENTRY void function(u8 which) {
 	at = here;
 	expr();
 	if (error) { return; }
+	if (large_used && large_words_at(JOB_FUNCTION, which)) {
+		need(T_RPAR, 5);
+		return;
+	}
 	k = cls(E.t);
 	for (i = 0; i != 8; i++) {
 		if (real_which[i] == which) {
@@ -300,12 +305,10 @@ ENTRY void function(u8 which) {
 		break;
 	case P_CONCAT:
 		if (!letters(E.t)) { err(33); return; }
-		first_string();
+		if (E.t != TY_ANSI) { first_string(); }
 		while (tok == T_COMMA) {
 			next();
-			expr();
-			if (!letters(E.t)) { err(33); return; }
-			one_more();
+			apply(T_PLUS);
 		}
 		break;
 	case P_COPY:

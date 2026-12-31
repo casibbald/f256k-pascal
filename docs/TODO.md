@@ -6,11 +6,13 @@ A K2 has 2 MB of fast memory. With the core it comes with, a program gets 512 KB
 
 - [x] In the emulator: a value in each of the four quarters of the 2 MB, by the memory table, and copied there and back by the DMA
 - [x] The kernel of today starts on the emulated Core2x
-- [ ] Everything there is today, tried on it unchanged: the Editor, the compiler, all test programs
-- [ ] Find out which core is there: bit 7 of `$D6A7` on I/O page 0 is set on Core2x
-- [ ] The kernel gives programs a memory table that reaches only the first 512 KB. The DMA reaches everything with any table. So the first form is: blocks of 8 KB in the upper 1.5 MB, copied to a place below 512 KB when they are needed. To be measured. The other way is table 0, whose blocks have ten bits: the first 512 KB are `$00` to `$3F` as today, the others `$100` to `$13F`, `$200` to `$23F` and `$300` to `$33F`; `$40` to `$7F` stay the flash
-- [ ] A program that uses nothing from this page stays the same, byte for byte, and runs on every K2. One that does says so in a sentence when it starts on a K2 without Core2x
-- [ ] The test that `k2emu --core1x` and `--core2x` both pass, for every change
+- [x] Everything there is today, tried on it unchanged: the Editor, the compiler, all test programs
+- [x] Find out which core is there: bit 7 of `$D6A7` on I/O page 0 is set on Core2x
+- [x] The kernel gives programs a memory table that reaches only the first 512 KB. The DMA reaches everything with any table, so the large heap uses that
+- [ ] On a real Core2x: does the DMA work at any time, or only while no picture is drawn? No page says so
+- [ ] For whole blocks, if they are needed: table 0, whose blocks have ten bits: the first 512 KB are `$00` to `$3F` as today, the others `$100` to `$13F`, `$200` to `$23F` and `$300` to `$33F`; `$40` to `$7F` stay the flash
+- [x] A program that uses nothing from this page stays the same and runs on every K2. One that uses the large heap runs there too, with 64 KB of it
+- [x] `tests/k2.sh` takes either core: `K2CORE=--core2x`
 
 The K2 also has 128 MB of slower memory (DDR3). No core we know of lets a program reach it: the wiki calls it planned, with a place kept for a window at `$200000` to `$9FFFFF`. That is a matter of the core, not of the kernel, so nothing here counts on it.
 
@@ -18,7 +20,6 @@ The K2 also has 128 MB of slower memory (DDR3). No core we know of lets a progra
 
 | | What it is | Why it waits |
 | --- | --- | --- |
-| `ansistring` | a text of any length, on the heap | Every `+`, assignment and parameter makes, copies and gives back memory. The heap shares 40 KB with the program and its variables, and is soon in pieces |
 | `unicodestring` | the same with two bytes a letter (UTF-16) | Twice the memory. It also needs tables for large and small letters, and a way to Forge's letters, which have 256 signs |
 | Dynamic arrays: `array of integer` with `setlength`, `push`, `pop`, `insert`, joining with `+` | an array that grows | As with `ansistring`: growing means having the old and the new one at once |
 | Interfaces that count who uses them | an object goes when nobody needs it any more | The counting code in every assignment. The specification itself says "no reference counting", so whether we want it is open |
@@ -27,13 +28,19 @@ The K2 also has 128 MB of slower memory (DDR3). No core we know of lets a progra
 | Regular expressions in the language | | About a part of the compiler and one of the run-time. As a unit they are possible today |
 | Optimising over the whole program: leaving out what is never called, `{$UNROLL}`, choice of registers | | The program would have to be kept as a tree. More memory makes that possible, but it also means more than one pass, so it would be a second way to compile, for finished programs |
 
-`ansistring` first: `unicodestring`, dynamic arrays and lists can use the same heap.
+`ansistring` is done ([SUPERPASCAL.md](SUPERPASCAL.md)). `unicodestring`, dynamic arrays and lists can use the same heap. Dynamic arrays come next.
+
+Still open with `ansistring`:
+
+- [ ] `s := s + 'x'` and `s += 'x'` in place, without copying the whole text
+- [ ] `for c in s`, and constants with a type
+- [ ] Functions that give back a record with such texts in it
 
 ## What the heap needs for that
 
-- [ ] A heap outside the 40 KB. A pointer there needs three bytes, or two and a block. The pointers of today stay as they are
-- [ ] A way to it: long addresses of the 65816 (`lda [p],y`), or a place of 8 KB that is switched. To be measured
-- [ ] Putting free pieces together again, and a clear sentence when nothing is left
+- [x] A heap outside the 40 KB. A place there has two bytes, in steps of 32. The pointers of today stay as they are
+- [x] A way to it: the DMA, and below 512 KB the processor, through two places of 8 KB. An assignment takes 1,800 cycles with the DMA and 3,100 without, putting two texts together 4,000 and 7,100
+- [x] Putting free pieces together again, and a clear sentence when nothing is left
 
 ## Limits that can go up
 
@@ -48,7 +55,7 @@ The K2 also has 128 MB of slower memory (DDR3). No core we know of lets a progra
 | Units | 31, seven deep | |
 | A file that is open; all of them together | 128 KB; 136 KB, and 8 KB beside a picture | |
 | Units compiled once and kept | compiled again each time | They could stay in memory from one F5 to the next |
-| The compiler | 71 of 84 KB used; each of its parts must fit in 8 KB | More parts |
+| The compiler | 77 of 96 KB used; each of its parts must fit in 8 KB | More parts |
 
 ## The compiler in Pascal
 

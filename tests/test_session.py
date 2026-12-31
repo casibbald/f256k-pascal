@@ -5,7 +5,7 @@ import pas
 R=pas.R
 AT={k:int(v,16) for k,v in re.findall(r'#define RT_(\w+) (0x\w+)',open(R+'/build/run.h').read())}; L=lib()
 def load(m,language):
-    d=open(R+'/build/pascal.k2','rb').read(); assert d[:4]==b'K2P3'; i=4
+    d=open(R+'/build/pascal.k2','rb').read(); assert d[:4]==b'K2P4'; i=4
     while d[i]!=255:
         l,part,where,n=d[i],d[i+1],int.from_bytes(d[i+2:i+4],'little'),int.from_bytes(d[i+4:i+6],'little'); i+=6
         if l in(0,language): a=part*65536+where; m.far[a:a+n]=list(d[i:i+n])
@@ -77,5 +77,7 @@ def main():
         pgz=bytearray(); got=ask(src,'',1,pgz); ok=got[1]==3 and got[2]==1 and got[3]==f'u4.pas {line}: one cannot divide by zero.' if wrong else got==(want,0,0,'') and alone(bytes(pgz))==want
         if not ok: bad+=1; print('large',a,wrong,'wanted',want,'got',got,len(pgz))
         shutil.rmtree(FOLDER[0])
-    print(f'as the Editor calls it: {len(CASES)+4} programs, {bad} wrong'); return bad>0
+    src="type c = class t: ansistring end; var a: ansistring; o: c; i: integer;\nbegin for i := 1 to 40 do a := a + 'abcdefghij'; o := c.create; o.t := copy(a, 11, 300); write(length(o.t), o.t = copy(a, 1, 300)); o.free end."; pgz=bytearray(); got=ask(src,'',1,pgz); two=alone(bytes(pgz))
+    if got[:1]!=('300TRUE',) or two!='300TRUE': bad+=1; print('texts of any length',got,two)
+    print(f'as the Editor calls it: {len(CASES)+5} programs, {bad} wrong'); return bad>0
 if __name__=='__main__': sys.exit(main())
