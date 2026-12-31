@@ -4,6 +4,7 @@
  * worked out.  When the right one turns out to be a constant or a simple variable, the waiting is taken back: see pair(). */
 #include "expr.h"
 #include "rare.h"
+#include "decl.h"
 
 struct opnd withs[MOST_WITH];
 u8 with_n;
@@ -54,7 +55,11 @@ u8 plain(u8 t) {                 /* does it fit into AX? */
 }
 
 
-static void parts(void) {    /* [..], .name and ^ behind a variable */
+u8 read_only;                           /* the variable read last must not be changed */
+u8 open_lev;                            /* the open array read last: where its highest index is */
+u16 open_at;
+u8 withs_fixed[MOST_WITH];
+static void parts(u8 fixed) {        /* [..], .name and ^ behind a variable;  fixed: it must not be changed */
 	struct type* t;
 	struct sym* f;
 	u8 k;
@@ -83,19 +88,28 @@ static void parts(void) {    /* [..], .name and ^ behind a variable */
 			need(T_RBRA, 9);
 		} else if (tok == T_LBRA && k == K_PTR) {       /* p[i]: so many further on */
 			further();
+			fixed = 0;
 		} else if (tok == T_CARET && k == K_PTR) {
 			k = t->base;
 			if (!k) { err(44); return; }
 			load();
 			set(O_ADR, k, 0);
+			fixed = 0;
 			next();
-		} else { return; }
+		} else { break; }
 		if (error) { return; }
 	}
+	read_only = fixed;
 }
 
+void open_high(void) {
+	set(O_LOC, TY_INT, open_at);
+	E.lev = open_lev;
+}
 void variable(struct sym* s) {
+	u8 fixed = s->kind == S_CVAL || s->kind == S_CREF;
 	if (with_hit) {
+		fixed = withs_fixed[(u8) (with_hit - 1)];
 		copy_opnd(&E, &withs[(u8) (with_hit - 1)]);
 		if (E.k == O_ADR) {             /* its address is kept in a hidden variable */
 			E.k = E.tmp;
@@ -109,18 +123,24 @@ void variable(struct sym* s) {
 	} else {
 		E.lev = s->lev;
 		set(s->lev == 1 || (s->flag & F_STATIC) ? O_GLOB : O_LOC, s->type, s->val);
-		if (s->kind == S_REF) {
+		if (s->kind == S_REF || s->kind == S_CREF) {
+			if (open_array(s->type)) {
+				open_lev = E.lev;
+				open_at = (u16) (s->val + 2);
+			}
 			E.t = TY_NIL;
 			load();
 			set(O_ADR, s->type, 0);
 		}
 	}
-	parts();
+	parts(fixed);
 }
 
 /* ---- kinds ---- */
+u8 open_array(u8 t) { return cls(t) == K_ARRAY && !types[t].size; }
 u8 letters(u8 t) {               /* a string, or what can pass for one */
 	u8 k = cls(t);
+	if (open_array(t)) { return 0; }
 	if (k == K_STRING || k == K_CHAR) { return 1; }
 	return k == K_ARRAY && cls(types[t].base) == K_CHAR;
 }
@@ -642,7 +662,7 @@ static void factor(void) {
 		next();
 		expr();
 		need(T_RPAR, 5);
-		if (cls(E.t) == K_PTR) { parts(); }
+		if (cls(E.t) == K_PTR) { parts(0); }
 		break;
 	case T_PLUS:
 	case T_MINUS:
@@ -733,6 +753,8 @@ static void factor(void) {
 			break;
 		case S_VAR:
 		case S_REF:
+		case S_CVAL:
+		case S_CREF:
 		case S_FIELD:
 			next();
 			variable(s);
@@ -759,7 +781,7 @@ static void factor(void) {
 			if (E.k != O_CONST) { load(); }
 			E.t = to;
 			need(T_RPAR, 5);
-			if (cls(E.t) == K_PTR) { parts(); }
+			if (cls(E.t) == K_PTR) { parts(0); }
 			break;
 		default: err(41);
 		}
@@ -868,90 +890,6 @@ void expr(void) {
 }
 
 /* ---- calls ---- */
-static void argument(u8 kind, u8 t) {
-	u8 k = cls(t);
-	struct type* y = &types[t];
-	struct sym* s;
-	if (kind == S_REF) {
-		if (tok != T_ID) { err(41); return; }
-		s = known();
-		if (!s) { return; }
-		if (s->kind != S_VAR && s->kind != S_REF && s->kind != S_FIELD) { err(41); return; }
-		next();
-		variable(s);
-		if (E.t != t && !(k == K_STRING && cls(E.t) == K_STRING && y->hi == types[E.t].hi)) { err(44); return; }
-		address();
-		jsr(RT_PUSH2);
-		return;
-	}
-	expr();
-	conform(t);
-	if (error) { return; }
-	if (k == K_STRING) {
-		string_address();
-		drop(E.tmp);
-		b2(0xa0, (u8) y->hi);
-		jsr(RT_SPAR);
-		return;
-	}
-	load();
-	if (k == K_REAL) {
-		jsr(RT_FPUSH);
-	} else if (k == K_SET) {
-		b2(0xa9, (u8) y->size);
-		b2(0xa2, (u8) ((u16) y->lo >> 3));
-		jsr(RT_SETPAR);
-	} else if (k == K_ARRAY || k == K_RECORD) {
-		const_to(RT_R, y->size);
-		jsr(RT_PUSHVAL);
-	} else {
-		jsr(y->size == 1 ? RT_PUSH1 : RT_PUSH2);
-	}
-}
-
-void call(struct sym* s) {
-	struct sym* p = follow(s);
-	u8 n = s->n, k = s->type, row = 0, kind, t;
-	u16 to = s->val, at = 0;
-	u8* w;
-	if (from_store(s)) {
-		row = n;
-		at = s->ext;
-		w = store_in(row);
-		n = w[at];
-		words_out();
-		at++;
-	}
-	if (n) {
-		need(T_LPAR, 4);
-		for (;;) {
-			deeper(6);
-			if (at) {
-				w = store_in(row) + at;
-				kind = w[0];
-				t = w[1];
-				words_out();
-				at += 2;
-			} else {
-				kind = p->kind;
-				t = p->type;
-				p = follow(p);
-			}
-			argument(kind, t);
-			deep -= 6;
-			if (error) { return; }
-			n--;
-			if (!n) { break; }
-			need(T_COMMA, 3);
-		}
-		need(T_RPAR, 5);
-	}
-	jsr(to);
-	if (!k) { return; }
-	n = cls(k);
-	set(n == K_REAL ? O_FAC : n == K_STRING ? O_STK : O_AX, n == K_STRING ? TY_STR : k, 0);
-}
-
 /* ---- variables that are given a value ---- */
 void target(struct opnd* l) {    /* E is a variable: remember where; a computed address waits on the stack */
 	u8 n;
@@ -976,7 +914,7 @@ struct sym* a_variable(u8 n) {   /* reads one: E;  mistake n if it is something 
 	if (tok != T_ID) { err(41); return 0; }
 	s = known();
 	if (!s) { return 0; }
-	if (s->kind != S_VAR && s->kind != S_REF && s->kind != S_FIELD) { err(n); return 0; }
+	if (!IS_VARIABLE(s->kind)) { err(n); return 0; }
 	next();
 	variable(s);
 	return s;
@@ -1051,3 +989,33 @@ void expr_begin(void) {
 	ready = 0;
 }
 
+/* ---- pieces of headings, for decl.c and calls.c ---- */
+u8 name_list(u8 owner, u8 kind, struct sym** first) {
+	u8 n = 0;
+	struct sym* s;
+	for (;;) {
+		need_name();
+		if (error) { return 0; }
+		s = add(owner, kind, 0, 0);
+		if (!n) { *first = s; }
+		n++;
+		next();
+		if (tok != T_COMMA) { return n; }
+		next();
+	}
+}
+
+u16 place_of(u8 kind, u8 t) {           /* how much of the stack a parameter takes */
+	if (kind != S_REF && kind != S_CREF) { return types[t].size; }
+	return open_array(t) ? 4 : 2;
+}
+
+u8 named_type(void) {            /* only its name can stand here, or string;  its word stays in hand */
+	struct sym* y;
+	if (tok == T_STRING) { return TY_STR; }
+	if (tok != T_ID) { err(36); return 0; }
+	y = find(0);
+	if (!y) { err(36); return 0; }
+	if (y->kind != S_TYPE) { err(36); return 0; }
+	return y->type;
+}

@@ -29,6 +29,9 @@
 #pragma section(more_code, 0)           /* in the same block, behind src/run/gfx.s: it is there whenever func is */
 #pragma section(more_data, 0)
 #pragma region(more, 0x9820, 0xa000, , 4, {more_code, more_data})
+#pragma section(call_code, 0)
+#pragma section(call_data, 0)
+#pragma region(call, 0x8000, 0xa000, , 5, {call_code, call_data})
 #if RT_GFX_END > 0x3820
 #error gfx.s is too long
 #endif
@@ -54,13 +57,16 @@
 #pragma code(more_code)
 #pragma data(more_data)
 #include "../compiler/logic.c"
+#pragma code(call_code)
+#pragma data(call_data)
+#include "../compiler/calls.c"
 #pragma code(code)
 #pragma data(data)
 
 /* from one part to another, and back to the one that asked.  tools/check_parts.py looks whether anybody goes another way */
 #define VISIT(block, call) do { u8 was = HERE(SLOT_8000); HERE(SLOT_8000) = block; call; HERE(SLOT_8000) = was; } while (0)
 __noinline void unit_file(struct sym* s) { VISIT(STD_BLOCK, unit_file_(s)); }
-__noinline void directive(void) { VISIT(STD_BLOCK, directive_()); }
+__noinline void directive(void) { VISIT(CALL_BLOCK, directive_()); }
 __noinline void from_unit(void) { VISIT(STD_BLOCK, from_unit_()); }
 __noinline void new_text(void) { VISIT(STD_BLOCK, new_text_()); }
 __noinline u8 scan_away(struct scan_place* p, struct sym* unit) { u8 r; VISIT(STD_BLOCK, r = scan_away_(p, unit)); return r; }
@@ -76,6 +82,10 @@ __noinline void binary(u8 op, struct opnd* l) { VISIT(FUNC_BLOCK, binary_(op, l)
 __noinline void conform(u8 t) { VISIT(FUNC_BLOCK, conform_(t)); }
 __noinline void one_side(struct opnd* l, u8 or_) { VISIT(FUNC_BLOCK, one_side_(l, or_)); }
 __noinline void other_side(struct opnd* l, u8 or_) { VISIT(FUNC_BLOCK, other_side_(l, or_)); }
+__noinline void call(struct sym* s) { VISIT(CALL_BLOCK, call_(s)); }
+__noinline void parameters(struct sym* self) { VISIT(CALL_BLOCK, parameters_(self)); }
+__noinline void calls_begin(void) { VISIT(CALL_BLOCK, calls_begin_()); }
+__noinline void defines_begin(void) { VISIT(CALL_BLOCK, defines_begin_()); }
 __noinline void do_compound(void) { VISIT(STMT_BLOCK, compound()); }
 __noinline void do_statements_begin(void) { VISIT(STMT_BLOCK, statements_begin()); }
 __noinline void do_declare_here(void) { VISIT(DECL_BLOCK, declare_here()); }

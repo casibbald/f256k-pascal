@@ -18,6 +18,8 @@ static void assign(void) {
 	struct opnd v;
 	u8 op = tok;
 	if (cls(E.t) == K_FILE) { err(63); }
+	if (open_array(E.t)) { err(62); }
+	if (read_only) { err(213); }
 	if (op >= T_ADDTO && op <= T_DIVTO) {   /* the variable is asked for twice, but found only once */
 		keep_address(&v);
 		again(&v);
@@ -151,6 +153,11 @@ static void for_in(struct opnd* v, struct sym* s, u16 names) {
 		copy_opnd(&E, &p);
 		load();
 		set(O_ADR, TY_BYTE, 0);
+	} else if (open_array(t)) {
+		open_high();
+		load();
+		add_ax(1);
+		E.t = TY_WORD;
 	} else {
 		k = types[t].index;
 		set(O_CONST, TY_WORD, (u16) (types[k].hi - types[k].lo + 1));
@@ -259,10 +266,11 @@ static void for_(void) {
 	if (tok != T_ID) { err(41); return; }
 	s = known();
 	if (!s) { return; }
-	if (s->kind != S_VAR && s->kind != S_REF) { err(s->kind == S_FIELD ? 30 : 41); return; }
+	if (!IS_VARIABLE(s->kind) || s->kind == S_FIELD) { err(s->kind == S_FIELD ? 30 : 41); return; }
 	next();
 	if (tok == T_LBRA || tok == T_DOT || tok == T_CARET) { err(30); return; }
 	variable(s);
+	if (read_only) { err(213); return; }
 	if (tok == T_IN) {
 		keep_address(&v);
 		for_in(&v, 0, names);
@@ -477,6 +485,7 @@ static void with_(void) {
 		if (error) { return; }
 		if (cls(E.t) != K_RECORD) { err(29); return; }
 		if (with_n == MOST_WITH) { err(97); return; }
+		withs_fixed[with_n] = read_only;
 		keep_address(&withs[with_n]);
 		with_n++;
 		if (tok != T_COMMA) { break; }
@@ -526,7 +535,10 @@ ENTRY void index_into_(i16 lo, i16 hi, u16 size, u8 element) {  /* E [ expressio
 	struct opnd l;
 	u16 off, n;
 	u8 in = cls(E.t) == K_STRING ? TY_INT : types[E.t].index, checks, low;
+	u8 open_ = open_array(E.t), high_lev = open_lev;
+	u16 high_at = open_at;
 
+	if (open_) { lo = 0; }
 	if (E.k == O_IDX) { address(); }
 	off = E.v;
 	copy_opnd(&l, &E);
@@ -540,7 +552,7 @@ ENTRY void index_into_(i16 lo, i16 hi, u16 size, u8 element) {  /* E [ expressio
 	if (E.t == TY_WORD && lo == -32767 - 1) { E.t = TY_INT; }       /* mem[] */
 	conform(in);
 	opt_range = checks;
-	if (E.k == O_CONST) {
+	if (E.k == O_CONST && !open_) {
 		if ((i16) E.v >= lo && (i16) E.v <= hi && (l.k != O_HW || l.v == here)) {
 			off += (u16) ((u16) (E.v - (u16) lo) * size);
 			if (l.k == O_HW) {
@@ -561,7 +573,7 @@ ENTRY void index_into_(i16 lo, i16 hi, u16 size, u8 element) {  /* E [ expressio
 		return;
 	}
 	low = x_is_zero() && (u16) lo < 256 && hi < 256;                /* the index is not above 255 */
-	if ((opt_index || low) && (size == 1 || size == 2) && plain(element) && n && n <= (u16) (size == 1 ? 256 : 128)
+	if (!open_ && (opt_index || low) && (size == 1 || size == 2) && plain(element) && n && n <= (u16) (size == 1 ? 256 : 128)
 		&& (l.k == O_GLOB || (l.k == O_LOC && off + n * size <= 256))) {
 		if (low) { low_only(); }
 		if (lo) {                       /* few enough: the place fits into Y */
@@ -598,7 +610,12 @@ ENTRY void index_into_(i16 lo, i16 hi, u16 size, u8 element) {  /* E [ expressio
 		E.lev = l.k == O_LOC ? l.lev : 0;
 		return;
 	}
-	if (!opt_index && (size == 1 || size == 2)) {   /* nobody looks whether it is there: so it is only added */
+	if (open_ && opt_index) {               /* how many there are is only known when it runs */
+		jsr(RT_OPENIX);
+		b1(fp_of(high_lev));
+		w2(high_at);
+	}
+	if ((open_ || !opt_index) && (size == 1 || size == 2)) {   /* nobody looks whether it is there: so it is only added */
 		if (size == 2) {
 			one_bit(0);
 			lo *= 2;
@@ -607,7 +624,7 @@ ENTRY void index_into_(i16 lo, i16 hi, u16 size, u8 element) {  /* E [ expressio
 	} else {
 	jsr(l.k == O_GLOB ? RT_INDEXB : RT_INDEX);
 	w2((u16) lo);
-	w2(opt_index ? n : 0xffff);
+	w2(opt_index && !open_ ? n : 0xffff);
 	w2(size);
 	if (l.k == O_GLOB) {
 		w2(off);
@@ -653,6 +670,8 @@ void statement(void) {
 		switch (s->kind) {
 		case S_VAR:
 		case S_REF:
+		case S_CVAL:
+		case S_CREF:
 		case S_FIELD:
 			next();
 			variable(s);
@@ -662,6 +681,7 @@ void statement(void) {
 			next();
 			if (s->type && tok == T_ASSIGN) {
 				if (s->lev >= level || !(s->flag & F_OPEN)) { err(41); break; }
+				read_only = 0;
 				set(O_LOC, s->type, s->ext);
 				E.lev = (u8) (s->lev + 1);
 				assign();

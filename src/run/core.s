@@ -57,7 +57,7 @@ rt_error_block: .byte 0         ; and the block it is in, 0: not in one of these
 rt_far_low:     .byte 38        ; code of units, seen at $A000 while it runs: in the blocks from here to 37,
 rt_far_pic:     .byte 0         ; and in so many from 16 on
         .export far,iores,boot,rt_main,rt_codeend,rt_data,rt_top,rt_error_code,rt_error_io,rt_error_at,rt_error_block,rt_far_low,rt_far_pic,farcall,CODE,SP,DISP,P1,P2,R,L,T,TICK,STOPPED
-        .export run,halt,poll,enter,leave,leavestr,mul,div,mod,udiv,umod,shl,shr,index,indexb,addhw,err90,range,new,dispose,mark,release,memavail
+        .export run,halt,poll,enter,leave,leavestr,mul,div,mod,udiv,umod,shl,shr,index,indexb,openix,addhw,err90,range,new,dispose,mark,release,memavail
         .export random,frandom,randomize,fillchar,move,pushval,copy,negate,push1,push2,swapr,forup,fordown,uforup,ufordown,locadr,put1,put2,putr,count,inc1,inc2,dec1,dec2
 
 run:    ldx #$F7
@@ -701,11 +701,48 @@ times:  ldy #1
 @j:     rts
 @bad:   pla
         pla
-        lda P1+1
+noix:   lda P1+1
         pha
         lda P1
         pha
         jmp err90
+
+; jsr openix   .byte its DISP entry   .word where the highest index is, behind that       is AX from 0 to there?  keeps AX
+openix: ply
+        sty P1
+        ply
+        sty P1+1
+        sta W
+        ldy #1
+        lda (P1),y
+        sta P2
+        stz P2+1
+        clc
+        iny
+        lda (P2)
+        adc (P1),y
+        pha
+        ldy #1
+        lda (P2),y
+        ldy #3
+        adc (P1),y
+        sta P2+1
+        pla
+        sta P2
+        ldy #1
+        lda (P2)
+        cmp W
+        txa
+        eor #$FF
+        adc (P2),y
+        bcc noix
+        lda P1
+        adc #3
+        sta P1
+        bcc @j
+        inc P1+1
+@j:     lda W
+        jmp (P1)
 
 ; what was put on the 65C02's stack (high half first) and AX
 addhw:  ply

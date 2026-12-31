@@ -1,6 +1,7 @@
 /* decl.c: constants, types, variables, procedures, and the program as a whole. */
 #include "expr.h"
 #include "stmt.h"
+#include "rare.h"
 #include "decl.h"
 
 u16 code_main;
@@ -29,21 +30,6 @@ static u8 enumeration(void) {
 }
 
 /* names that share a type: how many; the first in *first */
-static u8 name_list(u8 owner, u8 kind, struct sym** first) {
-	u8 n = 0;
-	struct sym* s;
-	for (;;) {
-		need_name();
-		if (error) { return 0; }
-		s = add(owner, kind, 0, 0);
-		if (!n) { *first = s; }
-		n++;
-		next();
-		if (tok != T_COMMA) { return n; }
-		next();
-	}
-}
-
 static u8 more(void) {                  /* does this list of declarations go on? */
 	if (error || word) { return 0; }
 	if (unit_sym && tok == T_END) { return 0; }
@@ -167,6 +153,10 @@ static u8 type_spec(void) {
 		if (!s) {                       /* it comes later in the same list */
 			k = new_type(K_NONE, 0, 0, 0, 0);
 			s = add(0, S_TYPE, k, 0);
+			s->flag = F_FORWARD;
+			pending++;
+		} else if (s->kind == S_TYPE && !s->type) {     /* a pointer in it to its own kind */
+			s->type = new_type(K_NONE, 0, 0, 0, 0);
 			s->flag = F_FORWARD;
 			pending++;
 		}
@@ -614,50 +604,7 @@ ENTRY void declare_here(void) {
 }
 
 /* ---- procedures ---- */
-static u16 params_size;
-
-static u8 named_type(void) {            /* only its name can stand here, or string;  its word stays in hand */
-	struct sym* y;
-	if (tok == T_STRING) { return TY_STR; }
-	if (tok != T_ID) { err(36); return 0; }
-	y = find(0);
-	if (!y) { err(36); return 0; }
-	if (y->kind != S_TYPE) { err(36); return 0; }
-	return y->type;
-}
-
-static void parameters(struct sym* self) {
-	struct sym* s;
-	u8 n, k, t;
-	u16 at = 0;
-	if (tok == T_LPAR) {
-		do {
-			next();
-			k = S_VAR;
-			if (tok == T_VAR) {
-				k = S_REF;
-				next();
-			} else if (tok == T_CONST) { next(); }
-			n = name_list(0, k, &s);
-			if (error) { return; }
-			self->n += n;
-			need(T_COLON, 2);
-			t = named_type();
-			if (error) { return; }
-			if (k != S_REF && cls(t) == K_FILE) { err(67); return; }
-			while (n) {
-				s->type = t;
-				s->val = at;
-				at += k == S_REF ? 2 : types[t].size;
-				s = follow(s);
-				n--;
-			}
-			next();
-		} while (tok == T_SEMI);
-		need(T_RPAR, 5);
-	}
-	params_size = at;
-}
+u16 params_size;
 
 static void procedure(struct sym* outer, u8 is_function) {
 	struct sym* self;
@@ -716,7 +663,7 @@ static void procedure(struct sym* outer, u8 is_function) {
 			while (n) {
 				for (i = 0; i != p->len; i++) { tname[i] = p->name[i]; }
 				tname_len = p->len;
-				params_size = (u16) (p->val + (p->kind == S_REF ? 2 : types[p->type].size));
+				params_size = (u16) (p->val + place_of(p->kind, p->type));
 				add(0, p->kind, p->type, p->val);
 				p = follow(p);
 				n--;
@@ -818,8 +765,10 @@ static void block(struct sym* self) {
 	u16 params = params_size, size_at = 0;
 	u8 f, k;
 
+	calls_begin();
 	declarations(self);
 	if (error) { return; }
+	calls_begin();
 	if (tok != T_BEGIN) { err(12); return; }
 	if (open_forwards) { err(73); return; }
 	f = fp_of(level);
@@ -851,6 +800,7 @@ static void block(struct sym* self) {
 		return;
 	}
 	patch(size_at, (u16) (local_n - params));
+	calls_begin();
 	self->flag &= (u8) ~F_OPEN;
 	if (self->type) {
 		k = cls(self->type);

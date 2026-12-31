@@ -2,8 +2,12 @@
 #include "expr.h"
 #include "stmt.h"
 
+static void changed(u8 n) {             /* a variable that gets another value */
+	a_variable(n);
+	if (read_only) { err(213); }
+}
 static void a_string(void) {            /* a string variable */
-	a_variable(41);
+	changed(41);
 	if (error) { return; }
 	if (cls(E.t) != K_STRING) { err(34); }
 }
@@ -22,7 +26,7 @@ static u8 first_file(void) {
 	if (tok != T_ID) { return 0; }
 	s = known();
 	if (!s) { return 0; }
-	if (s->kind != S_VAR && s->kind != S_REF && s->kind != S_FIELD) { return 0; }
+	if (!IS_VARIABLE(s->kind)) { return 0; }
 	next();
 	variable(s);
 	if (error) { return 0; }
@@ -220,7 +224,12 @@ static void read_items(u8 end) {
 		}
 	}
 	while (any) {
-		if (got != 2) { a_variable(41); } else { got = 0; }
+		if (got != 2) {
+			changed(41);
+		} else {
+			got = 0;
+			if (read_only) { err(213); }
+		}
 		if (error) { return; }
 		k = cls(E.t);
 		if (dev == D_KBD + 1) {
@@ -345,7 +354,7 @@ static void with_file(u8 which) {
 		if (tok == T_COMMA) {           /* how many there were */
 			next();
 			push_ax(&l);
-			a_variable(24);
+			changed(24);
 			if (error) { return; }
 			if (cls(E.t) != K_INT || types[E.t].size != 2) { err(24); return; }
 			address();
@@ -409,7 +418,7 @@ ENTRY void standard(u8 which) {
 	case P_INC:
 	case P_DEC:
 		need(T_LPAR, 4);
-		a_variable(41);
+		changed(41);
 		if (error) { return; }
 		k = E.t;
 		step = 1;
@@ -494,7 +503,7 @@ ENTRY void standard(u8 which) {
 		tmp = E.tmp;
 		push_ax(&l);
 		comma();
-		a_variable(27);
+		changed(27);
 		if (error) { return; }
 		k = (u8) (types[E.t].size);
 		if (!is_number(E.t) || k == 1) { err(27); return; }
@@ -502,7 +511,7 @@ ENTRY void standard(u8 which) {
 		address();
 		push_ax(&l);
 		comma();
-		a_variable(24);
+		changed(24);
 		if (error) { return; }
 		if (cls(E.t) != K_INT || types[E.t].size != 2) { err(24); return; }
 		address();
@@ -561,7 +570,7 @@ ENTRY void standard(u8 which) {
 		break;
 	case P_NEW:
 	case P_MARK:
-		a_variable(28);
+		changed(28);
 		if (error) { return; }
 		if (cls(E.t) != K_PTR) { err(28); return; }
 		target(&l);
@@ -575,7 +584,7 @@ ENTRY void standard(u8 which) {
 		store(&l);
 		break;
 	case P_GETMEM:
-		a_variable(28);
+		changed(28);
 		if (error) { return; }
 		if (cls(E.t) != K_PTR) { err(28); return; }
 		target(&l);

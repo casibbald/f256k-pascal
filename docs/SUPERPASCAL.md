@@ -17,7 +17,7 @@ The compiler reads the text once and writes machine code as it goes. It keeps na
 
 | | Used | Of |
 | --- | --- | --- |
-| The compiler | 50 KB | 54 KB, its variables and stack included |
+| The compiler | 53 KB | 62 KB, its variables and stack included |
 | Names and types | about 330 names of the program, and 16 KB for those of its units | 8 KB |
 | A program with its data | | 40 KB |
 | The run-time | 7.3, 7.4 and 2.0 KB | 7.4, 8 and 4 KB |
@@ -57,7 +57,9 @@ Done, in 5 KB of compiler and 150 bytes of run-time ([programs/find.pas](../prog
 | `pplace(x)` | a number or another pointer, taken as a pointer of that type |
 | `for x in a do`, `for var x in a do` | the things in an array or the letters of a string, which must be variables |
 | `peek`, `poke`, `peekw`, `pokew` | |
-| `const` parameters | for now they are copied like others, and may be changed |
+| `const` parameters | cannot be changed in the procedure. Texts, arrays and records are not copied: only their address is given |
+| `a: array of integer` as a parameter | takes arrays of any length. Inside, the first is `a[0]` and the last `a[high(a)]`; `length(a)` and `for x in a` work too. With `var` it can be changed, without it is as with `const`. [programs/open_arrays.pas](../programs/open_arrays.pas) |
+| `{$DEFINE A}`, `{$UNDEF A}`, `{$IFDEF A}`, `{$IFNDEF A}`, `{$ELSE}`, `{$ENDIF}`, `{$INCLUDE name}` | one text for several machines: `F256` and `F256K2` are defined here. What the program defines holds in its units too |
 
 None of these words is reserved, so an older program may use `result` or `inc` for something of its own. As in Turbo Pascal 3, both sides of `and` and `or` are always worked out. After `{$B-}` it stops as soon as the answer is known, as newer Pascals do, so that `while (i <= n) and (a[i] <> x) do` never asks for `a[n + 1]`: [programs/shortcut.pas](../programs/shortcut.pas). That is shorter and quicker too. (In Turbo Pascal 3 itself `{$B-}` had to do with the keyboard; it is rare.)
 
@@ -65,12 +67,10 @@ To come:
 
 | | |
 | --- | --- |
-| `array of integer` as a parameter, `const` parameters that are not copied | small |
 | `longint`, `cardinal` | need routines of four bytes in the run-time |
 | `shortint` | one byte with a sign: each place that reads a byte has to know it. `integer` does the same work |
 | Fixed point numbers, `Q8.8` and `Q12.12` | small, and what games want: far quicker than reals |
 | `inttostr`, `strtoint`, `uppercase`, `trim`, `min`, `max`, `sign` and so on | the unit `StrUtils` has the first of them, `Math.Numbers` the last |
-| `{$IFDEF}` | small |
 | Texts with values in them | becomes a list of pieces, as `write` has already |
 
 ### 4. Units: done

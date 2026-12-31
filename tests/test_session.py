@@ -21,7 +21,7 @@ def ask(source,keys='',language=1,save=None):
     for call in(0xA700,)+((0xA757,) if save is not None else ())+(0xA703,):
         if call==0xA757: m.far[44*8192+0x75A]=1; m.far[44*8192+0x75B]=ord('X')
         for i in range(1,5): m.mem[8+i]=i
-        m.mem[13]=44; m.mem[0x10:0xF0]=[i&255 for i in range(0xE0)]; m.mem[0x200:0x2000]=[0x5A]*0x1E00; m.mem[0x1FE]=0xFF; m.mem[0x1FF]=0x8F; m.s=0xFD; m.pc=call; m.p=0x30; m.hook[0x9000]=1
+        m.mem[13]=44; m.mem[0x10:0xF0]=[i&255 for i in range(0xE0)]; m.mem[0x200:0x2000]=[0x5A]*0x1E00; m.mem[0x1FE]=0xFD; m.mem[0x1FF]=0x9F; m.s=0xFD; m.pc=call; m.p=0x30; m.hook[0x9FFE]=1
         while True:
             h=L.sim_run(ctypes.byref(m),m.cycles+2_000_000_000); assert h>0,('it hangs',hex(m.pc),out[-60:])
             if h==1: break

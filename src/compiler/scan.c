@@ -63,7 +63,7 @@ u8 letter(char c) {              /* what a name is made of: 1 letter, 2 digit */
 }
 char upper(char c) { return c >= 'a' && c <= 'z' ? (char) (c - 32) : c; }
 
-static u8 next_line(void) {             /* 0: that was all */
+u8 next_line(void) {             /* 0: that was all */
 	u8 more;
 	if (included == 2) {
 		included = 1;
@@ -89,8 +89,13 @@ static u8 next_line(void) {             /* 0: that was all */
 }
 
 
+u8 in_star;
 static void comment(u8 star) {          /* at is behind its beginning */
-	if (lin[at] == '$') { directive(); }
+	if (lin[at] == '$') {
+		in_star = star;
+		directive();
+		star = in_star;
+	}
 	for (;;) {
 		if (!lin[at]) {
 			if (!next_line()) { return; }
@@ -357,5 +362,6 @@ void scan_begin(void) {
 	included = 0;
 	mistake_in = 0;
 	tok = T_SEMI;
+	defines_begin();
 	new_text();
 }

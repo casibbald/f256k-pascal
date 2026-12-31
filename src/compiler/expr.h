@@ -4,6 +4,10 @@
 void expr(void);
 void variable(struct sym* s);           /* the variable that begins with s, whose name is read already: E */
 struct sym* known(void);                /* the name in hand, also of a field of a record in a with; 0 and mistake 41: there is none */
+extern u8 read_only, open_lev, withs_fixed[];
+extern u16 open_at;
+u8 open_array(u8 t);
+void open_high(void);                   /* the highest index of the open array read last: E */
 void call(struct sym* s);               /* a procedure or function of the program; its name is read already */
 void function(u8 which);                /* a built-in one */
 void condition(void);

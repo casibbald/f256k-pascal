@@ -20,51 +20,6 @@ ENTRY void unit_file_(struct sym* s) {  /* include_name: Math.Vector is in math/
 	include_name[0] = (char) n;
 }
 
-static void include(void) {             /* {$I name}: its lines come behind this one */
-	u8 n = 0;
-	char c;
-	while (lin[at] == ' ') { at++; }
-	for (;;) {
-		c = lin[at];
-		if (!c || c == '}' || c == '*' || c == ' ') { break; }
-		if (n != 64) {
-			n++;
-			include_name[n] = c;
-		}
-		at++;
-	}
-	include_name[0] = (char) n;
-	if (included) { err(201); return; }
-	word_line = line;                       /* (if it is not there, this is the line) */
-	word_col = 0;
-	if (!src_include(include_name)) { err(90); return; }
-	included = 2;
-}
-
-ENTRY void directive_(void) {           /* {$R+} and the like */
-	char c;
-	at++;
-	for (;;) {
-		c = upper(lin[at]);
-		if (c == 'I' && lin[at + 1] != '+' && lin[at + 1] != '-') {
-			at++;
-			include();
-			return;
-		}
-		if (c == 'I') { opt_io = lin[at + 1] == '+'; }
-		if (c == 'B') { opt_short = lin[at + 1] == '-'; }
-		if (c == 'R') {
-			if (lin[at + 1] == '+') { opt_index = 1; opt_range = 1; }
-			if (lin[at + 1] == '-') { opt_index = 0; opt_range = 0; }
-		}
-		if (!letter(c)) { return; }
-		at++;
-		if (lin[at]) { at++; }
-		if (lin[at] != ',') { return; }
-		at++;
-	}
-}
-
 ENTRY void from_unit_(void) {           /* a name that is not known, but may be that of a unit, with one of its names behind it */
 	struct sym* s;
 	u8 from = word_col, first = at, end;

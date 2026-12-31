@@ -13,7 +13,7 @@ def main(map_,asm):
     for l in open(asm):
         m=re.match(r'([\w@.$]+):(?: ;|$)',l)
         if m and l[0]!='.' and m[1] in where: here=m[1]; continue
-        m=re.match(r'[0-9a-f]{4} : .*; \(([\w@$]+)[.\s]',l)
+        m=re.match(r'(?:\w\w:)?[0-9a-f]{4} : .*; \(([\w@$]+)[.\s]',l)
         if not m or here is None or m[1] not in where: continue
         a,b=where[here],where[m[1]]; seen+=1
         if b!={''} and a!=b and not here.startswith(('do_','main')) and here+'_' not in where: bad+=1; print(f'{here} ({a}) uses {m[1]} ({b})')

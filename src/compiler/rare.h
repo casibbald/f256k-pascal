@@ -18,6 +18,10 @@ u8 constant(void);
 void index_into(i16 lo, i16 hi, u16 size, u8 element);  /* E [ expression ] */
 void binary(u8 op, struct opnd* l);     /* l op E */
 void conform(u8 t);
+void call(struct sym* s);
+void parameters(struct sym* self);
+void calls_begin(void);
+void defines_begin(void);
 void one_side(struct opnd* l, u8 or_);
 void other_side(struct opnd* l, u8 or_);
 #ifdef PARTS
@@ -36,6 +40,10 @@ u8 constant_(void);
 void index_into_(i16 lo, i16 hi, u16 size, u8 element);
 void binary_(u8 op, struct opnd* l);
 void conform_(u8 t);
+void call_(struct sym* s);
+void parameters_(struct sym* self);
+void calls_begin_(void);
+void defines_begin_(void);
 void one_side_(struct opnd* l, u8 or_);
 void other_side_(struct opnd* l, u8 or_);
 #else
@@ -54,6 +62,10 @@ void other_side_(struct opnd* l, u8 or_);
 #define index_into_ index_into
 #define binary_ binary
 #define conform_ conform
+#define call_ call
+#define parameters_ parameters
+#define calls_begin_ calls_begin
+#define defines_begin_ defines_begin
 #define one_side_ one_side
 #define other_side_ other_side
 #endif

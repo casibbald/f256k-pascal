@@ -94,12 +94,13 @@ ENTRY void function(u8 which) {
 		if (s->kind == S_TYPE) {
 			next();
 			k = s->type;
-		} else if (s->kind == S_VAR || s->kind == S_REF || s->kind == S_FIELD) {
+		} else if (IS_VARIABLE(s->kind)) {
 			next();
 			variable(s);
 			k = E.t;
 		} else { err(41); return; }
 		if (!error) { here = at; }
+		if (open_array(k)) { err(62); }
 		set(O_CONST, TY_INT, types[k].size);
 		need(T_RPAR, 5);
 		return;
@@ -138,6 +139,11 @@ ENTRY void function(u8 which) {
 		}
 		if (error) { return; }
 		here = at;
+		if (open_array(k)) {
+			if (which == P_LOW) { set(O_CONST, TY_INT, 0); } else { open_high(); }
+			need(T_RPAR, 5);
+			return;
+		}
 		if (cls(k) == K_ARRAY) {
 			k = types[k].index;
 		} else if (cls(k) != K_STRING && (cls(k) < K_INT || cls(k) > K_ENUM)) { err(30); return; }
@@ -258,6 +264,12 @@ ENTRY void function(u8 which) {
 	case P_LENGTH:
 		if (k == K_ARRAY && !letters(E.t)) {
 			here = at;
+			if (open_array(E.t)) {
+				open_high();
+				load();
+				add_ax(1);
+				break;
+			}
 			i = types[E.t].index;
 			set(O_CONST, TY_INT, (u16) (types[i].hi - types[i].lo + 1));
 			break;

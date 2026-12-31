@@ -31,7 +31,7 @@ Not needed: classes, exceptions, generics, long whole numbers, dynamic strings. 
 
 ## What stands in the way is size, not language
 
-The compiler is about 50 KB of machine code made by oscar64. Our own code is one and a half times to twice as long. So the compiler would be 75 to 100 KB: 10 to 13 blocks of the K2's 64. That fits into memory, but not beside a large program in the Editor, and it would compile a few times slower than now.
+The compiler is about 53 KB of machine code made by oscar64. Our own code is one and a half times to twice as long. So the compiler would be 75 to 100 KB: 10 to 13 blocks of the K2's 64. That fits into memory, but not beside a large program in the Editor, and it would compile a few times slower than now.
 
 Savings, of which every program has something (`python tests/speed.py` measures them):
 
@@ -39,7 +39,7 @@ Savings, of which every program has something (`python tests/speed.py` measures 
 2. Done: bytes are computed and compared as bytes, and `i := i + 1` is one instruction where it can be.
 3. Done: strings are compared where they are, arrays are reached by a shorter way, and `for` between two constants knows beforehand how often.
 4. Done: with `{$B-}`, `and` and `or` stop when the answer is known. That takes no room for the left side's answer.
-5. To come: `const` parameters without a copy.
+5. Done: `const` parameters that are texts, arrays or records are not copied.
 
 ## The steps
 

@@ -23,7 +23,9 @@ enum {
 };
 
 /* ---- names ---- */
-enum { S_KEY, S_CONST, S_TYPE, S_VAR, S_REF, S_FIELD, S_PROC, S_STD, S_LABEL, S_DEV, S_UNIT, S_WORD };
+enum { S_KEY, S_CONST, S_TYPE, S_VAR, S_REF, S_CVAL, S_CREF, S_FIELD, S_PROC, S_STD, S_LABEL, S_DEV, S_UNIT, S_WORD };
+/* S_REF: a var parameter, whose address was given;  S_CVAL and S_CREF: const ones, a value or an address, which must not be changed.  From S_VAR to S_FIELD: variables */
+#define IS_VARIABLE(k)  ((k) >= S_VAR && (k) <= S_FIELD)
 struct sym {
 	u16 link;               /* the one before in the same row of the table */
 	u16 val;                /* constant: its value;  variable, field, procedure: where;  S_STD, S_WORD: which;  S_UNIT: its number */
@@ -55,7 +57,7 @@ struct type {
 	u8 kind;
 	u8 base;                /* subrange: of what;  array, set, pointer: what it is made of */
 	u8 index;               /* array: the type of its index */
-	u16 size;
+	u16 size;               /* 0 for an array: open, a parameter;  behind its address stands its highest index */
 	i16 lo, hi;             /* the smallest and largest;  string: hi is its length */
 };
 enum { TY_NONE, TY_INT, TY_BYTE, TY_CHAR, TY_BOOL, TY_REAL, TY_STR, TY_NIL, TY_SET, TY_TEXT, TY_MEM, TY_WORD, TY_FIRST };

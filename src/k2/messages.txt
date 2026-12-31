@@ -77,6 +77,8 @@
 207 This heading is not the same as the one before.
 208 These two units need each other: only one can come first.
 209 This file must begin with the word unit and its own name.
+213 This cannot be changed: it is const, or an array of ... without var.
+212 This else or endif has no ifdef before it.
 210 This unit is not on the card.
 211 The word interface or implementation belongs here.
 0 This is not right.
