@@ -82,6 +82,17 @@
 215 Only a procedure that lies in no other one can be a value here.
 216 This one has other parameters, or gives back something else.
 217 There is no such method in this record, or its body was there already.
+220 This is no instruction of the 65C02, or not with such an operand.
+221 That label is too far away for a branch: 127 bytes are the most.
+218 This one is called by the machine only: it is an interrupt's.
+222 A try needs an except or a finally before its end.
+223 There must be a class or an object here.
+224 A class needs a name, and stands outside of all procedures.
+225 A raise with nothing behind it belongs between except and end.
+226 This property can only get a value with := .
+227 This property can only be written, not read.
+228 There is no virtual method of this name that could be replaced.
+219 One cannot leave a try with a finally this way.
 212 This else or endif has no ifdef before it.
 210 This unit is not on the card.
 211 The word interface or implementation belongs here.
@@ -97,6 +108,10 @@
 145 the value does not fit the variable.
 146 the number is too large for a whole one.
 147 no procedure was put into this variable yet.
+148 there is no object here: it is nil.
+149 something was raised, and nobody caught it.
+150 this method is abstract: only classes that descend from it have it.
+151 this object is not of that class.
 255 the memory is full. Does a procedure call itself for ever?
 0 something went wrong.
 --

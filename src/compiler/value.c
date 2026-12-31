@@ -2,7 +2,7 @@
 #include "expr.h"
 #include "decl.h"
 
-static u8 same_two(struct heading* a, struct heading* b) {
+ENTRY u8 alike_(struct heading* a, struct heading* b) {
 	u8 n = a->n, k, t;
 	if (n != b->n || a->gives != b->gives) { return 0; }
 	while (n) {
@@ -19,7 +19,7 @@ ENTRY u8 same_heading_(u8 t, u8 u) {
 	struct heading a, b;
 	heading_type(&a, t);
 	heading_type(&b, u);
-	return same_two(&a, &b);
+	return alike_(&a, &b);
 }
 ENTRY u8 heading_spec_(void) {          /* procedure(x: integer), function: real, as a type */
 	struct sym* s;
@@ -74,7 +74,7 @@ ENTRY void a_procedure_(u8 t) {
 			set(O_CONST, t, s->val);
 			heading_of(&a, s);
 			heading_type(&b, t);
-			if (same_two(&a, &b)) {
+			if (alike_(&a, &b)) {
 				if (lev != 1 || s->owner) { err(215); return; }
 				next();
 				return;

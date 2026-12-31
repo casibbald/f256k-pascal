@@ -1,14 +1,15 @@
 # To do when the K2's 2 MB can be used
 
-A K2 has 2 MB of fast memory. With the core it comes with, and the kernel for it, a program gets 512 KB. The core called Core2x lets a program use all of it, and is twice as fast. What is on this page waits for that core **and a kernel that runs on it**. Nothing here holds up the steps in [SUPERPASCAL.md](SUPERPASCAL.md).
+A K2 has 2 MB of fast memory. With the core it comes with, a program gets 512 KB. The core called Core2x opens all of it, and is twice as fast. In the emulator that works today, and the kernel and SuperBASIC of November 2025 start there unchanged (tried on 31 December 2026). So what is on this page is made and tried in the emulator. On a real K2 it waits until that K2 has the core.
 
 ## First of all
 
-- [ ] A kernel for Core2x that reads the card, starts a `.pgz` and gives a program its blocks of memory
+- [x] In the emulator: a value in each of the four quarters of the 2 MB, by the memory table, and copied there and back by the DMA
+- [x] The kernel of today starts on the emulated Core2x
 - [ ] Everything there is today, tried on it unchanged: the Editor, the compiler, all test programs
 - [ ] Find out which core is there: bit 7 of `$D6A7` on I/O page 0 is set on Core2x
-- [ ] Numbers of blocks need ten bits there: the first 512 KB are blocks `$00` to `$3F` as today, the others `$100` to `$13F`, `$200` to `$23F` and `$300` to `$33F`; `$40` to `$7F` stay the flash. The upper two bits go to `$0002` and `$0003`, and the short specification of August 2025 has them for the first of the four memory tables only. The run-time's `far.s` and the compiler's changing of blocks have to know that
-- [ ] Decide what a program does on a K2 with 512 KB when it uses something from this page. Proposal: the compiler makes the same program as today as long as nothing from here is used, so it runs on every K2; one that needs more says so in a sentence when it starts
+- [ ] The kernel gives programs a memory table that reaches only the first 512 KB. The DMA reaches everything with any table. So the first form is: blocks of 8 KB in the upper 1.5 MB, copied to a place below 512 KB when they are needed. To be measured. The other way is table 0, whose blocks have ten bits: the first 512 KB are `$00` to `$3F` as today, the others `$100` to `$13F`, `$200` to `$23F` and `$300` to `$33F`; `$40` to `$7F` stay the flash
+- [ ] A program that uses nothing from this page stays the same, byte for byte, and runs on every K2. One that does says so in a sentence when it starts on a K2 without Core2x
 - [ ] The test that `k2emu --core1x` and `--core2x` both pass, for every change
 
 The K2 also has 128 MB of slower memory (DDR3). No core we know of lets a program reach it: the wiki calls it planned, with a place kept for a window at `$200000` to `$9FFFFF`. That is a matter of the core, not of the kernel, so nothing here counts on it.
@@ -47,7 +48,7 @@ The K2 also has 128 MB of slower memory (DDR3). No core we know of lets a progra
 | Units | 31, seven deep | |
 | A file that is open; all of them together | 128 KB; 136 KB, and 8 KB beside a picture | |
 | Units compiled once and kept | compiled again each time | They could stay in memory from one F5 to the next |
-| The compiler | 62 of 68 KB used; each of its parts must fit in 8 KB | More parts |
+| The compiler | 71 of 84 KB used; each of its parts must fit in 8 KB | More parts |
 
 ## The compiler in Pascal
 

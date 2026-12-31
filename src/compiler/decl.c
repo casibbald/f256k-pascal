@@ -10,6 +10,7 @@ static u8 pending;                      /* pointers to types that are not known 
 u8 open_forwards;
 static u8 type_spec(void);
 static void method_heading(u8 owner);
+u8 class_waits;                  /* what was read is class; and nothing more: the rest comes later in the same list */
 static struct sym* naming;               /* the name whose type is being read, 0: it has none */
 static void block(struct sym* self);
 
@@ -34,21 +35,32 @@ static u8 enumeration(void) {
 
 /* names that share a type: how many; the first in *first */
 static u8 more(void) {                  /* does this list of declarations go on? */
-	if (error || word) { return 0; }
+	if (error || (word && word < W_ASM) || (word >= W_CONSTRUCTOR && word <= W_OPERATOR)) { return 0; }
 	if (unit_sym && tok == T_END) { return 0; }
 	return tok != T_BEGIN && tok != T_LABEL && tok != T_CONST && tok != T_TYPE && tok != T_VAR && tok != T_PROCEDURE && tok != T_FUNCTION
 		&& tok != T_OVERLAY;
 }
 
-static u16 fields(u8 owner, u16 at) {   /* the size so far; also what a variant has in its brackets */
+ENTRY u16 class_fields_(u8 owner, u16 at) {   /* the size so far; also what a variant has in its brackets */
 	struct sym* s;
 	u8 n, t;
 	u16 most, part;
 	while (tok != T_CASE && tok != T_END && tok != T_RPAR && !error) {
-		if (tok == T_PROCEDURE || tok == T_FUNCTION) {
+		if (word >= W_PRIVATE && word <= W_PUBLIC) {    /* (nobody looks whether it is kept) */
+			next();
+			if (tok == T_COLON) { next(); }
+			continue;
+		}
+		if (tok == T_PROCEDURE || tok == T_FUNCTION || word == W_CONSTRUCTOR || word == W_DESTRUCTOR) {
 			types[owner].size = at;         /* (one may have the whole record as a parameter) */
-			while (tok == T_PROCEDURE || tok == T_FUNCTION) { method_heading(owner); }
-			return at;
+			method_heading(owner);
+			if (types[owner].hi) { continue; }      /* (in a class more fields may follow) */
+			if (tok != T_PROCEDURE && tok != T_FUNCTION && word != W_PROPERTY && (word < W_PRIVATE || word > W_PUBLIC)) { return at; }
+			continue;
+		}
+		if (word == W_PROPERTY) {
+			property_spec(owner);
+			continue;
 		}
 		n = name_list(owner, S_FIELD, &s);
 		need(T_COLON, 2);
@@ -98,7 +110,7 @@ static u16 fields(u8 owner, u16 at) {   /* the size so far; also what a variant 
 		}
 		need(T_COLON, 2);
 		need(T_LPAR, 4);
-		part = fields(owner, at);
+		part = class_fields_(owner, at);
 		if (part > most) { most = part; }
 		need(T_RPAR, 5);
 		if (tok != T_SEMI) { break; }
@@ -153,6 +165,10 @@ static u8 type_spec(void) {
 			next();
 			return s->type;
 		}
+		if (s->kind == S_WORD && word == W_CLASS) { 
+			job_sym = own;
+			return do_job(JOB_CLASS_TYPE);
+		 }
 		break;
 	case T_LPAR: return enumeration();
 	case T_CARET:
@@ -201,7 +217,7 @@ static u8 type_spec(void) {
 			if (own) { own->type = t; }     /* its methods and pointers may name it */
 		}
 		types[t].index = t;
-		types[t].size = fields(t, 0);
+		types[t].size = class_fields_(t, 0);
 		need(T_END, 14);
 		return t;
 	case T_SET:
@@ -380,7 +396,11 @@ static void type_list(void) {
 		naming = s;
 		t = type_spec();
 		if (error) { return; }
-		if (s->flag & F_FORWARD) {      /* pointers to it exist already */
+		if (class_waits) {
+			class_waits = 0;
+			if (!(s->flag & F_FORWARD)) { pending++; }
+			s->flag = F_FORWARD;
+		} else if (s->flag & F_FORWARD) {       /* pointers to it exist already */
 			a = &types[s->type];
 			b = &types[t];
 			a->kind = b->kind;
@@ -535,11 +555,13 @@ static void rest_of_heading(struct sym* self, u8 is_function) {         /* behin
 static void method_heading(u8 owner) {  /* in a record: its body comes later */
 	struct sym* self;
 	u16 mark;
-	u8 is_function = tok == T_FUNCTION;
+	u8 is_function = tok == T_FUNCTION, create = word == W_CONSTRUCTOR, slot = word == W_DESTRUCTOR, abstract;
 	next();
 	need_name();
 	if (error) { return; }
+	method_before(owner);
 	self = add(owner, S_PROC, 0, 0);
+	if ((slot || create) && !types[owner].hi) { err(224); }
 	next();
 	mark = names_top();
 	level++;
@@ -547,10 +569,20 @@ static void method_heading(u8 owner) {  /* in a record: its body comes later */
 	rest_of_heading(self, is_function);
 	level--;
 	if (tok != T_END) { need(T_SEMI, 1); }
+	job_sym = self;
+	abstract = method_ends(slot, owner);
 	if (error) { return; }
 	names_drop(mark, self->n);
+	if (abstract) {                         /* whoever calls that is told so */
+		self->val = here;
+		self->flag |= F_PLACED;
+		b2(0xa9, 150);
+		jsr(RT_RTERROR);
+		return;
+	}
 	stub(self);
 	self->flag |= F_FORWARD;
+	if (create) { self->flag |= F_CREATE; }
 	open_forwards++;
 }
 
@@ -561,6 +593,7 @@ static void procedure(struct sym* outer, u8 is_function) {
 	u16 mark, outer_locals = local_n, outer_exits = exits, outer_first = first_value, outer_last = last_value;
 	struct sym* outer_function = in_function;
 	u8 types_before, n, i, outer_labels = open_labels, outer_forwards = open_forwards, keep, k, owner = 0, outer_self = self_t, outer_lev = self_lev;
+	struct sym* outer_method = self_method;
 
 	if (outer) {                            /* its own body comes later: until then a jump stands for it */
 		if (!(outer->flag & F_PLACED)) {
@@ -575,11 +608,13 @@ static void procedure(struct sym* outer, u8 is_function) {
 	params_size = 0;
 	if (self && self->kind == S_TYPE && lin[at] == '.') {   /* TVec2.Add */
 		self_t = self->type;
+		if (is_class(self_t)) { self_t = types[self_t].base; }
 		next();
 		next();
 		if (tok != T_ID || cls(self_t) != K_RECORD) { err(217); return; }
 		owner = types[self_t].index;
 		self = find(owner);
+		self_method = self;
 		if (!self || !(self->flag & F_FORWARD) || self->unit != unit_now || self->lev != level) { err(217); return; }
 		self_lev = (u8) (level + 1);
 		params_size = 2;
@@ -640,6 +675,12 @@ static void procedure(struct sym* outer, u8 is_function) {
 	}
 	need(T_SEMI, 1);
 	if (error) { return; }
+	if (word == W_INTERRUPT) {              /* called by the machine */
+		if (self->n || self->type || level != 2) { err(216); return; }
+		self->slot = SLOT_INTERRUPT;
+		next();
+		need(T_SEMI, 1);
+	}
 	types_before = type_n;
 	if (tok == T_FORWARD || in_interface) {
 		if (tok == T_FORWARD) {
@@ -669,10 +710,11 @@ static void procedure(struct sym* outer, u8 is_function) {
 			tname[2] = 'L';
 			tname[3] = 'F';
 			tname_len = 4;
-			add(0, S_REF, self_t, 0);
+			k = hi_of(self_t);
+			if (k) { add(0, S_CVAL, k, 0); } else { add(0, S_REF, self_t, 0); }
 		}
 		deeper(5);
-		k = far_mode && unit_now && level == 2;
+		k = far_mode && unit_now && level == 2 && self->slot != SLOT_INTERRUPT;
 		if (k && !(far_mode & 16) && (u16) (data_top - here) > 16384) { k = 0; }
 		if (k) { k = go_far(self); }
 		block(self);
@@ -691,6 +733,7 @@ static void procedure(struct sym* outer, u8 is_function) {
 	in_function = outer_function;
 	self_t = outer_self;
 	self_lev = outer_lev;
+	self_method = outer_method;
 	open_labels = outer_labels;
 	open_forwards = outer_forwards;
 }
@@ -715,6 +758,11 @@ ENTRY void declarations(struct sym* self) {
 		case T_PROCEDURE: procedure(self, 0); continue;
 		case T_FUNCTION: procedure(self, 1); continue;
 		case T_OVERLAY: err(200); return;
+		case T_ID:
+			if (word == W_CONSTRUCTOR || word == W_DESTRUCTOR) {
+				procedure(self, 0);
+				continue;
+			}
 		}
 		return;
 	}
@@ -739,6 +787,7 @@ static void block(struct sym* self) {
 			patch((u16) (self->val + 1), here);
 		} else if (self->flag & F_JUMP) { patch((u16) (self->val + 1), here); } else { self->val = here; }
 		self->flag |= F_PLACED | F_OPEN;
+		if (self->slot == SLOT_INTERRUPT) { do_job(JOB_INTERRUPT_BEGINS); }
 		jsr(RT_ENTER);
 		b1(f);
 		w2(params);
@@ -793,6 +842,7 @@ u8 compile(u16 first, u16 stop) {
 	level = 1;
 	pending = 0;
 	naming = 0;
+	class_waits = 0;
 	open_forwards = 0;
 	params_size = 0;
 	first_value = 0;

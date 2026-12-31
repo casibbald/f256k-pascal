@@ -72,6 +72,8 @@ ENTRY void function(u8 which) {
 		b2(0xa2, 0);
 		set(O_AX, TY_INT, 0);
 		return;
+	case P_EXITCODE: set(O_GLOB, TY_BYTE, RT_EXCODE); return;
+	case P_ERRORADDR: set(O_GLOB, TY_WORD, RT_ERROR_AT); return;
 	case P_IORESULT:
 		jsr(RT_IORESULT);
 		set(O_AX, TY_INT, 0);

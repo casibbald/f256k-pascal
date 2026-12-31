@@ -174,19 +174,28 @@ static void argument(u8 kind, u8 t) {
 		jsr(y->size == 1 ? RT_PUSH1 : RT_PUSH2);
 	}
 }
+static u16 bytes;                       /* of all that were given */
+static void go(u16 to, u8 slot) {       /* call it.  slot: a virtual one, so the object knows where that is; its address lies below the parameters */
+	if (slot) {
+		if (bytes > 253) { err(99); }
+		b2(0xa9, (u8) (bytes + 2));
+		b2(0xa0, (u8) (2 * slot + 2));
+		jsr(RT_VCALL);
+	} else { jsr(to); }
+}
 static void arguments(struct heading* h) {
+	u16 so_far = 0;
 	u8 n = h->n;
+	bytes = 0;
 	if (!n) {
-		if (tok == T_LPAR) {            /* also with nothing in the brackets */
-			next();
-			need(T_RPAR, 5);
-		}
+		no_arguments();
 		return;
 	}
 	need(T_LPAR, 4);
 	for (;;) {
 		deeper(6);
 		param(h);
+		so_far += place_of(p_kind, p_type);
 		argument(p_kind, p_type);
 		deep -= 6;
 		if (error) { return; }
@@ -194,6 +203,7 @@ static void arguments(struct heading* h) {
 		if (!n) { break; }
 		need(T_COMMA, 3);
 	}
+	bytes = so_far;
 	need(T_RPAR, 5);
 }
 static void given_back(u8 t) {
@@ -203,11 +213,14 @@ static void given_back(u8 t) {
 }
 ENTRY void call_(struct sym* s) {
 	struct heading h;
-	u8 before = temps;
+	u8 before = temps, slot = s->slot;
 	u16 to = s->val;
+	if (direct) { slot = 0; }
+	direct = 0;
+	if (s->slot == SLOT_INTERRUPT) { err(218); return; }
 	heading_of(&h, s);
 	arguments(&h);
-	jsr(to);
+	go(to, slot);
 	temps = before;
 	given_back(h.gives);
 }
@@ -242,4 +255,38 @@ ENTRY void call_value_(void) {
 	label();
 	temps = before;
 	given_back(h.gives);
+}
+/* The property f of the record E;  the word behind its name is in hand, and tells whether it gets a value.  A field: E is that.  By a method: E is what it
+ * gives back, or a TY_NONE when it was written */
+ENTRY void property_(struct sym* f) {
+	u8 how = f->flag, t = f->type, k = f->lev, slot = f->n;
+	u16 at = f->val;
+	if (tok == T_ASSIGN || (tok >= T_ADDTO && tok <= T_DIVTO)) {
+		if (how & PROP_NO_WRITE) { err(213); return; }
+		at = f->ext;
+		slot = f->slot;
+		if (how & PROP_SETS) {
+			if (tok != T_ASSIGN) { err(226); return; }
+			address();
+			jsr(RT_PUSH2);
+			next();
+			argument(k, t);
+			bytes = place_of(k, t);
+			go(at, slot);
+			set(O_AX, TY_NONE, 0);
+			return;
+		}
+	} else {
+		if (how & PROP_NO_READ) { err(227); return; }
+		if (how & PROP_GETS) {
+			address();
+			jsr(RT_PUSH2);
+			bytes = 0;
+			go(at, slot);
+			given_back(t);
+			return;
+		}
+	}
+	E.v += at;
+	E.t = t;
 }

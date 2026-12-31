@@ -5,7 +5,7 @@
         .word x_sqrt,x_exp,x_ln,x_sin,x_cos,x_arctan,x_wreal,x_toreal
         .word x_begin,x_open,x_close,x_flush,x_erase,x_rename,x_oldname,x_eof
         .word x_eoln,x_pos,x_size,x_seek,x_put,x_get,x_left,x_skip
-        .word x_char,x_word,x_line,x_all,x_include,x_kreal,x_screen,x_claim,p_fopen,p_fread,p_fclose,x_textcolor,x_ground,x_window,x_save,x_boot,x_after
+        .word x_char,x_word,x_line,x_all,x_include,x_kreal,x_screen,x_claim,p_fopen,p_fread,p_fclose,x_textcolor,x_ground,x_window,x_save,x_boot,x_after,x_gotoxy,x_event,x_cursor,x_delay,x_clrscr,x_clreol,x_rdline,x_divaf
 
 ; The root, bit by bit: exact, and cut off.  Q: what is left (one byte before the point, five behind it), T: twice the root so far,
 ; ARG: the bit that is tried.  It fits if Q >= T + bit; then the root gets it.  Q doubles at each step, so the bit need not be squared.
@@ -215,7 +215,7 @@ x_ln:     lda FAC
         jsr arg2
         jsr a2f
         jsr arg1
-        jsr divaf
+        jsr x_divaf
         jsr keep1
         lda FAC
         beq @m
@@ -392,7 +392,7 @@ x_arctan: lda FAC
         jsr arg1
         jsr a2f
         jsr arg2
-        jsr divaf
+        jsr x_divaf
         pla
         lda #2
         pha
@@ -417,7 +417,7 @@ x_arctan: lda FAC
         jsr arg2
         jsr a2f
         jsr arg3
-        jsr divaf
+        jsr x_divaf
         pla
         ora #1
         pha
@@ -815,7 +815,7 @@ scale:  tay
         sta ARG,x
         dex
         bpl @l
-        jmp divaf
+        jmp x_divaf
 @rts:   rts
 
 ; FAC, above zero, as twelve digits in DIG (0 to 9 each) and the power of ten of the first in DEX.

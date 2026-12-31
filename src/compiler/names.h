@@ -47,11 +47,11 @@ u16 names_top(void);
 struct sym* names_at(u16 mark);
 void names_drop(u16 mark, u8 keep);     /* forget all names made since; keep: so many of them stay to be asked for, without their names */
 /* The store: names of the units that are done, short and without those of parameters.  Two blocks, 16 rows in each: where each row's newest name is and
- * where there is still room (two bytes each), and then of each name: the one before it (2), owner, kind, type, value (2), unit, flag, how many letters, the
+ * where there is still room (two bytes each), and then of each name: the one before it (2), owner, kind, type, value (2), unit, flag, slot, how many letters, the
  * letters;  of a procedure how many parameters, and of each its kind and type;  of a constant the real, or length and letters. */
 #define STORE_FREE      32
 #define STORE_FIRST     34
-#define STORE_LETTERS   10
+#define STORE_LETTERS   11
 void store_begin(void);
 u8 row(void);                           /* of the name in tname */
 u16 even(u16 n);
@@ -84,14 +84,15 @@ enum {
 	P_ASSIGN, P_RESET, P_REWRITE, P_APPEND, P_CLOSE, P_FLUSH, P_ERASE, P_RENAME, P_SEEK, P_BLOCKREAD, P_BLOCKWRITE, P_GETMEM, P_FREEMEM, P_INSLINE, P_DELLINE,
 	P_GRAPHMODE, P_TEXTMODE, P_CLEARPICTURE, P_PLOT, P_DRAW, P_CIRCLE, P_FILLBOX, P_SETCOLOR, P_SPRITE, P_HIDESPRITE, P_SOUND, P_NOSOUND, P_WAITFRAME,
 	P_TEXTCOLOR, P_TEXTBACKGROUND, P_WINDOW, P_LOADSPRITES,
-	P_INC, P_DEC, P_BREAK, P_CONTINUE, P_POKE, P_POKEW,
+	P_INC, P_DEC, P_BREAK, P_CONTINUE, P_POKE, P_POKEW, P_TAKEOVER,
 	P_FUNCTIONS,
 	P_ABS = P_FUNCTIONS, P_ARCTAN, P_CHR, P_CONCAT, P_COPY, P_COS, P_EOF, P_EOLN, P_EXP, P_FRAC, P_HI, P_INT, P_KEYPRESSED, P_LENGTH, P_LN, P_LO,
 	P_MEMAVAIL, P_ODD, P_ORD, P_POS, P_PRED, P_RANDOM, P_ROUND, P_SIN, P_SIZEOF, P_SQR, P_SQRT, P_SUCC, P_SWAP, P_TRUNC, P_UPCASE, P_PI,
-	P_FILEPOS, P_FILESIZE, P_IORESULT, P_MAXAVAIL, P_PTR, P_ADDR, P_GETDOTCOLOR, P_JOYSTICK, P_KEYDOWN, P_WHEREX, P_WHEREY, P_LOW, P_HIGH, P_PEEK, P_PEEKW, P_RESULT,
+	P_FILEPOS, P_FILESIZE, P_IORESULT, P_MAXAVAIL, P_PTR, P_ADDR, P_GETDOTCOLOR, P_JOYSTICK, P_KEYDOWN, P_WHEREX, P_WHEREY, P_LOW, P_HIGH, P_PEEK, P_PEEKW, P_EXITCODE, P_ERRORADDR, P_RESULT,
 	P_AT,                                   /* no name of its own: the sign @ */
 	P_NOTYET
 };
 enum { D_KBD, D_CON };
-enum { W_NONE, W_UNIT, W_USES, W_INTERFACE, W_IMPLEMENTATION, W_INITIALIZATION, W_FINALIZATION };
+enum { W_NONE, W_UNIT, W_USES, W_INTERFACE, W_IMPLEMENTATION, W_INITIALIZATION, W_FINALIZATION, W_ASM, W_INTERRUPT, W_CONSTRUCTOR, W_DESTRUCTOR, W_OPERATOR, W_CLASS, W_VIRTUAL, W_OVERRIDE, W_ABSTRACT, W_PROPERTY,
+	W_PRIVATE, W_PROTECTED, W_PUBLIC, W_INHERITED, W_IS, W_AS, W_TRY, W_EXCEPT, W_FINALLY, W_RAISE, W_ON };
 #endif

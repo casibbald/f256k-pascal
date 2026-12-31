@@ -1,6 +1,6 @@
 ; session.s: Pascal for a program that has the K2's memory itself, which is Forge's editor.
 ;
-; It lies in block 44, seen at $A000, beside the words that the compiler knows.  Whoever calls has $2000 to $9FFF in blocks 1 to 4, puts block 44 to
+; It lies in block 44, seen at $A000, before the sentences.  Whoever calls has $2000 to $9FFF in blocks 1 to 4, puts block 44 to
 ; $A000, calls s_compile or s_run, and puts back what was there.  The program's text is in block 32 on, with a 0 at its end.  The call takes the place of
 ; $0200 to $1FFF by the run-time for as long as it lasts; that and the zero page are again as they were when it comes back.  See docs/EDITOR.md.
         .org $A700

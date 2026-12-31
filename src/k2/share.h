@@ -30,7 +30,9 @@
 #define FUNC_BLOCK      54              /* only its lower half: the upper one is src/run/gfx.s.  55: src/run/far.s */
 #define CALL_BLOCK      51              /* (the Editor has the last quarter of what was copied there: it copies no more than 24 KB while Pascal is in memory;  behind it src/run/long.s) */
 #define WIDE_BLOCK      61              /* (the Editor used to remember more for "undo") */
-#define WORDS_BLOCK     44              /* the words that the compiler knows from the beginning */
+#define OBJ_BLOCK       60              /* (and more for "undo") */
+#define LAST_BLOCK      59              /* behind the words that the compiler knows */
+#define WORDS_BLOCK     59              /* the words that the compiler knows from the beginning */
 #define NAMES_BLOCK     46
 #define SLOT_8000       0x000c
 #define SLOT_A000       0x000d

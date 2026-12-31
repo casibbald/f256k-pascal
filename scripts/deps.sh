@@ -72,3 +72,49 @@ grep -q "each one once" "$calls" || perl -0pi -e 's|(void GlobalAnalyzer::MarkRe
 }
 |s' "$calls"
 grep -q "each one once" "$calls" || { echo "$calls: it does not look as it did" >&2; exit 1; }
+# The same again where it settles in which places of the zero page the arguments go: a function that calls itself needs the most of all it reaches.
+grep -q "the most of all it reaches" "$calls" || perl -0pi -e 's#(void GlobalAnalyzer::CheckFastcall\(Declaration\* procDec, bool head\)\n\{)#$1
+	if ((procDec->mFlags & DTF_FUNC_RECURSIVE) && !(procDec->mBase->mFlags & DTF_FASTCALL) && procDec->mType == DT_CONST_FUNCTION && !(procDec->mValue && procDec->mValue->mType == EX_DISPATCH))
+	{
+		static ExpandingArray<Declaration*>	done;	// the most of all it reaches, once
+		if (done.Contains(procDec))
+			return;
+		done.Push(procDec);
+		ExpandingArray<Declaration*>	seen;
+		int	most = 0, most2 = 0;
+		seen.Push(procDec);
+		for (int j = 0; j < seen.Size(); j++)
+			for (int k = 0; k < seen[j]->mCalled.Size(); k++)
+			{
+				Declaration* to = seen[j]->mCalled[k];
+				for (int v = 0; v < (to->mType == DT_TYPE_FUNCTION ? mVariableFunctions.Size() : 1); v++)
+				{
+					Declaration* cf = to;
+					if (to->mType == DT_TYPE_FUNCTION)
+					{
+						cf = mVariableFunctions[v];
+						if (!cf->mBase->IsSame(to))
+							continue;
+					}
+					if ((cf->mFlags & DTF_FUNC_RECURSIVE) && !(cf->mBase->mFlags & DTF_FASTCALL))
+					{
+						if (!seen.Contains(cf))
+							seen.Push(cf);
+						continue;
+					}
+					CheckFastcall(cf, false);
+					if (cf->mFlags & DTF_DYNSTACK)
+						procDec->mFlags |= DTF_DYNSTACK;
+					if (cf->mBase->mFastCallSize > most)
+						most = cf->mBase->mFastCallSize;
+					if (cf->mBase->mFastCallSize2 > most2)
+						most2 = cf->mBase->mFastCallSize2;
+				}
+			}
+		procDec->mFastCallBase = procDec->mFastCallSize = procDec->mBase->mFastCallBase = procDec->mBase->mFastCallSize = most;
+		procDec->mFastCallBase2 = procDec->mFastCallSize2 = procDec->mBase->mFastCallBase2 = procDec->mBase->mFastCallSize2 = most2;
+		procDec->mBase->mFlags |= DTF_STACKCALL;
+		return;
+	}
+#s' "$calls"
+grep -q "the most of all it reaches" "$calls" || { echo "$calls: it does not look as it did" >&2; exit 1; }

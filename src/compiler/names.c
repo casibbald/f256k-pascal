@@ -26,7 +26,7 @@ u16 pool_n;                      /* 0 is never used */
 u16 pool_top;                    /* from here up: the units' own names, the newest first */
 u16 rows[32];
 #define SYM(at) ((struct sym*) (void*) (pool + (at)))
-#define FIXED 14                        /* the bytes of a name's entry before the name itself */
+#define FIXED 15                        /* the bytes of a name's entry before the name itself */
 
 u8 row(void) { return (u8) ((u8) (tname[0] + tname[tname_len - 1] * 3 + tname_len) & 31); }
 
@@ -73,6 +73,7 @@ static struct sym* another_known(u8 unit) {
 	s->lev = 0;
 	s->n = 0;
 	s->flag = 0;
+	s->slot = 0;
 	s->unit = unit;
 	s->len = tname_len;
 	return s;
@@ -90,7 +91,7 @@ static struct sym* store_find(u8 owner) {
 		a = (u16) (p[0] | (u16) p[1] << 8);
 		if (!a) { words_out(); return 0; }
 		p = w + a;
-		if (p[9] != tname_len || p[2] != owner) { continue; }
+		if (p[10] != tname_len || p[2] != owner) { continue; }
 		unit = p[7];
 		if (!owner) {
 			if (only_unit != 255 ? unit != only_unit : !(sees[unit] & unit_depth)) { continue; }
@@ -106,8 +107,14 @@ static struct sym* store_find(u8 owner) {
 	s->type = p[4];
 	s->val = (u16) (p[5] | (u16) p[6] << 8);
 	s->flag = p[8];
+	s->slot = p[9];
 	s->lev = 1;
-	if (s->kind == S_PROC) {
+	if (s->kind == S_PROP) {
+		p += (u8) (STORE_LETTERS + tname_len);
+		s->ext = (u16) (p[0] | (u16) p[1] << 8);
+		s->n = p[2];
+		s->lev = p[3];
+	} else if (s->kind == S_PROC) {
 		s->n = r;
 		s->ext = (u16) (a + STORE_LETTERS + tname_len);
 	} else if (s->kind == S_CONST && (s->type == TY_LONG || s->type == TY_CARD)) {
@@ -238,6 +245,7 @@ struct sym* add(u8 owner, u8 kind, u8 type, u16 val) {
 	s->lev = level;
 	s->n = 0;
 	s->flag = 0;
+	s->slot = 0;
 	s->unit = owner == UNITS ? 255 : unit_now;
 	s->len = tname_len;
 	for (i = 0; i != tname_len; i++) { s->name[i] = tname[i]; }

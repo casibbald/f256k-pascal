@@ -17,7 +17,7 @@ class K2:
         """as the shell does it: what k_par says afterwards, and the code"""
         m=s.m; m.banks=1; ctypes.memset(m.far,0xEE,64*8192)
         for a,b in s.parts: m.far[a:a+len(b)]=list(b)
-        m.far[44*8192:44*8192+len(s.words)]=list(s.words); (a,b),*far=s.run; m.mem[a:a+len(b)]=list(b)
+        m.far[59*8192:59*8192+len(s.words)]=list(s.words); (a,b),*far=s.run; m.mem[a:a+len(b)]=list(b)
         for a,b in far: m.far[a:a+len(b)]=list(b)
         src=source.encode('latin1')+b'\0'; m.far[32*8192:32*8192+len(src)]=list(src)
         for i in range(1,6): m.mem[8+i]=i

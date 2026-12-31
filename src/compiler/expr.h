@@ -2,13 +2,23 @@
 #define EXPR_H
 #include "gen.h"
 void expr(void);
-void variable(struct sym* s);           /* the variable that begins with s, whose name is read already: E */
+void variable(struct sym* s);           /* the variable that starts_here with s, whose name is read already: E */
 struct sym* known(void);                /* the name in hand, also of a field of a record in a with; 0 and mistake 41: there is none */
 extern u8 read_only, open_lev, withs_fixed[];
 extern u16 open_at;
 u8 open_array(u8 t);
 void open_high(void);                   /* the highest index of the open array read last: E */
 extern u8 called, self_t, self_lev;
+extern struct sym* self_method;
+extern u8 starts_here;                       /* a statement begins with this factor, so it may be a method that gives nothing back */
+void factor(void);
+extern u8 direct;                       /* the next call is not to look which method the object has: class.c */
+u8 is_class(u8 t);
+u8 hi_of(u8 t);                         /* the lower half of a type's hi, and so on */
+u8 lo_of(u8 t);
+u16 table_of(u8 t);                     /* of a class: where its table is */
+struct sym* find_member(u8 owner);      /* also of those from which it descends */
+void no_arguments(void);                /* perhaps empty brackets */
 void call_known(struct sym* s);         /* the same, or a method whose record is not named */
 void call(struct sym* s);               /* a procedure or function of the program; its name is read already */
 void function(u8 which);                /* a built-in one */
@@ -22,7 +32,7 @@ void call_or_not(void);
 u8 pointers_fit(u8 t);                  /* E, a pointer, as a t */
 void structured(u8 t);                  /* a variable of just this type; its address */
 u8 constant(void);                      /* its type; the value in tval, treal or tstr */
-void rest_of_text(void);                /* an expression that begins with the string in tstr, behind which the next word is read already */
+void rest_of_text(void);                /* an expression that starts_here with the string in tstr, behind which the next word is read already */
 void expr_begin(void);
 /* pieces that the built-in ones use too */
 u8 letters(u8 t);                       /* a string, or what can pass for one */

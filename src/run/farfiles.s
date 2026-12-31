@@ -1307,7 +1307,7 @@ answer: jsr NEXT                        ; what the kernel says about a file; key
         cmp #$3C
         bcs @k
         rts
-@k:     jsr p_event
+@k:     jsr x_event
         bra answer
 k_fopen: pha
         jsr fromstr
@@ -1457,3 +1457,274 @@ k_frename: lda #<OLDNAME                ; OLDNAME gets the name in STRBUF
 STREAM: .byte 0
 LEFT_:  .byte 0
 PATH:   .res 264
+
+; ---- of the screen, the keys and the clock what needs not be there always ----
+x_gotoxy: ldx R                         ; column R, line A, from 1
+        beq @a
+        dex
+        cpx wcols
+        bcc @a
+        ldx wcols
+        dex
+@a:     stx k_column
+        tax
+        beq @b
+        dex
+        cpx wrows
+        bcc @b
+        ldx wlast
+@b:     stx k_row
+        rts
+
+x_event: lda k_event                    ; what the kernel told: a key?
+        cmp #10                         ; one is up again
+        bne @d
+        lda k_event+5
+        ldx #HELD_N-1
+@u:     cmp held,x
+        bne @v
+        stz held,x
+@v:     dex
+        bpl @u
+        rts
+@d:     cmp #8                          ; one went down
+        bne @r
+        lda k_event+5
+        beq @r
+        ldx #HELD_N-1
+@w:     ldy held,x
+        beq @h
+        dex
+        bne @w
+@h:     sta held,x
+        cmp #3
+        beq @stop
+        cmp #27
+        beq @stop
+        ldx k_event+6                   ; F1 and the like: no letters
+        bmi @r
+        ldx key_in
+        sta keys,x
+        inx
+        txa
+        and #15
+        cmp key_out
+        beq @r                          ; full
+        sta key_in
+        rts
+@stop:  lda #$80
+        sta STOPPED
+@r:     rts
+x_cursor: lda k_column
+        cmp wcols
+        bcc @a
+        lda wcols
+        dec a
+@a:     clc
+        adc wleft
+        sta CURSOR+4
+        stz CURSOR+5
+        lda k_row
+        clc
+        adc wtop
+        sta CURSOR+6
+        stz CURSOR+7
+        lda #'_'
+        sta CURSOR+2
+        lda #1                          ; it blinks
+        sta CURSOR
+        rts
+
+x_delay: sta DIVN                       ; AX thousandths of a second
+        stx DIVN+1
+        lda #17
+        sta DIVD
+        stz DIVD+1
+        lda QUOT
+        sta W
+        lda QUOT+1
+        sta W+1
+@next:  lda W
+        ora W+1
+        beq @r
+        jsr frames
+        sta W2
+@wait:  jsr YIELD
+        jsr p_poll
+        bit STOPPED
+        bmi @stop
+        jsr frames
+        cmp W2
+        beq @wait
+        lda W
+        bne @d
+        dec W+1
+@d:     dec W
+        bra @next
+@r:     rts
+@stop:  jmp stop
+x_clrscr: stz k_column
+        lda wlast
+        sta k_row
+@a:     jsr where
+        jsr blank
+        dec k_row
+        bpl @a
+        stz k_row
+        rts
+x_clreol: jsr where
+        sec
+        lda wcols
+        sbc k_column
+        beq @r
+        bcc @r
+        jmp blanka
+@r:     rts
+x_rdline: stz INPOS
+        ldy #0
+@key:   phy
+        jsr p_getkey
+        ply
+        cmp #13
+        beq @end
+        cmp #8
+        beq @back
+        cmp #127
+        beq @back
+        cmp #24
+        beq @all
+        cmp #26
+        beq @eof
+        cmp #32
+        bcc @key
+        cpy #126
+        bcs @key
+        sta LINE,y
+        iny
+        jsr putc
+        bra @key
+@back:  jsr @one
+        bra @key
+@all:   cpy #0
+        beq @key
+        jsr @one
+        bra @all
+@one:   cpy #0
+        beq @no
+        dey
+        lda #8
+        jsr putc
+        lda #' '
+        jsr putc
+        lda #8
+        jmp putc
+@eof:   sta LINE,y
+        iny
+@end:   sty INLEN
+        lda #$1A
+        sta LINE,y
+@no:    rts
+x_divaf: lda FAC
+        bne @a
+        lda #$02
+        jmp rterror
+@a:     lda ARG
+        beq @zero
+        lda FS
+        eor AS
+        sta FS
+        sec                             ; the exponent: ARG - FAC + 128, one more if the left fraction is not smaller
+        lda ARG
+        sbc FAC
+        tax
+        lda #0
+        sbc #0
+        sta W+1
+        jsr @cmp
+        lda #0
+        rol
+        sta W
+        txa
+        clc
+        adc #$80
+        tax
+        lda W+1
+        adc #0
+        sta W+1
+        txa
+        clc
+        adc W
+        sta FAC
+        lda W+1
+        adc #0
+        beq @fine
+        bmi @zero
+        jmp overflow
+@zero:  jmp fzero
+@fine:  lda FAC
+        beq @zero
+        ldx #4
+@z:     stz Q,x
+        dex
+        bpl @z
+        lda W
+        bne @in
+        jsr @twice
+        bra @go
+@in:    clc
+@go:    ldy #40
+@loop:  bcs @fits                       ; a bit went out at the top: it fits surely
+        jsr @cmp
+        bcc @no
+@fits:  sec
+        lda AM
+        sbc FM
+        sta AM
+        lda AM+1
+        sbc FM+1
+        sta AM+1
+        lda AM+2
+        sbc FM+2
+        sta AM+2
+        lda AM+3
+        sbc FM+3
+        sta AM+3
+        lda AM+4
+        sbc FM+4
+        sta AM+4
+        sec
+@no:    rol Q
+        rol Q+1
+        rol Q+2
+        rol Q+3
+        rol Q+4
+        jsr @twice
+        dey
+        bne @loop
+        ldx #4
+@q:     lda Q,x
+        sta FM,x
+        dex
+        bpl @q
+        rts
+@twice: asl AM
+        rol AM+1
+        rol AM+2
+        rol AM+3
+        rol AM+4
+        rts
+@cmp:   lda AM+4                        ; carry: AM >= FM
+        cmp FM+4
+        bne @d
+        lda AM+3
+        cmp FM+3
+        bne @d
+        lda AM+2
+        cmp FM+2
+        bne @d
+        lda AM+1
+        cmp FM+1
+        bne @d
+        lda AM
+        cmp FM
+@d:     rts

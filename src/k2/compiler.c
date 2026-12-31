@@ -4,7 +4,7 @@
 #pragma region(startup, 0x2000, 0x2080, , , {startup})
 #pragma region(main, 0x2080, 0x8000, , , {code, data, bss, heap, stack})
 #pragma heapsize(0)
-#pragma stacksize(2500)
+#pragma stacksize(1700)
 
 #define FAR_WORDS
 #define POOL_AT         0xa000
@@ -35,6 +35,12 @@
 #pragma section(wide_code, 0)
 #pragma section(wide_data, 0)
 #pragma region(wide, 0x8000, 0xa000, , 6, {wide_code, wide_data})
+#pragma section(obj_code, 0)
+#pragma section(obj_data, 0)
+#pragma region(obj, 0x8000, 0xa000, , 7, {obj_code, obj_data})
+#pragma section(last_code, 0)
+#pragma section(last_data, 0)
+#pragma region(last, 0x8900, 0xa000, , 8, {last_code, last_data})       /* before it are the words */
 #if RT_GFX_END > 0x3820
 #error gfx.s is too long
 #endif
@@ -49,7 +55,6 @@
 #pragma code(stmt_code)
 #pragma data(stmt_data)
 #include "../compiler/stmt.c"
-#include "../compiler/value.c"
 #pragma code(std_code)
 #pragma data(std_data)
 #include "../compiler/std.c"
@@ -57,7 +62,6 @@
 #pragma code(func_code)
 #pragma data(func_data)
 #include "../compiler/func.c"
-#include "../compiler/unit.c"
 #pragma code(more_code)
 #pragma data(more_data)
 #include "../compiler/logic.c"
@@ -70,6 +74,14 @@
 #include "../compiler/wide.c"
 #include "../compiler/defines.c"
 #include "../compiler/typed.c"
+#pragma code(obj_code)
+#pragma data(obj_data)
+#include "../compiler/asm.c"
+#include "../compiler/class.c"
+#include "../compiler/value.c"
+#pragma code(last_code)
+#pragma data(last_data)
+#include "../compiler/unit.c"
 #pragma code(code)
 #pragma data(data)
 
@@ -81,8 +93,8 @@ __noinline void from_unit(void) { VISIT(STD_BLOCK, from_unit_()); }
 __noinline void new_text(void) { VISIT(STD_BLOCK, new_text_()); }
 __noinline u8 scan_away(struct scan_place* p, struct sym* unit) { u8 r; VISIT(STD_BLOCK, r = scan_away_(p, unit)); return r; }
 __noinline void scan_back(struct scan_place* p) { VISIT(STD_BLOCK, scan_back_(p)); }
-__noinline void names_begin(void) { VISIT(STD_BLOCK, names_begin_()); }
-__noinline void store_begin(void) { VISIT(STD_BLOCK, store_begin_()); }
+__noinline void names_begin(void) { VISIT(LAST_BLOCK, names_begin_()); }
+__noinline void store_begin(void) { VISIT(LAST_BLOCK, store_begin_()); }
 __noinline void times(u8 t) { VISIT(STD_BLOCK, times_(t)); }
 __noinline void further(void) { VISIT(STD_BLOCK, further_()); }
 __noinline void set_of(void) { VISIT(STD_BLOCK, set_of_()); }
@@ -94,11 +106,16 @@ __noinline void one_side(struct opnd* l, u8 or_) { VISIT(FUNC_BLOCK, one_side_(l
 __noinline void other_side(struct opnd* l, u8 or_) { VISIT(FUNC_BLOCK, other_side_(l, or_)); }
 __noinline void call(struct sym* s) { VISIT(CALL_BLOCK, call_(s)); }
 __noinline void parameters(struct sym* self) { VISIT(CALL_BLOCK, parameters_(self)); }
-__noinline u8 same_heading(u8 t, u8 u) { u8 r; VISIT(STMT_BLOCK, r = same_heading_(t, u)); return r; }
-__noinline u8 heading_spec(void) { u8 r; VISIT(STMT_BLOCK, r = heading_spec_()); return r; }
+__noinline u8 same_heading(u8 t, u8 u) { u8 r; VISIT(OBJ_BLOCK, r = same_heading_(t, u)); return r; }
+__noinline u8 heading_spec(void) { u8 r; VISIT(OBJ_BLOCK, r = heading_spec_()); return r; }
 __noinline void call_value(void) { VISIT(CALL_BLOCK, call_value_()); }
-__noinline void a_procedure(u8 t) { VISIT(STMT_BLOCK, a_procedure_(t)); }
+__noinline void a_procedure(u8 t) { VISIT(OBJ_BLOCK, a_procedure_(t)); }
 __noinline void typed(u8 t) { VISIT(WIDE_BLOCK, typed_(t)); }
+__noinline u8 object_job(u8 job, u8 x, u8 y) { u8 r; VISIT(OBJ_BLOCK, r = object_job_(job, x, y)); return r; }
+__noinline u16 class_fields(u8 owner, u16 at) { u16 r; VISIT(DECL_BLOCK, r = class_fields_(owner, at)); return r; }
+__noinline void property(struct sym* f) { VISIT(CALL_BLOCK, property_(f)); }
+__noinline u8 alike(struct heading* a, struct heading* b) { u8 r; VISIT(OBJ_BLOCK, r = alike_(a, b)); return r; }
+__noinline void do_statement(void) { VISIT(STMT_BLOCK, statement()); }
 __noinline void calls_begin(void) { VISIT(CALL_BLOCK, calls_begin_()); }
 __noinline void defines_begin(void) { VISIT(WIDE_BLOCK, defines_begin_()); }
 __noinline void convert(u8 t, u8 cast) { VISIT(WIDE_BLOCK, convert_(t, cast)); }
@@ -121,8 +138,8 @@ __noinline void do_compound(void) { VISIT(STMT_BLOCK, compound()); }
 __noinline void do_statements_begin(void) { VISIT(STMT_BLOCK, statements_begin()); }
 __noinline void do_declare_here(void) { VISIT(DECL_BLOCK, declare_here()); }
 __noinline void do_declarations(struct sym* self) { VISIT(DECL_BLOCK, declarations(self)); }
-__noinline void do_uses(void) { VISIT(FUNC_BLOCK, uses()); }
-__noinline void do_unit_alone(void) { VISIT(FUNC_BLOCK, unit_alone()); }
+__noinline void do_uses(void) { VISIT(LAST_BLOCK, uses()); }
+__noinline void do_unit_alone(void) { VISIT(LAST_BLOCK, unit_alone()); }
 __noinline void do_standard(u8 which) { VISIT(STD_BLOCK, standard(which)); }
 __noinline void do_text_with_values(void) { VISIT(STD_BLOCK, text_with_values()); }
 __noinline void do_function(u8 which) { VISIT(FUNC_BLOCK, function(which)); }

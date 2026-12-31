@@ -17,12 +17,12 @@ The compiler reads the text once and writes machine code as it goes. It keeps na
 
 | | Used | Of |
 | --- | --- | --- |
-| The compiler | 62 KB | 68 KB, its variables and stack included |
+| The compiler | 71 KB | 84 KB, its variables and stack included |
 | Names and types | about 330 names of the program, and 16 KB for those of its units | 8 KB |
 | A program with its data | | 40 KB |
 | The run-time | 7.4, 7.4, 2.0 and 2.2 KB | 7.4, 8, 2 and 2.2 KB |
 
-The compiler is in seven parts, six of which take turns, so each new thing goes where there is room.
+The compiler is in ten parts, nine of which take turns, so each new thing goes where there is room.
 
 ## The steps
 
@@ -137,16 +137,53 @@ Done ([programs/menu.pas](../programs/menu.pas) shows both):
 - `p.hit(2)`, `a[i].hit(2)`, `q^.hit(2)` and `with p do hit(2)` all work, also in units. A call costs as much as with one parameter more.
 - The type needs a name. `record` with a variant part (`case`) cannot have methods.
 
+**Classes.** [programs/classes.pas](../programs/classes.pas) shows most of it.
+
+| | |
+| --- | --- |
+| `type dog = class(animal) ... end` | one ancestor or none. Fields and methods in any order |
+| `d := dog.create('Rex')`, `d.free` | a new object, all zeros and empty, and its end. `free` does nothing with `nil`. Without a constructor of one's own, `create` takes no parameters |
+| `virtual`, `override`, `abstract` | the object knows which method it has. One that is `abstract` stops the program with a sentence |
+| `inherited`, `inherited name(x)` | the ancestor's method. Alone only for a method without parameters |
+| `destructor destroy; override;` | what `free` does first |
+| `x is dog`, `(x as dog).tricks`, `dog(x).tricks` | `as` looks whether it is right, the other does not |
+| `property age: integer read f write g` | `f` and `g` are fields or methods |
+| `dog = class;` | the rest follows in the same `type`, for classes that need each other |
+| `private`, `public`, `protected` | read, but nobody looks whether it is kept |
+
+- A variable of a class is an address, two bytes. `a := b` means the same object, not a copy. An object takes two bytes more than its fields, and a call of a `virtual` method about 130 cycles more than one of another.
+- Nobody counts who still needs an object: `free` is the program's business, as `dispose` is.
+- Classes have names and stand outside of procedures. They can be in units.
+- Not there: methods of the class itself (`class function`), `interface` as a type, properties with an index.
+
 To come:
 
-- `class` with one ancestor, `virtual`, `override`, `inherited`, `create`, `destroy`, `private` and `public`: a table of addresses for each class, as usual
-- `property`
 - Overloading, also of `+` and the like for one's own types
 
-### 6. Mistakes that are caught
+### 6. Mistakes that are caught: done
 
-- `try ... except`, `try ... finally`, `raise`: each `try` keeps a note of where the stacks were, and `raise` goes back to the last one
-- `Result<T, E>` with `case`: a record with a variant part
+[programs/caught.pas](../programs/caught.pas)
+
+- `try ... except ... end` catches what goes wrong, also what the run-time says: a division by zero, an index that is too large, a file that is not there. `exitcode` is then its number. RUN/STOP cannot be caught.
+- `raise x` takes an object of any class. `on e: toomuch do` catches those of that class and what descends from it; `else` catches the rest. The object goes away at the end of the `on`. `raise` alone throws it again.
+- `try ... finally ... end` does the last part in any case. `exit`, `break` and `continue` cannot lead out of its first part (219); out of a `try ... except` they can.
+- `except` and `finally` in one `try` are not there: put one `try` into another.
+- A `try` where nothing goes wrong takes about 520 cycles, and one that catches about 1000 more. What nobody catches stops the program at its line, as ever.
+
+### 6b. Down to the machine: done
+
+For a kernel and for quick loops. [programs/assembler.pas](../programs/assembler.pas)
+
+| | |
+| --- | --- |
+| `asm ... end` | the instructions of the 65C02, and some of the 65816's. One a line, or with `;` between. `@name:` is a place to jump to, `db` and `dw` are bytes and words |
+| Names in it | global variables and procedures are addresses, also `sum + 1`, `<sum`, `>sum`. Constants are numbers. For a parameter or a variable of the procedure the name is its distance from `bp`: `ldy #n`, `lda (bp),y` |
+| What it may change | A, X and Y. The run-time has the rest of the zero page |
+| `procedure tick; interrupt;` | saves everything and ends with `rti`. It is not called but put into a vector: `pokew($FFFE, word(@tick))`, which needs a machine without the kernel. No `*`, `/`, `mod`, reals or files in it, and no code that lies in other blocks |
+| `takeover(p)` | from now on the kernel is out of the way for good, and `p` is called when the program ends or fails. For programs that are the system themselves |
+| `exitcode`, `erroraddr` | the number of the last mistake, and where it was |
+
+- `Result<T, E>` with `case`: to come, as a record with a variant part
 
 ### 7. Far out
 
@@ -163,11 +200,11 @@ To come:
 
 ## Later, with 2 MB
 
-What does not fit in 512 KB waits until a kernel for the core Core2x gives a program all of the K2's 2 MB: `ansistring` and `unicodestring`, dynamic arrays, interfaces that count who uses them, lists with values of different types, channels that keep messages, regular expressions in the language, and optimising over the whole program. [TODO.md](TODO.md) has the list, with the reasons and the limits that can go up then.
+What does not fit in 512 KB needs the core Core2x, with which a program can reach all of the K2's 2 MB. In the emulator that works, also with today's kernel, so it is made there first: `ansistring` and `unicodestring`, dynamic arrays, interfaces that count who uses them, lists with values of different types, channels that keep messages, regular expressions in the language, and optimising over the whole program. [TODO.md](TODO.md) has the list, with the reasons and the limits that can go up then.
 
 ## Compiling itself
 
-What that takes, with measurements: [SELFHOST.md](SELFHOST.md). In short: units, and nothing from steps 5 to 7.
+What that takes, with measurements: [SELFHOST.md](SELFHOST.md). In short: units and `asm`; the rest of steps 5 to 7 makes it nicer, not possible.
 
 ## And the Rust compiler
 

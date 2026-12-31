@@ -17,7 +17,7 @@ for k,v in T.items():
 o+=[('T',i,n) for n,i in {'INTEGER':1,'SMALLINT':1,'BYTE':2,'CHAR':3,'BOOLEAN':4,'REAL':5,'SINGLE':5,'DOUBLE':5,'EXTENDED':5,'POINTER':7,'TEXT':9,'WORD':11,'SHORTINT':12,'LONGINT':13,'CARDINAL':14,'LONGWORD':14,'DWORD':14,'Q8.8':15,'Q12.12':16}.items()]
 o+=[('P',v,k[2:]) for k,v in P.items() if k not in('P_FUNCTIONS','P_NOTYET','P_AT')]+[('P',P['P_NOTYET'],n) for n in NOTYET]+[('P',P['P_'+b],a) for a,b in ALIAS.items()]+[('C',i,n) for i,n in enumerate(COLOURS)]
 o+=[('D',0,'KBD')]+[('D',1,n) for n in 'CON TRM INPUT OUTPUT LST AUX USR'.split()]+[('B',1,'TRUE'),('B',0,'FALSE'),('I',1,'MAXINT'),('V',1,'MEM')]
-o+=[('W',i,n) for i,n in enumerate('UNIT USES INTERFACE IMPLEMENTATION INITIALIZATION FINALIZATION'.split(),1)]
+o+=[('W',i,n) for i,n in enumerate('UNIT USES INTERFACE IMPLEMENTATION INITIALIZATION FINALIZATION ASM INTERRUPT CONSTRUCTOR DESTRUCTOR OPERATOR CLASS VIRTUAL OVERRIDE ABSTRACT PROPERTY PRIVATE PROTECTED PUBLIC INHERITED IS AS TRY EXCEPT FINALLY RAISE ON'.split(),1)]
 rows=[[] for _ in range(32)]
 for k,v,n in o: rows[ord(n[0])+ord(n[-1])*3+len(n)&31].append(bytes(['KTPDBICWV'.index(k)<<4|len(n),v])+n.encode()); assert len(n)<16
 at=66; b=b''; starts=[]

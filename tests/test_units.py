@@ -2,6 +2,44 @@
 import os,sys,tempfile,shutil
 import pas
 B='unit %s; interface %s implementation %s end.'
+SHAPES="""unit shapes; interface
+type shape = class
+  x, y: integer;
+  constructor create(px, py: integer);
+  destructor destroy; override;
+  function area: integer; virtual; abstract;
+  function sum: integer;
+  procedure move(d: integer); virtual;
+  property left: integer read x write x;
+  property place: integer read sum;
+end;
+box = class(shape) w: integer; function area: integer; override; end;
+error = class text: string[20]; end;
+procedure fail(const s: string);
+procedure show(s: shape);
+implementation
+constructor shape.create(px, py: integer); begin inherited create; x := px; y := py end;
+destructor shape.destroy; begin write('~', x) end;
+function shape.sum: integer; begin sum := x + y end;
+procedure shape.move(d: integer); begin inc(x, d) end;
+function box.area: integer; begin area := w * w end;
+procedure fail(const s: string); var e: error; begin e := error.create; e.text := s; raise e end;
+procedure show(s: shape); begin write('[', s.area, ' ', s.left, ' ', s.place, ']') end;
+end."""
+SHAPE_USER="""program p; uses shapes;
+type my = class(shape) k: integer; function area: integer; override; procedure move(d: integer); override; end;
+function my.area: integer; begin area := -k end;
+procedure my.move(d: integer); begin inherited move(d * 2); k := k + d; if d = 0 then fail('nothing') end;
+var a: array[1..2] of shape; i: integer; b: box;
+begin
+  b := box.create(3, 4); b.w := 5; a[1] := b; a[2] := my.create(1, 2);
+  for i := 1 to 2 do begin a[i].move(10); show(a[i]) end;
+  try a[2].move(0); write('no') except on e: error do write(e.text, a[2].left) end;
+  try b.w := 1000; show(b); i := b.w div (b.w - 1000) except write(exitcode) end;
+  a[2].left := 9; a[2].free; b.free;
+  write(shapes.box.create(1, 1).x);
+  fail('end')
+end."""
 CASES=[ # what it is, the program, its units, what we want: what it writes, or (the mistake, the line to look at in the program, the file, the line there)
  ('a private name','program p; uses a;\nbegin write(hid) end.',{'a':B%('A','','var hid: integer;')},(41,2,'',0)),
  ("a unit's unit is not seen",'program p; uses a;\nbegin write(x) end.',{'a':B%('A','uses b;',''),'b':B%('B','var x: integer;','')},(41,2,'',0)),
@@ -53,6 +91,8 @@ CASES=[ # what it is, the program, its units, what we want: what it writes, or (
   {'a':"unit a; interface type change = function(n: integer): integer; var known: change;\nfunction twice(n: integer): integer; function square(n: integer): integer; function apply(f: change; n: integer): integer; function chosen(n: integer): change; procedure ask;\nimplementation\nfunction hidden_(n: integer): integer; begin hidden_ := n + 100 end;\nfunction twice; begin twice := n * 2 end; function square; begin square := n * n end;\nfunction apply; begin apply := f(f(n)) end;\nfunction chosen; begin if n = 0 then chosen := twice else chosen := hidden_ end;\nprocedure ask; begin write('{known(10)}') end;\nend."},'20 3 625 9204TRUE9'),
  ('a method without a body in a unit','program p;\nuses a;\nbegin end.',{'a':B%('A','type t = record x: integer; procedure q end;','')},(73,2,'a.pas',1)),
  ('it calls nothing','program p; uses a;\nbegin\n  go\nend.',{'a':B%('A','procedure go;','\nprocedure go;\nvar p: procedure;\nbegin\n  p := nil;\n  p()\nend;')},'run 147 1 a.pas 6'),
+ ('classes',SHAPE_USER.replace("fail('end')","i := 0"),{'shapes':SHAPES},'[25 13 17][-10 21 23]nothing21[16960 13 17]2~9~131'),
+ ('private there',SHAPE_USER.replace("fail('end')","fail(3)"),{'shapes':SHAPES},(44,13,'',0))
 ]
 def main():
     old=pas.FILES; bad=0

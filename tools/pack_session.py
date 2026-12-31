@@ -1,9 +1,9 @@
 """Pascal for Forge's editor, in one file:   python tools/pack_session.py RUN.bin RUN.h COMPILER.pgz WORDS.bin SESSION.s MESSAGES.txt MESSAGES_BG.txt OUT
 
-The file: "K2P2", then pieces: the language that needs it (0: all, 1: English, 2: Bulgarian), which part of the memory (blocks of 64 KB: 5 is block 40 to 47), where in it,
+The file: "K2P3", then pieces: the language that needs it (0: all, 1: English, 2: Bulgarian), which part of the memory (blocks of 64 KB: 5 is block 40 to 47), where in it,
 how long it is, itself; 255 at the end.  Numbers are two bytes, the low one first.  src/k2/session.s says what is where."""
 import os,re,subprocess,sys,tempfile
-from pack import compiler_at,pieces
+from pack import WORDS,compiler_at,pieces
 run,head,compiler,words,session,english,bulgarian,out=sys.argv[1:]
 names=re.findall(r'#define RT_(\w+) (0x\w+)',open(head).read()); at={k:int(v,16) for k,v in names}
 low,far,gfx,long=pieces(run,head)
@@ -21,15 +21,15 @@ def sentences(p):
         if l=='--': lists.append(len(o))
         elif l and l[0]!='#': k,t=l.split(' ',1); t=re.sub(' +',' ',t); assert len(t)<=72,t; o+=bytes([int(k)])+font(t)+b'\0'
     return o,lists
-o=b'K2P2'
+o=b'K2P3'
 def piece(language,where,b):
     global o
     assert where>>16==where+len(b)-1>>16; o+=bytes([language,where>>16])+(where&0xFFFF).to_bytes(2,'little')+len(b).to_bytes(2,'little')+b
-w=open(words,'rb').read(); assert len(w)<=0x700
+w=open(words,'rb').read(); assert len(w)<=0x900
 for a,b in compiler_at(compiler): piece(0,a,b)
-piece(0,SESSION,w); piece(0,*far); piece(0,*gfx); piece(0,*long); piece(0,SESSION+BLOCK+at['START'],low[1]); most=0
+piece(0,WORDS*BLOCK,w); piece(0,*far); piece(0,*gfx); piece(0,*long); piece(0,SESSION+BLOCK+at['START'],low[1]); most=0
 for i,p in enumerate((english,bulgarian),1):
-    b,lists=sentences(p); first=0xA700+len(code); c=bytearray(code)
-    for k,x in enumerate(lists): c[14+2*k:16+2*k]=(first+x).to_bytes(2,'little')
-    piece(i,SESSION+START,bytes(c)+b); most=max(most,first+len(b)); assert most<=0xC000,hex(most)
+    b,lists=sentences(p); first=0xA700+len(code); c=bytearray(code); k=lists[1]        # those for a program that runs stand before all, at $A000
+    for n,x in enumerate(lists): c[14+2*n:16+2*n]=(first+x if x<k else 0xA000+x-k).to_bytes(2,'little')
+    piece(i,SESSION+START,bytes(c)+b[:k]); piece(i,SESSION,b[k:]); assert len(b)-k<=START; most=max(most,first+k); assert most<=0xC000,hex(most)
 o+=b'\xff'; open(out,'wb').write(o); print(out+':',len(o),'bytes; the sentences go up to $%04X'%most)

@@ -23,9 +23,9 @@ enum {
 };
 
 /* ---- names ---- */
-enum { S_KEY, S_CONST, S_TYPE, S_VAR, S_REF, S_CVAL, S_CREF, S_FIELD, S_PROC, S_STD, S_LABEL, S_DEV, S_UNIT, S_WORD };
-/* S_REF: a var parameter, whose address was given;  S_CVAL and S_CREF: const ones, a value or an address, which must not be changed.  From S_VAR to S_FIELD: variables */
-#define IS_VARIABLE(k)  ((k) >= S_VAR && (k) <= S_FIELD)
+enum { S_KEY, S_CONST, S_TYPE, S_VAR, S_REF, S_CVAL, S_CREF, S_FIELD, S_PROP, S_PROC, S_STD, S_LABEL, S_DEV, S_UNIT, S_WORD };
+/* S_REF: a var parameter, whose address was given;  S_CVAL and S_CREF: const ones, a value or an address, which must not be changed.  From S_VAR to S_PROP: variables */
+#define IS_VARIABLE(k)  ((k) >= S_VAR && (k) <= S_PROP)
 struct sym {
 	u16 link;               /* the one before in the same row of the table */
 	u16 val;                /* constant: its value;  variable, field, procedure: where;  S_STD, S_WORD: which;  S_UNIT: its number */
@@ -37,9 +37,11 @@ struct sym {
 	u8 n;                   /* procedure: how many parameters, which follow it */
 	u8 flag;                /* procedure: F_ */
 	u8 unit;                /* which unit it belongs to, 0: the program */
+	u8 slot;                /* procedure: SLOT_INTERRUPT, or which virtual method, from 1 */
 	u8 len;
 	char name[1];           /* and behind it, for constants: the real, or length and letters */
 };
+#define SLOT_INTERRUPT  255
 #define UNITS           254
 #define MOST_UNITS      32
 #define FAR_TOP         38      /* the program's text, and code behind it, go up to the block before this one, when there are units: then 38 and 39 are the store of names */
@@ -50,6 +52,13 @@ struct sym {
 #define F_JUMP          8       /* a jump stands at its address, until its body comes */
 #define F_FAR           32      /* what stands at its address leads to a block of its own */
 #define F_STATIC        16      /* variable: not in what the procedure has, but at a fixed address */
+#define F_CREATE        16      /* procedure: a constructor */
+/* A property: val, ext: where the field or the method is that reads it, and the one that writes it;  n, slot: whether those are virtual;  lev: the kind of the
+ * second one's parameter;  flag: */
+#define PROP_GETS       1       /* it is read by a method, */
+#define PROP_SETS       2       /* and written by one */
+#define PROP_NO_READ    4
+#define PROP_NO_WRITE   8
 
 /* ---- types ---- */
 enum { K_NONE, K_INT, K_CHAR, K_BOOL, K_ENUM, K_REAL, K_STRING, K_ARRAY, K_RECORD, K_SET, K_PTR, K_FILE,
@@ -119,6 +128,7 @@ void do_compound(void);
 void do_statements_begin(void);
 void do_standard(u8 which);
 void do_text_with_values(void);
+void do_statement(void);
 void do_function(u8 which);
 void do_declare_here(void);
 void do_declarations(struct sym* self);
@@ -130,6 +140,7 @@ void do_unit_alone(void);
 #define do_statements_begin statements_begin
 #define do_standard standard
 #define do_text_with_values text_with_values
+#define do_statement statement
 void text_with_values(void);
 #define do_function function
 #define do_declare_here declare_here

@@ -162,50 +162,8 @@ strend: stz OUTSTR                      ; and that goes to R, at most L letters
 
 ; ---- reading ----
 ; Each read or readln takes a new line, which can be corrected until RETURN is pressed.
-rdline: stz INPOS
-        ldy #0
-@key:   phy
-        jsr p_getkey
-        ply
-        cmp #13
-        beq @end
-        cmp #8
-        beq @back
-        cmp #127
-        beq @back
-        cmp #24
-        beq @all
-        cmp #26
-        beq @eof
-        cmp #32
-        bcc @key
-        cpy #126
-        bcs @key
-        sta LINE,y
-        iny
-        jsr putc
-        bra @key
-@back:  jsr @one
-        bra @key
-@all:   cpy #0
-        beq @key
-        jsr @one
-        bra @all
-@one:   cpy #0
-        beq @no
-        dey
-        lda #8
-        jsr putc
-        lda #' '
-        jsr putc
-        lda #8
-        jmp putc
-@eof:   sta LINE,y
-        iny
-@end:   sty INLEN
-        lda #$1A
-        sta LINE,y
-@no:    rts
+rdline: ldy #F_RDLINE
+        jmp far
 eoln:   ldy INPOS
         cpy INLEN
         lda #0

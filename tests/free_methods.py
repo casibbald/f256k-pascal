@@ -95,7 +95,7 @@ def one(seed):
     try: x=subprocess.run([d+'/a'],capture_output=True,timeout=5)
     except subprocess.TimeoutExpired: return seed,ours,'never'
     return seed,ours,x.stdout.decode('latin1') if not x.returncode else 'stopped'
-def main(a,b):
+def main(a,b,what='procedures as values, methods, values in texts'):
     bad=skip=0; k=None
     if os.path.exists(pas.R+'/build/compiler.pgz'): from test_k2 import K2; k=K2()
     with ThreadPoolExecutor(8) as ex: got=list(ex.map(one,range(a,b)))
@@ -112,5 +112,5 @@ def main(a,b):
         if have!=want:
             bad+=1
             if bad<4: open(f'/tmp/methods{seed}.pas','w').write(s); print('---',seed,'see /tmp/methods%d.pas'%seed); h,w=have.split('\n'),want.split('\n'); i=next((i for i in range(min(len(h),len(w))) if h[i]!=w[i]),0); print('have',h[i][:200]); print('want',w[i][:200])
-    print(f'procedures as values, methods, values in texts: {b-a} programs, {bad} different, {skip} left out'); return bad>0
+    print(f'{what}: {b-a} programs, {bad} different, {skip} left out'); return bad>0
 if __name__=='__main__': a=[int(x) for x in sys.argv[1:3] if x.isdigit()] or [1,101]; sys.exit(main(*a))

@@ -5,7 +5,7 @@ import pas
 R=pas.R
 AT={k:int(v,16) for k,v in re.findall(r'#define RT_(\w+) (0x\w+)',open(R+'/build/run.h').read())}; L=lib()
 def load(m,language):
-    d=open(R+'/build/pascal.k2','rb').read(); assert d[:4]==b'K2P2'; i=4
+    d=open(R+'/build/pascal.k2','rb').read(); assert d[:4]==b'K2P3'; i=4
     while d[i]!=255:
         l,part,where,n=d[i],d[i+1],int.from_bytes(d[i+2:i+4],'little'),int.from_bytes(d[i+4:i+6],'little'); i+=6
         if l in(0,language): a=part*65536+where; m.far[a:a+n]=list(d[i:i+n])

@@ -19,7 +19,7 @@ def main():
         if w[0][:5]=='Error': ok='(Turbo Pascal\'s error %s)'%re.findall(r'\d+',w[0])[0] in s
         else:
             e=re.fullmatch(r'(Run-time|I/O) error \w+',w[-1]); w=w[:-1] if e else w; w=[l[j:j+76].rstrip() for l in w for j in range(0,len(l),76)]; body=s[:-1]
-            ok=(s[-1][:5]=='Line ' if e else 'has ended' in s[-1]) and body and body==w[-len(body):] and len(body)>=min(len(w),20)
+            ok=s and (s[-1][:5]=='Line ' if e else 'has ended' in s[-1]) and body and body==w[-len(body):] and len(body)>=min(len(w),20)
         if not ok: bad+=1; print(name+': on the screen',s[-5:],'; wanted',w[-3:])
     s=[l for l in screen(1200,['TOLD']) if l]; n+=1; told=s[:1]==['   1   5   6  10  14  15  19  20']; bad+=not told; told or print('started with a program to run:',s)
     s=[l for l in screen(1700,['LOAD','@900','DOWN','ENTER','@1200','STOP']) if l]; n+=1; ok=s[-1][:8]=='Stopped.'; bad+=not ok; ok or print('RUN/STOP:',s)

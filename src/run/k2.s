@@ -88,7 +88,8 @@ k_leave: phx
         ldx #$FF                        ; all of the stack is there for it
         txs
 k_go:   jmp $2000
-p_exit:                         ; and back; whoever ends jumps here
+p_exit: ldx safesp              ; and back; whoever ends jumps here.  The stack's pointer first: an interrupt may come while the bytes are brought back
+        txs
         lda #FARS
         sta SLOT1
         ldx #0
@@ -96,8 +97,6 @@ p_exit:                         ; and back; whoever ends jumps here
         sta $0100,x
         inx
         bne @b
-        ldx safesp
-        txs
         ldx #$10
 @a:     lda SAFE,x
         sta $00,x
@@ -192,26 +191,10 @@ p_putc: cmp #32
         bcs @scroll
         inc k_row
         rts
-@scroll: lda k_column                   ; every line gets what is in the next one
-        pha
-        stz k_column
-        stz k_row
-@s1:    lda k_row
-        cmp wlast
-        beq @s2
-        jsr where
-        lda KP
-        sta KP2
-        lda KP+1
-        sta KP2+1
-        inc k_row
-        jsr where
-        jsr copyline
-        bra @s1
-@s2:    jsr where
-        jsr blank
-        pla
-        sta k_column
+@scroll: stz k_row                       ; every line gets what is in the next one
+        jsr p_delline
+        lda wlast
+        sta k_row
         rts
 copyline: ldx #2                        ; the line at KP to KP2, letters and colours
 @p:     stx IOPAGE
@@ -245,39 +228,13 @@ blanka: tay
         bne @b
         stz IOPAGE
 @r:     rts
-p_clrscr: stz k_column
-        lda wlast
-        sta k_row
-@a:     jsr where
-        jsr blank
-        dec k_row
-        bpl @a
-        stz k_row
-        rts
-p_clreol: jsr where
-        sec
-        lda wcols
-        sbc k_column
-        beq @r
-        bcs blanka
-@r:     rts
-p_gotoxy: ldx R                         ; column R, line A, from 1
-        beq @a
-        dex
-        cpx wcols
-        bcc @a
-        ldx wcols
-        dex
-@a:     stx k_column
-        tax
-        beq @b
-        dex
-        cpx wrows
-        bcc @b
-        ldx wlast
-@b:     stx k_row
-        rts
+p_clrscr: ldy #F_CLRSCR
+        jmp far
+p_clreol: ldy #F_CLREOL
+        jmp far
 
+p_gotoxy: ldy #F_GOTOXY                 ; column R, line A, from 1
+        jmp far
 p_insline: ldy #L_INSLINE
         jmp far
 p_delline: ldy #L_DELLINE
@@ -290,45 +247,8 @@ p_poll: stz k_event                     ; everything that waits
         jsr p_event
         bra p_poll
 @none:  rts
-p_event: lda k_event                    ; what the kernel told: a key?
-        cmp #10                         ; one is up again
-        bne @d
-        lda k_event+5
-        ldx #HELD_N-1
-@u:     cmp held,x
-        bne @v
-        stz held,x
-@v:     dex
-        bpl @u
-        rts
-@d:     cmp #8                          ; one went down
-        bne @r
-        lda k_event+5
-        beq @r
-        ldx #HELD_N-1
-@w:     ldy held,x
-        beq @h
-        dex
-        bne @w
-@h:     sta held,x
-        cmp #3
-        beq @stop
-        cmp #27
-        beq @stop
-        ldx k_event+6                   ; F1 and the like: no letters
-        bmi @r
-        ldx key_in
-        sta keys,x
-        inx
-        txa
-        and #15
-        cmp key_out
-        beq @r                          ; full
-        sta key_in
-        rts
-@stop:  lda #$80
-        sta STOPPED
-@r:     rts
+p_event: ldy #F_EVENT
+        jmp far
 p_keyhit: jsr p_poll
         bit STOPPED
         bmi @stop
@@ -361,25 +281,8 @@ p_getkey: jsr cursor
         rts
 @stop:  stz CURSOR
         jmp stop
-cursor: lda k_column
-        cmp wcols
-        bcc @a
-        lda wcols
-        dec a
-@a:     clc
-        adc wleft
-        sta CURSOR+4
-        stz CURSOR+5
-        lda k_row
-        clc
-        adc wtop
-        sta CURSOR+6
-        stz CURSOR+7
-        lda #'_'
-        sta CURSOR+2
-        lda #1                          ; it blinks
-        sta CURSOR
-        rts
+cursor: ldy #F_CURSOR
+        jmp far
 
 p_start: ldy #F_SCREEN                   ; a program begins: a clean screen
         jmp far
@@ -395,31 +298,5 @@ p_time: lda #$81
         jsr frames
         plx
         rts
-p_delay: sta DIVN                       ; AX thousandths of a second
-        stx DIVN+1
-        lda #17
-        sta DIVD
-        stz DIVD+1
-        lda QUOT
-        sta W
-        lda QUOT+1
-        sta W+1
-@next:  lda W
-        ora W+1
-        beq @r
-        jsr frames
-        sta W2
-@wait:  jsr YIELD
-        jsr p_poll
-        bit STOPPED
-        bmi @stop
-        jsr frames
-        cmp W2
-        beq @wait
-        lda W
-        bne @d
-        dec W+1
-@d:     dec W
-        bra @next
-@r:     rts
-@stop:  jmp stop
+p_delay: ldy #F_DELAY                    ; AX thousandths of a second
+        jmp far

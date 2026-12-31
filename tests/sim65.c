@@ -44,7 +44,16 @@ void sim_step(sim65* m) {
 #define BEYOND(base, ix) if ((uint32_t) (base) + (ix) > 0xffff) { m->bad = 2; }
 	/* what is special */
 	switch (op) {
-	case 0x00: m->bad = 1; return;
+	case 0x00:                              /* as an interrupt, if somebody has set the vector */
+		ea = (uint16_t) (rd(m, 0xfffe) | rd(m, 0xffff) << 8);
+		if (!ea) { m->bad = 1; return; }
+		b = (uint16_t) (m->pc + 1);
+		push(m, (uint8_t) (b >> 8));
+		push(m, (uint8_t) b);
+		push(m, (uint8_t) (m->p | B | 0x20));
+		m->p = (uint8_t) ((m->p & ~D) | I);
+		m->pc = ea;
+		return;
 	case 0x20: lo = NEXT; b = m->pc; push(m, (uint8_t) (b >> 8)); push(m, (uint8_t) b); m->pc = (uint16_t) (lo | rd(m, m->pc) << 8); return;
 	case 0x40: m->p = pull(m); lo = pull(m); m->pc = (uint16_t) (lo | pull(m) << 8); return;
 	case 0x60: lo = pull(m); m->pc = (uint16_t) ((lo | pull(m) << 8) + 1); return;
@@ -166,6 +175,8 @@ int sim_run(sim65* m, uint64_t most) {
 	while (m->cycles < end) {
 		if (m->hook[m->pc]) { return m->hook[m->pc]; }
 		sim_step(m);
+		/* an interrupt may come at any time, and then what is below the stack's pointer is gone */
+		m->mem[0x100 + m->s] = m->mem[0x100 + (uint8_t) (m->s - 1)] = m->mem[0x100 + (uint8_t) (m->s - 2)] = 0xa5;
 		if (m->bad) { return -1; }
 	}
 	return 0;

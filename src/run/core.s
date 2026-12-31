@@ -58,7 +58,7 @@ rt_error_at:    .word 0         ; the instruction
 rt_error_block: .byte 0         ; and the block it is in, 0: not in one of these:
 rt_far_low:     .byte 38        ; code of units, seen at $A000 while it runs: in the blocks from here to 37,
 rt_far_pic:     .byte 0         ; and in so many from 16 on
-        .export far,iores,boot,rt_main,rt_codeend,rt_data,rt_top,rt_error_code,rt_error_io,rt_error_at,rt_error_block,rt_far_low,rt_far_pic,farcall,CODE,SP,DISP,P1,P2,R,L,LH,T,TICK,OUTSTR,STOPPED
+        .export far,iores,boot,rt_main,rt_codeend,rt_data,rt_top,rt_error_code,rt_error_io,rt_error_at,rt_error_block,rt_far_low,rt_far_pic,farcall,CODE,SP,HEAP,DISP,P1,P2,R,L,LH,T,TICK,OUTSTR,STOPPED
         .export run,halt,poll,enter,leave,leavestr,mul,div,mod,udiv,umod,shl,shr,index,indexb,openix,addhw,err90,rterror,range,new,dispose,mark,release,memavail
         .export random,frandom,randomize,fillchar,move,pushval,copy,negate,push1,push2,swapr,far,lld,lst,lpush,i2lpush,u2lpush,i2l,u2l,lbin,qmul,qdiv,forup,fordown,uforup,ufordown,locadr,put1,put2,putr,count,inc1,inc2,dec1,dec2
 
@@ -95,6 +95,8 @@ run:    ldx #$F7
         stz deep
         stz rt_error_code
         stz rt_error_io
+        stz handler
+        stz handler+1
         lda #$35
         sta SEED
         sta SEED+1
@@ -128,7 +130,15 @@ halt:   jsr finish
 ; The place is the last call that the program itself made: the 65C02's stack still knows it.
 err90:  lda #$90
 rterror: sta rt_error_code
-        tsx
+        sta excode
+        ldy handler+1                   ; is it inside of a try?  RUN/STOP is no mistake
+        beq @tell
+        cmp #$C0
+        beq @tell
+        stz excobj
+        stz excobj+1
+        jmp caught
+@tell:  tsx
         lda deep                        ; somewhere in far.s: the program is behind that
         beq @next
         tax
@@ -234,6 +244,14 @@ F_WINDOW = 74
 F_SAVE = 76
 F_BOOT = 78
 F_AFTER = 80
+F_GOTOXY = 82
+F_EVENT = 84
+F_CURSOR = 86
+F_DELAY = 88
+F_CLRSCR = 90
+F_CLREOL = 92
+F_RDLINE = 94
+F_DIV = 96
 ; and those in gfx.s
 G_GRAPH = $80+0
 G_TEXT = $80+2
@@ -480,7 +498,10 @@ back:   lda (SPILL)
         sta SPILL+1
         pla
         sta SPILL
+        bit P3
+        bmi @c2
         jmp unwind
+@c2:    jmp spilled                     ; (objects.s)
 
 ; jsr leave   .byte its DISP entry   .word bytes of parameters        keeps AX and the real in hand
 leave:  sta RES

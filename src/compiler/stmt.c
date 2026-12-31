@@ -40,11 +40,14 @@ static void assign(void) {
 /* ---- loops, and out of them ---- */
 static u16 breaks, continues;           /* the jumps of the innermost one that wait */
 static u8 loops;                        /* how many there are around this place */
-struct around { u16 breaks, continues; };
+struct around { u16 breaks, continues; u8 tries; };
+static u8 loop_tries;                   /* and how many try were open where it begins */
 
 static void loop_in(struct around* a) {
 	a->breaks = breaks;
 	a->continues = continues;
+	a->tries = loop_tries;
+	loop_tries = tries;
 	breaks = 0;
 	continues = 0;
 	loops++;
@@ -53,6 +56,7 @@ static void loop_out(struct around* a) {        /* here is where break leads to 
 	chain_here(breaks);
 	breaks = a->breaks;
 	continues = a->continues;
+	loop_tries = a->tries;
 	loops--;
 }
 
@@ -493,11 +497,17 @@ static void case_(void) {
 }
 
 static void with_(void) {
-	u8 before = with_n;
+	u8 before = with_n, k;
 	for (;;) {
 		next();
 		a_variable(29);
 		if (error) { return; }
+		if (is_class(E.t)) {
+			load();
+			k = types[E.t].base;
+			set(O_ADR, k, 0);
+			read_only = 0;
+		}
 		if (cls(E.t) != K_RECORD) { err(29); return; }
 		if (with_n == MOST_WITH) { err(97); return; }
 		withs_fixed[with_n] = read_only;
@@ -524,6 +534,7 @@ static void goto_(void) {
 	next();
 	s = a_label();
 	if (!s) { return; }
+	if (tries) { err(219); }
 	if (s->flag & F_PLACED) {
 		tick();
 		b3(0x4c, s->val);
@@ -688,6 +699,7 @@ void statement(void) {
 		case S_CVAL:
 		case S_CREF:
 		case S_FIELD:
+		case S_PROP:
 			next();
 			variable(s);
 			if (called) {
@@ -702,6 +714,7 @@ void statement(void) {
 			assign();
 			break;
 		case S_PROC:
+			if (is_class(s->type) && !(s->flag & F_OPEN)) { goto object; }  /* make(3).speak */
 			next();
 			if (s->type && tok == T_ASSIGN) {
 				if (s->lev >= level || !(s->flag & F_OPEN)) { err(41); break; }
@@ -717,6 +730,7 @@ void statement(void) {
 		case S_STD:
 			if (s->val == P_BREAK || s->val == P_CONTINUE) {
 				if (!loops) { err(203); break; }
+				leave_tries((u8) (tries - loop_tries));
 				chain(s->val == P_BREAK ? &breaks : &continues);
 				next();
 				break;
@@ -726,9 +740,34 @@ void statement(void) {
 			do_standard((u8) s->val);
 			deep -= 4;
 			break;
+		case S_TYPE:
+		object:
+			if (do_job(JOB_OBJECT_FIRST)) { assign(); }
+			break;
+		case S_WORD:
+			if (word == W_ASM) {
+				do_job(JOB_ASSEMBLY);
+				break;
+			}
+			if (word == W_EXCEPT || word == W_FINALLY) { break; }
+			if (word == W_TRY) {
+				do_job(JOB_TRY_BLOCK);
+				break;
+			}
+			if (word == W_RAISE) {
+				do_job(JOB_RAISE);
+				break;
+			}
+			if (word == W_INHERITED) {
+				do_job(JOB_INHERITED);
+				if (E.t) { err(7); }
+				break;
+			}
+			/* fall through */
 		default: err(41);
 		}
 		break;
+	case T_LPAR: goto object;
 	case T_BEGIN: compound(); break;
 	case T_IF: if_(); break;
 	case T_WHILE: while_(); break;
@@ -765,5 +804,6 @@ ENTRY void statements_begin(void) {
 	open_labels = 0;
 	loops = 0;
 	in_function = 0;
-	self_t = 0;
+	loop_tries = 0;
+	do_job(JOB_CLASS_BEGIN);
 }

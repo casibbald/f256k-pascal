@@ -31,8 +31,8 @@ Forge's plan for its Pascal decides the main things: the language of Turbo Pasca
 | Its picture and its sprites, or its files | 16 to 31, 46 | 136 KB |
 | The program's text, and included files behind it; with units, 38 and 39 have the names of those that are done | 32 to 39 | 64 KB |
 | The compiler: what is always there, with its variables and stack | 40 to 42 | 24 KB |
-| its parts that take turns at `$8000` | 43, 51 (the first three quarters), 52, 53, 54 (lower half, and the end, behind `gfx.s`), 61 | 44 KB |
-| The words the compiler knows from the beginning | 44 | 2 KB |
+| its parts that take turns at `$8000` | 43, 51 (the first three quarters), 52, 53, 54 (lower half, and the end, behind `gfx.s`), 59 (behind the words), 60, 61 | 58 KB |
+| The words the compiler knows from the beginning | 59 | 2 KB |
 | Its names, about 330 of one's own, and 170 types | 46 | 8 KB |
 
 These places were chosen so that Forge's Editor can stay in memory beside it: [EDITOR.md](EDITOR.md).
@@ -41,15 +41,19 @@ A program's code begins at `$2000`, its global variables end at `$BFFF`. Between
 
 **Code in further blocks.** `compile_all` in `decl.c` first tries to put everything in one piece. If that fails and there are units, it starts again with `far_mode` set: the variables then end at `$9FFF`, and when only 16 KB are left below them, the procedures of units go into blocks. What is called is a stub of six bytes in the ordinary memory, `jsr farcall`, block, address; `farcall` switches the block in and, afterwards, back. A block that turns out too small for a procedure means starting again and leaving blocks earlier. Constants with a type, inside such a procedure, stay in the ordinary memory, as others may be given their address. The run-time marks these blocks as taken, so neither a file nor a picture can get them. `tests/test_far.py` compiles hundreds of programs both ways.
 
-**Names.** The built-in words have a table of their own in block 44, sorted by a small sum of their letters, and are never copied. Each name in block 46 has the number of its unit. `find` looks at who may see it: `sees[]` has a bit for every unit that is just being read. When a unit is done, `to_store` in `unit.c` copies what is in its interface to blocks 38 and 39, 34 bytes for the lists and then name behind name, and everything of it is cut off in block 46. `find` looks there last, and what it finds comes back in a small buffer, as a built-in word does. So nobody may keep a `struct sym*` while more than one word is read.
+**Names.** The built-in words have a table of their own in block 59, sorted by a small sum of their letters, and are never copied. Each name in block 46 has the number of its unit. `find` looks at who may see it: `sees[]` has a bit for every unit that is just being read. When a unit is done, `to_store` in `unit.c` copies what is in its interface to blocks 38 and 39, 34 bytes for the lists and then name behind name, and everything of it is cut off in block 46. `find` looks there last, and what it finds comes back in a small buffer, as a built-in word does. So nobody may keep a `struct sym*` while more than one word is read.
 
-**The parts of the compiler.** `scan.c`, `names.c`, `gen.c` and `expr.c` are always there. `decl.c`, `stmt.c` with `value.c`, `std.c` with `rare.c`, `func.c` with `unit.c` and `logic.c`, `calls.c` with `whole.c`, and `wide.c` with `defines.c` and `typed.c` lie at the same place in different blocks. `compiler.c` has the few calls that lead from one to another; `tools/check_parts.py` looks after every build whether anybody goes another way. `tests/stack.py` measures how deep it all gets.
+**The parts of the compiler.** `scan.c`, `names.c`, `gen.c` and `expr.c` are always there. `decl.c`, `stmt.c`, `std.c` with `rare.c`, `func.c` with `logic.c`, `calls.c` with `whole.c`, `wide.c` with `defines.c` and `typed.c`, `asm.c` with `class.c` and `value.c`, and `unit.c` lie at the same place in different blocks. `compiler.c` has the few calls that lead from one to another. As each of them takes room where everything is always there, `asm.c` and `class.c` have one for all, `object_job`; `tools/check_parts.py` looks after every build whether anybody goes another way. `tests/stack.py` measures how deep it all gets.
 
 **Parameters.** A `var` parameter is an address (`S_REF`), and so is a `const` one that is a text, an array or a record (`S_CREF`); other `const` ones are values (`S_CVAL`). `read_only` says of the variable read last whether it may be changed; a `^` ends that. A text that was only just worked out has no address, so `put_aside` in `calls.c` gives it a place among the variables of who calls, six at most, used again and again. An open array is a type with the size 0; behind its address on the stack stands its highest index, which `openix` in the run-time compares with.
 
 **Procedures as values.** Their type is a pointer whose `lo` is 1 (`a_heading`). `index` says how many parameters there are, `hi` what comes back and where in the table of types the parameters stand, four in an entry. So one that a unit has in its interface stays when the unit's names go to the store. `struct heading` goes through parameters wherever they are: behind a name, in the store, or there. `value_for(t)` stands wherever a value of a known type is read, for only there a name can mean the procedure itself. The 65C02 cannot call through a variable, so the call goes to a `jmp ($..)` just behind it.
 
 **Methods** are procedures whose `owner` is the record's type. What they belong to is pushed before the parameters, so these begin at 2 instead of 0. While a body is read, `self_t` and `self_lev` say of which record it is, and `known()` looks there after the procedure's own names and before all others.
+
+**Classes.** The variable is a pointer whose `lo` is 2, to a record of its own that nobody can name. That record has its ancestor in `base` and how many virtual methods there are in `lo`. An object begins with the address of its class's table: the ancestor's table, the size, then the methods, `destroy` the first (`src/run/objects.s`). The table is written where the class ends, and takes over the ancestor's entries; methods have stubs, so their addresses are known by then. `find_member` looks through the ancestors, so `with`, `Self` and a dot all see what is inherited. A property is a kind of name that leads to two others (`property_` in `calls.c`).
+
+**`try`** puts a note on the program's stack: where the last note was, both stacks, the frames, the block at `$A000`, and where to go on. `raise`, and every mistake of the run-time but RUN/STOP, takes them back from there and jumps. `finally` is code that stands once: before it, two hidden variables say whether something was raised, and after it that is raised again. That is why nothing may leave the first part by a jump.
 
 **Values in texts.** `text()` in `scan.c` stops at a `{` that has its `}`, with `mixed` set, and the words that come next are those of the value. `text_on()` goes on behind the `}`. If anybody reads on who does not know about it, `next()` finds `mixed` and says 214.
 
@@ -111,7 +115,7 @@ A small array (up to 128 whole numbers, or 256 letters) is reached by the 65C02'
 
 ## Tests
 
-- `tests/sim65.c` is a 65C02 with the K2's multiplier and blocks of memory. `test_sim.py` compares it with py65.
+- `tests/sim65.c` is a 65C02 with the K2's multiplier and blocks of memory. After every instruction it spoils the bytes below the stack's pointer, as an interrupt could: a program that ended at the wrong moment once lost the way back to the shell. `test_sim.py` compares it with py65.
 - `test_real.py` puts the run-time's reals beside `model.py`, which was found by giving Turbo Pascal many thousands of sums.
 - `test_programs.py`: all of `programs/`.
 - `test_k2.py` runs the K2's own compiler and compares every byte it makes with what the same C makes here.
@@ -122,6 +126,8 @@ A small array (up to 128 whole numbers, or 256 letters) is reached by the 65C02'
 - `test_newer.py`: small pieces, right and wrong ones, of what Turbo Pascal 3 does not know.
 - `test_long.py`: the run-time's routines for four bytes and fixed point, against Python.
 - `free_long.py`: programs by chance with them, beside Free Pascal and Python.
+- `free_classes.py`: programs by chance with classes, properties and exceptions, beside Free Pascal.
+- `test_asm.py`: every instruction of `asm ... end` against the run-time's assembler.
 - `speed.py`: how long the code of some programs is, and how many cycles they take.
 - `free_chance.py`: programs by chance with what Turbo Pascal 3 has not, beside Free Pascal, if `fpc` is there.
 
@@ -133,7 +139,7 @@ Besides those that Prince of Persia and Gods for the K2 list:
 - Comparisons of two signed 16-bit values in a chain of `? :` were sometimes wrong. Compare without a sign, after turning the highest bit.
 - `(u16) list[i].x` is misread when `list` is a macro with a cast in it. Put brackets round what is cast.
 - `continue` in a `do ... while` goes back to the `do` and never asks whether to go on. In `for` and `while` it is right.
-- To find functions that call themselves it followed every way through the program. For this compiler that took half a minute, and with a few functions more it never ended. `scripts/deps.sh` puts in a search that visits each function once: 6 seconds, and the same bytes.
+- To find functions that call themselves, and again to give the arguments their places, it followed every way through the program. For this compiler that never ended. `scripts/deps.sh` puts in searches that visit each function once: 10 seconds, and the same bytes where the old way does end.
 - `inc` in `__asm` without a place becomes a wrong instruction. `lda #n` does it.
 - It writes no `.pgz` with parts that take turns: `scripts/deps.sh` adds that.
 - `if (a) { x = b ? f() : 0; }` with a pointer is refused; `(i16) list[i].x` is misread there too.

@@ -1,9 +1,9 @@
 """Shell, run-time and compiler in one program for the K2:   python tools/pack.py SHELL.pgz RUN.bin RUN.h COMPILER.pgz WORDS.bin OUT.pgz
 
-The compiler goes to blocks 40 to 42, its parts that take turns to 43 and 52 on, src/run/far.s to block 55, the words it knows to block 44: see src/run/k2.s.  A piece that begins below
+The compiler goes to blocks 40 to 42, its parts that take turns to 43 and 52 on, src/run/far.s to block 55, the words it knows to block 59: see src/run/k2.s.  A piece that begins below
 $8000 and goes on above it is cut there, because the K2's loader would lose the rest."""
 import re,sys
-PARTS=(43,52,53,54,51,61)      # as in src/k2/share.h
+WORDS=59; PARTS=(43,52,53,54,51,61,60,59)      # as in src/k2/share.h
 def pgz(p):
     d=open(p,'rb').read(); i=1
     while i<len(d):
@@ -24,7 +24,7 @@ def main(a):
     for a,b in pgz(shell):
         if b: parts.append((a,b))
         else: go=a
-    parts+=pieces(run,head)+list(compiler_at(compiler))+[(44*8192,open(words,'rb').read())]; o=bytearray(b'Z')
+    parts+=pieces(run,head)+list(compiler_at(compiler))+[(WORDS*8192,open(words,'rb').read())]; o=bytearray(b'Z')
     for a,b in parts:
         for a,b in ([(a,b[:0x8000-a]),(0x8000,b[0x8000-a:])] if a<0x8000<a+len(b) else [(a,b)]): o+=a.to_bytes(3,'little')+len(b).to_bytes(3,'little')+b
     o+=go.to_bytes(3,'little')+bytes(3); open(out,'wb').write(o); print(out+':',len(o),'bytes')

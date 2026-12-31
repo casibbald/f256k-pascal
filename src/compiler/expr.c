@@ -5,6 +5,7 @@
 #include "expr.h"
 #include "rare.h"
 #include "decl.h"
+#include "stmt.h"
 
 struct opnd withs[MOST_WITH];
 u8 with_n;
@@ -17,12 +18,23 @@ struct sym* in_function;
 static struct sym result;               /* Result, as a variable */
 
 /* In a method: of which record, and at which level it is itself.  What it belongs to is its first parameter, an address */
-u8 self_t, self_lev;
+u8 self_t, self_lev, direct, starts_here;
+struct sym* self_method;
+struct sym* job_sym;
+struct sym* find_member(u8 owner) {
+	struct sym* s;
+	while (owner) {
+		s = find(owner);
+		if (s) { return s; }
+		owner = types[owner].base;
+	}
+	return 0;
+}
 #define HIT_SELF 255
 static struct sym* of_self(void) {
 	struct sym* s;
 	if (!self_t) { return 0; }
-	s = find(types[self_t].index);
+	s = find_member(self_t);
 	if (s) { with_hit = HIT_SELF; }
 	return s;
 }
@@ -31,7 +43,7 @@ static struct sym* field_of_with(void) {
 	struct sym* s;
 	u8 i = with_n;
 	while (i) {
-		s = find(types[withs[(u8) (i - 1)].t].index);
+		s = find_member(types[withs[(u8) (i - 1)].t].index);
 		if (s) {
 			with_hit = i;
 			return s;
@@ -78,35 +90,52 @@ u8 withs_fixed[MOST_WITH];
 u8 called;                              /* what variable() read ended with the call of a method: E is what that gives back, or a TY_NONE */
 static void method(struct sym* f) {     /* of the record E;  the word behind its name is in hand */
 	u8 t = f->type;
+	if (f->slot == 1) {                     /* destroy, from outside */
+		do_job(JOB_FREE_OBJECT);
+		return;
+	}
 	address();
 	jsr(RT_PUSH2);
 	call(f);
 	if (!t) { set(O_AX, TY_NONE, 0); }
 }
-static void parts(u8 fixed) {        /* [..], .name and ^ behind a variable;  fixed: it must not be changed */
+static u8 property_of(struct sym* f) {  /* the property f of the record E;  1: by a method, and E is what that gives back, or a TY_NONE */
+	property(f);
+	return E.k > O_IDX;
+}
+static void parts(u8 fixed, u8 was) {        /* [..], .name and ^ behind a variable;  fixed: it must not be changed */
 	struct type* t;
 	struct sym* f;
-	u8 k, was = 0;
+	u8 k;
 	for (;;) {
 		t = &types[E.t];
 		k = t->kind;
+		if (tok == T_DOT && is_class(E.t)) {
+			k = t->base;
+			load();
+			set(O_ADR, k, 0);
+			fixed = 0;
+			k = K_RECORD;
+		}
 		if (tok == T_DOT && k == K_RECORD) {
 			next();
 			if (tok != T_ID) { err(41); return; }
-			f = find(types[E.t].index);
-			if (!f) { err(41); return; }
-			if (f->kind == S_PROC) {
+			f = find_member(types[E.t].index);
+			if (!f) {
+				if (!types[E.t].hi || !do_job(JOB_IS_FREE)) { err(41); return; }
 				next();
-				method(f);
-				if (error) { return; }
+				do_job(JOB_FREE_OBJECT);
 				was = 1;
-				fixed = 1;
 				continue;
 			}
-			was = 0;
-			E.v += f->val;
-			E.t = f->type;
+			k = f->kind;
+			if (k == S_FIELD) { E.v += f->val; }
+			if (k == S_FIELD) { E.t = f->type; }
 			next();
+			was = k != S_FIELD;
+			if (k == S_PROC) { method(f); }
+			if (k == S_PROP) { was = property_of(f); }
+			if (was) { fixed = 1; }
 		} else if (tok == T_LBRA && k == K_ARRAY) {
 			for (;;) {
 				next();
@@ -170,6 +199,11 @@ void variable(struct sym* s) {
 	u8 fixed = s->kind == S_CVAL || s->kind == S_CREF;
 	if (with_hit) {
 		fixed = with_base();
+		if (s->kind == S_PROP) {
+			fixed = property_of(s);
+			parts(fixed, fixed);
+			return;
+		}
 		E.v += s->val;
 		E.t = s->type;
 	} else {
@@ -185,7 +219,7 @@ void variable(struct sym* s) {
 			set(O_ADR, s->type, 0);
 		}
 	}
-	parts(fixed);
+	parts(fixed, 0);
 }
 
 /* ---- kinds ---- */
@@ -196,13 +230,27 @@ u8 letters(u8 t) {               /* a string, or what can pass for one */
 	if (k == K_STRING || k == K_CHAR) { return 1; }
 	return k == K_ARRAY && cls(types[t].base) == K_CHAR;
 }
-u8 a_heading(u8 t) { return cls(t) == K_PTR && types[t].lo; }
+u8 a_heading(u8 t) { return cls(t) == K_PTR && types[t].lo == 1; }
+u8 is_class(u8 t) { return cls(t) == K_PTR && types[t].lo == 2; }
+u8 hi_of(u8 t) {
+	i16 v = types[t].hi;
+	return (u8) v;
+}
+u8 lo_of(u8 t) {
+	i16 v = types[t].lo;
+	return (u8) v;
+}
+u16 table_of(u8 t) {
+	i16 v = types[t].hi;
+	return (u16) v;
+}
 u8 gives_back(u8 t) {
 	i16 v = types[t].hi;
 	return (u8) v;
 }
 u8 pointers_fit(u8 t) {
 	if (E.t == t || E.t == TY_NIL || t == TY_NIL) { return 1; }
+	if (is_class(t) && is_class(E.t)) { return class_fits(t, E.t); }        /* what descends from it will do */
 	if (!a_heading(t) || !a_heading(E.t)) { return 0; }
 	return same_heading(t, E.t);
 }
@@ -351,7 +399,12 @@ static void compare(u8 op, struct opnd* l) {
 	}
 	if (cls(E.t) == K_ARRAY || cls(E.t) == K_RECORD) { err(62); return; }
 	if (a == K_PTR && b == K_PTR) {
-		if (!pointers_fit(l->t)) { err(44); return; }
+		if (!pointers_fit(l->t)) {
+			base = E.t;
+			E.t = l->t;
+			if (!pointers_fit(base)) { err(44); return; }
+			E.t = base;
+		}
 	} else if (a != b || host(l->t) != host(E.t)) { err(44); return; }
 	compare_whole(op, l);
 }
@@ -384,9 +437,9 @@ void call_or_not(void) {                /* E is a variable.  When there is a fun
 	call_value();
 }
 
-static void factor(void) {
+void factor(void) {
 	struct sym* s;
-	u8 minus, i, k, to;
+	u8 minus, i, k, to, first = starts_here;
 	u8* p;
 
 	if (error) { return; }
@@ -394,6 +447,7 @@ static void factor(void) {
 		ready = 0;
 		return;
 	}
+	starts_here = 0;
 	deeper(8);
 	if (error) { return; }
 	switch (tok) {
@@ -424,7 +478,6 @@ static void factor(void) {
 		next();
 		expr();
 		need(T_RPAR, 5);
-		if (cls(E.t) == K_PTR) { parts(0); }
 		break;
 	case T_PLUS:
 	case T_MINUS:
@@ -515,6 +568,7 @@ static void factor(void) {
 		case S_CVAL:
 		case S_CREF:
 		case S_FIELD:
+		case S_PROP:
 			next();
 			variable(s);
 			if (called && !E.t) { err(41); }
@@ -532,11 +586,20 @@ static void factor(void) {
 			do_function((u8) s->val);
 			deep -= 4;
 			break;
+		case S_WORD:
+			if (word != W_INHERITED) { err(41); break; }
+			do_job(JOB_INHERITED);
+			if (!E.t) { err(41); }
+			break;
 		case S_TYPE:                    /* integer(x) */
 			to = s->type;           /* (s itself is not there for long: names.c, known_ones) */
 			k = is_number(to);
 			if (!plain(to) && !k) { err(30); break; }
 			next();
+			if (tok == T_DOT && is_class(to)) {
+				construct(to);
+				break;
+			}
 			need(T_LPAR, 4);
 			expr();
 			if (is_number(E.t) && (k || cls(E.t) == K_LONG)) { convert(k ? to : TY_INT, 1); }
@@ -544,12 +607,15 @@ static void factor(void) {
 			if (E.k != O_CONST) { load(); }
 			E.t = to;
 			need(T_RPAR, 5);
-			if (cls(E.t) == K_PTR) { parts(0); }
 			break;
 		default: err(41);
 		}
 		break;
 	default: err(41);
+	}
+	if ((tok == T_DOT || tok == T_CARET || tok == T_LBRA) && cls(E.t) == K_PTR) {
+		parts(0, 0);
+		if (called && !E.t && !first) { err(41); }
 	}
 	deep -= 8;
 }
@@ -559,6 +625,10 @@ static void term(void) {
 	struct opnd l;
 	u8 op;
 	factor();
+	while (tok == T_ID && word == W_AS && !error) {
+		class_test(1);
+		parts(0, 0);
+	}
 	while (tok == T_STAR || tok == T_SLASH || tok == T_DIV || tok == T_MOD || tok == T_AND || tok == T_SHL || tok == T_SHR) {
 		op = tok;
 		if (op == T_AND && logical()) {
@@ -629,6 +699,10 @@ void expr(void) {
 	u8 op, base;
 	simple();
 	op = tok;
+	if (op == T_ID && word == W_IS && !error) {
+		class_test(0);
+		return;
+	}
 	if (op >= T_EQ && op <= T_LE) {
 		aside(&l);
 		next();
@@ -652,7 +726,18 @@ void expr(void) {
 	}
 }
 
-/* ---- calls ---- */
+void no_arguments(void) {
+	if (tok != T_LPAR) { return; }
+	next();
+	need(T_RPAR, 5);
+}
+void leave_tries(u8 n) {
+	if (n) { left_try = 1; }
+	while (n) {
+		jsr(RT_TRYOUT);
+		n--;
+	}
+}
 /* ---- variables that are given a value ---- */
 void target(struct opnd* l) {    /* E is a variable: remember where; a computed address waits on the stack */
 	u8 n;

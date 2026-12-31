@@ -485,6 +485,7 @@ ENTRY void standard(u8 which) {
 			store(&l);
 			need(T_RPAR, 5);
 		}
+		leave_tries(tries);
 		chain(&exits);
 		return;
 	case P_INC:
@@ -542,6 +543,11 @@ ENTRY void standard(u8 which) {
 		b1(1);
 		return;
 	case P_NOTYET: err(200); return;
+	case P_TAKEOVER:
+		need(T_LPAR, 4);
+		do_job(JOB_TAKEOVER);
+		close();
+		return;
 	}
 	if (which >= P_FUNCTIONS) { err(41); return; }
 	if (which >= P_GRAPHMODE && which <= P_WINDOW) {

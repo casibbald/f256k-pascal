@@ -29,11 +29,38 @@ u8 heading_spec(void);
 void call_value(void);
 void a_procedure(u8 t);
 void typed(u8 t);
+void property(struct sym* f);
+struct heading;
+u16 class_fields(u8 owner, u16 at);
+extern struct sym* job_sym;             /* what does not fit into a u8 for those below */
+extern u8 class_waits;
+/* the part of classes, exceptions and the assembler has one door, which saves room where everything is always there */
+u8 object_job(u8 job, u8 x, u8 y);
+#define do_job(n) object_job(n, 0, 0)
+#define JOB_ASSEMBLY 0
+#define JOB_TAKEOVER 1
+#define JOB_INTERRUPT_BEGINS 2
+#define JOB_FREE_OBJECT 3
+#define JOB_INHERITED 4
+#define JOB_CLASS_BEGIN 5
+#define JOB_TRY_BLOCK 6
+#define JOB_RAISE 7
+#define JOB_CLASS_TYPE 8
+#define JOB_IS_FREE 9
+#define JOB_OBJECT_FIRST 16
+#define property_spec(x) object_job(10, x, 0)
+#define construct(x) object_job(11, x, 0)
+#define class_test(x) object_job(12, x, 0)
+#define method_before(x) object_job(13, x, 0)
+#define method_ends(x, y) object_job(14, x, y)
+#define class_fits(x, y) object_job(15, x, y)
+u8 alike(struct heading* a, struct heading* b);
 void calls_begin(void);
 void defines_begin(void);
 void one_side(struct opnd* l, u8 or_);
 void other_side(struct opnd* l, u8 or_);
 #ifdef PARTS
+u8 object_job_(u8 job, u8 x, u8 y);
 void whole_op_(u8 op, struct opnd* l);
 void compare_whole_(u8 op, struct opnd* l);
 void one_bit_(u8 right);
@@ -68,6 +95,9 @@ void conform_(u8 t);
 void call_(struct sym* s);
 void parameters_(struct sym* self);
 void calls_begin_(void);
+void property_(struct sym* f);
+u8 alike_(struct heading* a, struct heading* b);
+u16 class_fields_(u8 owner, u16 at);
 void typed_(u8 t);
 u8 same_heading_(u8 t, u8 u);
 u8 heading_spec_(void);
@@ -111,6 +141,10 @@ void other_side_(struct opnd* l, u8 or_);
 #define call_ call
 #define parameters_ parameters
 #define calls_begin_ calls_begin
+#define class_fields_ class_fields
+#define object_job_ object_job
+#define property_ property
+#define alike_ alike
 #define typed_ typed
 #define same_heading_ same_heading
 #define heading_spec_ heading_spec
