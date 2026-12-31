@@ -220,6 +220,21 @@ Not possible: in the part of a record behind `case`, in a file of records, as a 
 
 On the K2 of today the heap takes blocks 16 to 23 or 24 to 31, when the program first needs it. A program with a picture, sprites and an open file may leave neither free, and then it stops with 98.
 
+### `unicodestring`
+
+The same with two bytes a letter, so there is room for all alphabets ([programs/unicode.pas](../programs/unicode.pas)). Up to 32,755 letters.
+
+| | |
+| --- | --- |
+| `+`, `=` `<` and so on, `:=` | with `ansistring`, `string`, `char` and texts in quotes too. The result of `+` is a `unicodestring` when one side is |
+| `u[i]`, `u[i] := 'x'` | from 1, a `widechar` |
+| `widechar(8364)`, `ord(w)`, `w := 'a'` | the number of a letter in Unicode |
+| `length` `copy` `pos` `delete` `insert` `concat` `str` `val` `setlength`, `for w in u` | as with `ansistring`. New letters of `setlength` have the number 0 |
+| `write`, `s := u` | in Forge's letters: ASCII and the Bulgarian alphabet. Any other becomes `?` |
+| `utf8encode(u)`, `utf8decode(a)` | in the unit `Utf8`: to and from what a Mac, Windows or Linux writes into a text file |
+
+`read` and `readln` do not take one: read an `ansistring`. A letter above 65,535, an emoji for example, takes two places, as in Free Pascal and Delphi. `<` goes by the numbers, up to 32,767 for a single `widechar`.
+
 ## Arrays that can grow
 
 `array of integer` without a size, in the large heap too. [programs/growing.pas](../programs/growing.pas)
@@ -267,7 +282,7 @@ A `for ... in` keeps the array or text that it went through until the procedure 
 
 ## Later, with 2 MB
 
-What does not fit in 512 KB needs the core Core2x, with which a program can reach all of the K2's 2 MB. In the emulator that works, also with today's kernel, so it is made there first. `ansistring` and arrays that can grow are done; `unicodestring` uses the same heap and comes next. Then interfaces that count who uses them, lists with values of different types, channels that keep messages, regular expressions in the language, and optimising over the whole program. [TODO.md](TODO.md) has the list, with the reasons and the limits that can go up then.
+What does not fit in 512 KB needs the core Core2x, with which a program can reach all of the K2's 2 MB. In the emulator that works, also with today's kernel, so it is made there first. `ansistring`, `unicodestring` and arrays that can grow are done. Then interfaces that count who uses them, lists with values of different types, channels that keep messages, regular expressions in the language, and optimising over the whole program. [TODO.md](TODO.md) has the list, with the reasons and the limits that can go up then.
 
 ## Compiling itself
 

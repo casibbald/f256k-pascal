@@ -20,10 +20,16 @@ ENTRY void conform_(u8 t) {
 		return;
 	case K_STRING:
 	case K_ANSI:
+		if (E.t == TY_WIDE) { large_job_at(JOB_OWNED, TY_ANSI); }
 		if (!letters(E.t)) { err(44); }
 		return;
+	case K_DYN:
+		if (t == TY_UNI && (letters(E.t) || E.t == TY_WIDE)) { return; }
+		if (E.t != t) { err(44); }
+		return;
 	case K_CHAR:
-		if (e == K_STRING || E.t == TY_ANSI) {
+		if (E.t == TY_WIDE) { large_job_at(JOB_OWNED, TY_ANSI); }
+		if (e == K_STRING || (letters(E.t) && counted(E.t))) {
 			string_address();
 			drop(E.tmp);
 			jsr(RT_SCHR1);
@@ -31,6 +37,10 @@ ENTRY void conform_(u8 t) {
 		}
 		/* fall through */
 	case K_INT:
+		if (t == TY_WIDE && E.t == TY_CHAR) {
+			large_job_at(JOB_WIDE, 0);
+			return;
+		}
 		if (e == K_LONG && k == K_INT) {
 			convert(TY_INT, 0);
 			e = K_INT;

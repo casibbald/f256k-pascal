@@ -10,7 +10,7 @@ static void changed(u8 n) {             /* a variable that gets another value */
 static void a_string(void) {            /* a string variable */
 	changed(41);
 	if (error) { return; }
-	if (cls(E.t) != K_STRING && E.t != TY_ANSI) { err(34); }
+	if (cls(E.t) != K_STRING && E.t != TY_ANSI && E.t != TY_UNI) { err(34); }
 }
 static void one_here(void) {            /* a variable whose address is wanted, and what lies behind it */
 	a_variable(41);
@@ -119,6 +119,7 @@ static void item(void) {
 		expr();
 	}
 	if (error) { return; }
+	if (E.t == TY_UNI || E.t == TY_WIDE) { large_job_at(JOB_OWNED, TY_ANSI); }
 	k = cls(E.t);
 	if (k == K_RECORD || (k == K_ARRAY && cls(types[E.t].base) != K_CHAR)) { err(62); return; }
 	if (to_text == 1 && !is_number(E.t)) { err(26); return; }
@@ -610,7 +611,7 @@ ENTRY void standard(u8 which) {
 		comma();
 		a_string();
 		if (error) { return; }
-		if (E.t == TY_ANSI) {
+		if (counted(E.t)) {
 			large_job_at(JOB_TEXT_MADE, 0);
 			break;
 		}
@@ -624,7 +625,7 @@ ENTRY void standard(u8 which) {
 	case P_VAL:
 		expr();
 		if (error) { return; }
-		if (cls(E.t) != K_STRING && cls(E.t) != K_CHAR && E.t != TY_ANSI) { err(33); return; }
+		if (!letters(E.t)) { err(33); return; }
 		string_address();
 		tmp = E.tmp;
 		push_ax(&l);
@@ -683,7 +684,7 @@ ENTRY void standard(u8 which) {
 	case P_INSERT:
 		expr();
 		if (error) { return; }
-		if (E.t == TY_ANSI) {
+		if (E.t == TY_ANSI || E.t == TY_UNI) {
 			large_job(JOB_WAITS, 0, &l);
 		} else if (large_used && !letters(E.t)) {
 			large_words(JOB_KEEP_IT, 0, &l);
@@ -708,7 +709,7 @@ ENTRY void standard(u8 which) {
 			large_words(JOB_INSERT, 0, &l);
 			break;
 		}
-		if (l.t == TY_ANSI) { err(34); }
+		if (counted(l.t)) { err(34); }
 		k = (u8) (types[E.t].hi);
 		address();
 		push_ax(&l2);

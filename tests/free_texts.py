@@ -64,4 +64,4 @@ def program(seed):
 if __name__=='__main__':
     old=pas.run; n=[0]
     def run(s,*a): pas.L.pascal_large(len(s)&1); return old(s,*a)
-    pas.run=run; free_methods.program=program; free_methods.MODE='objfpc'; a=[int(x) for x in sys.argv[1:3] if x.isdigit()] or [1,101]; sys.exit(free_methods.main(*a,'ansistrings'))
+    pas.run=run; free_methods.program=program if 'unicode' not in sys.argv else (lambda k: [__import__('re').sub(r":\d+(,\s*'\|')",r'\1',x.replace('ansi = ansistring','ansi = unicodestring')) for x in program(k)]); free_methods.MODE='objfpc'; a=[int(x) for x in sys.argv[1:3] if x.isdigit()] or [1,101]; sys.exit(free_methods.main(*a,'unicodestrings' if 'unicode' in sys.argv else 'ansistrings'))

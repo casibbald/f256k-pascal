@@ -126,7 +126,8 @@ extern u16 table_at;
 #define JOB_BOTH 23
 #define JOB_AVAIL 24
 #define JOB_NEXT_ONE 25
-#define JOB_RECORD 26                   /* + 0: it begins, 1: it ends */
+#define JOB_WIDE 26
+#define JOB_RECORD 27                   /* + 0: it begins, 1: it ends */
 u8 alike(struct heading* a, struct heading* b);
 void calls_begin(void);
 void defines_begin(void);

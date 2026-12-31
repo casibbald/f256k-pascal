@@ -403,7 +403,7 @@ static void stack_top(void) {           /* AX: the string on top */
 }
 void string_address(void) {
 	u8 k = cls(E.t), i, n;
-	if (E.t == TY_ANSI) {
+	if (counted(E.t)) {
 		large_job_at(JOB_SHORTER, 0);
 	} else if (E.k == O_TEXT) {
 		jsr(RT_LITERAL);

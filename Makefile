@@ -89,8 +89,9 @@ test: build/pascal build/pascal.so build/pascal.k2 build/compiler.pgz build/word
 	$(PYTHON) tests/test_asm.py
 	$(PYTHON) tests/test_texts.py
 	$(PYTHON) tests/test_growing.py
+	$(PYTHON) tests/test_unicode.py
 	$(PYTHON) tests/test_far.py 60
-	@if command -v fpc >/dev/null; then $(PYTHON) tests/free_chance.py 0 300 && $(PYTHON) tests/free_pointers.py 0 300 && $(PYTHON) tests/free_long.py 0 300 && $(PYTHON) tests/free_methods.py 0 200 && $(PYTHON) tests/free_classes.py 0 200 && $(PYTHON) tests/free_own.py 0 200 && $(PYTHON) tests/free_texts.py 0 200 && $(PYTHON) tests/free_arrays.py 0 200; else echo 'No Free Pascal (fpc): free_chance.py and free_pointers.py not tried.'; fi
+	@if command -v fpc >/dev/null; then $(PYTHON) tests/free_chance.py 0 300 && $(PYTHON) tests/free_pointers.py 0 300 && $(PYTHON) tests/free_long.py 0 300 && $(PYTHON) tests/free_methods.py 0 200 && $(PYTHON) tests/free_classes.py 0 200 && $(PYTHON) tests/free_own.py 0 200 && $(PYTHON) tests/free_texts.py 0 200 && $(PYTHON) tests/free_texts.py 200 400 unicode && $(PYTHON) tests/free_arrays.py 0 200; else echo 'No Free Pascal (fpc): free_chance.py and free_pointers.py not tried.'; fi
 	$(PYTHON) tests/test_session.py
 	$(PYTHON) tests/test_gfx.py 60
 	$(PYTHON) tests/test_k2.py

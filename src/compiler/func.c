@@ -156,7 +156,7 @@ ENTRY void function(u8 which) {
 			return;
 		}
 		if (cls(k) == K_DYN) {
-			set(O_CONST, TY_INT, 0);
+			set(O_CONST, TY_INT, k == TY_UNI);
 			need(T_RPAR, 5);
 			return;
 		}
@@ -256,7 +256,7 @@ ENTRY void function(u8 which) {
 		if (which == P_ORD) {
 			if (!plain(E.t)) { err(31); return; }
 			if (E.k != O_CONST) { load(); }
-			E.t = TY_INT;
+			E.t = E.t == TY_WIDE ? TY_WORD : TY_INT;
 			break;
 		}
 		if (k != K_INT) { err(23); return; }
@@ -358,7 +358,10 @@ ENTRY void function(u8 which) {
 
 /* ---- comparisons: l op E ---- */
 ENTRY void compare_(u8 op, struct opnd* l) {
-	u8 a = cls(l->t), b = cls(E.t), base;
+	u8 a, b, base;
+	if (l->t == TY_WIDE && E.t == TY_CHAR) { conform(TY_WIDE); }
+	a = cls(l->t);
+	b = cls(E.t);
 	if (error) { return; }
 	if (is_number(l->t) && is_number(E.t)) {
 		if (a == K_INT && b == K_INT) {

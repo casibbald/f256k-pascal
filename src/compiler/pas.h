@@ -70,7 +70,7 @@ struct type {
 	u16 size;               /* 0 for an array: open, a parameter;  behind its address stands its highest index */
 	i16 lo, hi;             /* the smallest and largest;  string: hi is its length */
 };
-enum { TY_NONE, TY_INT, TY_BYTE, TY_CHAR, TY_BOOL, TY_REAL, TY_STR, TY_NIL, TY_SET, TY_TEXT, TY_MEM, TY_WORD, TY_SHORT, TY_LONG, TY_CARD, TY_Q8, TY_Q12, TY_ANSI, TY_FIRST };
+enum { TY_NONE, TY_INT, TY_BYTE, TY_CHAR, TY_BOOL, TY_REAL, TY_STR, TY_NIL, TY_SET, TY_TEXT, TY_MEM, TY_WORD, TY_SHORT, TY_LONG, TY_CARD, TY_Q8, TY_Q12, TY_ANSI, TY_WIDE, TY_UNI, TY_FIRST };
 
 /* ---- an operand ---- */
 enum {

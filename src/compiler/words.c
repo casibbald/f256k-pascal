@@ -30,6 +30,29 @@ static void things(void) {              /* E [ expression, ... ], of an array th
 		next();
 		whole(23);
 		if (error) { return; }
+		if (v.t == TY_UNI) {            /* a letter, from 1 on; and what one changes is one's own */
+			load();
+			add_ax(0xffff);
+			push_ax(&i);
+			need(T_RBRA, 9);
+			if (tok == T_ASSIGN) {
+				again(&v);
+				if (E.k == O_FAR) {
+					array_job_at(JOB_BORROW, 1);
+					copy_opnd(&v, &E);
+				}
+				address();
+				ax_to(RT_R);
+				big(RT_H_OWN);
+			}
+			again(&v);
+			load();
+			ax_to(RT_R);
+			w_pull();
+			array_job_at(JOB_THING, TY_WIDE);
+			if (tok != T_ASSIGN) { load(); }
+			return;
+		}
 		if (E.k == O_CONST || E.k == O_GLOB || E.k == O_LOC) {
 			copy_opnd(&i, &E);
 			again(&v);
@@ -95,7 +118,7 @@ static u8 of_texts(u8 which) {          /* the first one is E;  0: that is not f
 	u8 t;
 	if (which == P_POS) {
 		if (!letters(E.t)) { err(33); return 1; }
-		if (E.t == TY_ANSI) {
+		if (counted(E.t)) {
 			large_job(JOB_WAITS, 0, &l);
 		} else {
 			string_address();
@@ -107,9 +130,10 @@ static u8 of_texts(u8 which) {          /* the first one is E;  0: that is not f
 		expr();
 		if (error) { return 1; }
 		if (!letters(E.t)) { err(33); return 1; }
-		if (l.t == TY_ANSI || E.t == TY_ANSI) {
+		if (counted(l.t) || counted(E.t)) {
+			t = l.t == TY_UNI || E.t == TY_UNI;
 			large_job(JOB_BOTH, 0, &l);
-			big(RT_H_POS);
+			big(t ? RT_H_UPOS : RT_H_POS);
 		} else {
 			string_address();
 			pull_to(RT_R);
@@ -125,7 +149,7 @@ static u8 of_texts(u8 which) {          /* the first one is E;  0: that is not f
 	if (which == P_LENGTH || which == P_HIGH) {
 		w_owns(w_in_hand());
 		big(t == TY_ANSI ? RT_H_LEN : RT_H_ALEN);
-		if (which == P_HIGH) { add_ax(0xffff); }
+		if (which == P_HIGH && t != TY_UNI) { add_ax(0xffff); }
 		set(O_AX, TY_INT, 0);
 		return 1;
 	}
@@ -137,6 +161,7 @@ static u8 of_texts(u8 which) {          /* the first one is E;  0: that is not f
 		} else {
 			lg_comma();
 			number_in_ax();
+			if (t == TY_UNI) { add_ax(0xffff); }
 			push_ax(&i);
 			lg_comma();
 			number_in_ax();
@@ -155,6 +180,7 @@ static void delete_(void) {             /* E: the variable */
 	target(&l);
 	lg_comma();
 	number_in_ax();
+	if (l.t == TY_UNI) { add_ax(0xffff); }
 	push_ax(&i);
 	lg_comma();
 	number_in_ax();
@@ -170,7 +196,10 @@ static void insert_(struct opnd* l) {   /* l: what;  E: the variable it goes int
 	ax_to(RT_T);
 	variable_to(RT_R, &v);
 	w_pull();
-	if (l->t != TY_ANSI) {
+	if (l->t == TY_UNI) {
+		w_owns(1);
+		big(RT_H_U2A);
+	} else if (l->t != TY_ANSI) {
 		big(RT_H_STR);
 		drop(l->tmp);
 	}
@@ -276,7 +305,7 @@ static void pop_(void) {
 static void keep_it(struct opnd* l) {   /* E, whatever it is, in a variable l */
 	u8 t = E.t, k = cls(t);
 	if (t == TY_SET || k == K_FILE || !t) { err(44); return; }
-	if (k >= K_INT && k <= K_ENUM) { t = whole_type(t); }
+	if (k >= K_INT && k <= K_ENUM && t != TY_WIDE) { t = whole_type(t); }
 	hidden(l, t);
 	store(l);
 }
@@ -285,7 +314,21 @@ static void insert_thing(struct opnd* l) {      /* the value l goes into the arr
 	u8 t = E.t, e = types[t].base, lent;
 	if (E.k == O_FAR) { array_job_at(JOB_BORROW, 1); }
 	keep_address(&d);
-	if (l->t == t) {
+	if (t == TY_UNI) {
+		if (counted(l->t)) {
+			w_pull();
+			set(O_AX, l->t, 0);
+			E.tmp = 1;
+		} else if (l->k == O_HW) {
+			w_pull();
+			set(O_ADR, TY_STR, 0);
+			E.tmp = l->tmp;
+		} else { copy_opnd(&E, l); }
+		conform(TY_UNI);
+		if (error) { return; }
+		hidden(&one, TY_UNI);
+		store(&one);
+	} else if (l->t == t) {
 		copy_opnd(&one, l);
 	} else {
 		hidden(&h, e);
@@ -314,6 +357,7 @@ static void insert_thing(struct opnd* l) {      /* the value l goes into the arr
 	}
 	lg_comma();
 	number_in_ax();
+	if (t == TY_UNI) { add_ax(0xffff); }
 	push_ax(&i);
 	copy_opnd(&E, &one);
 	load();

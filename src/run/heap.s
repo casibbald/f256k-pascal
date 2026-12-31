@@ -19,7 +19,7 @@
         .export H_DUP,H_DROP,H_SET,H_STR,H_CHR,H_PUSH,H_CAT,H_CMP,H_LEN,H_CHAR,H_SETC,H_COPY,H_POS,H_DEL,H_INS,H_SLEN
         .export H_ENTER,H_LEAVE,H_UNWIND,H_CLASS,H_REC,H_OBJ,H_WFIRST,H_WNEXT,H_WMORE,H_AVAIL,H_RASG,H_APP
         .export H_ALEN,H_ASET,H_IDX,H_AT,H_VAL,H_VPUT,H_XSET,H_GET,H_PUT,H_TAKE,H_STEP,H_SLICE
-        .export H_JOIN,H_DELA,H_INSA,H_BYTES,H_OUT,H_BACK
+        .export H_JOIN,H_DELA,H_INSA,H_BYTES,H_OUT,H_BACK,H_A2U,H_U2A,H_W2U,H_C2W,H_UCMP,H_UPOS,H_OWN
 SLOT4   = $0C
 HP      = $64                   ; what is copied, seen at $8000 and $A000
 HQ      = $66
@@ -61,9 +61,17 @@ vars_end: .res $2064-vars_end
 h_table: .word h_dup,h_drop,h_set,h_str,h_chr,h_push,h_cat,h_cmp,h_len,h_char,h_setc,h_copy,h_pos,h_del,h_ins,h_slen
         .word h_enter,h_leave,h_unwind,h_class,h_rec,h_obj,h_wfirst,h_wnext,h_wmore,h_avail,h_rasg,h_app
         .word h_alen,h_aset,h_idx,h_at,h_val,h_vput,h_xset,h_get,h_put,h_take,h_step,h_slice
-        .word h_join,h_dela,h_insa,h_bytes,h_out,h_back
+        .word h_join,h_dela,h_insa,h_bytes,h_out,h_back,h_a2u,h_u2a,h_w2u,h_c2w,h_ucmp,h_upos,h_own
 bufa:   .res 32
 bufb:   .res 64
+ua:     .word 0
+un:     .word 0
+uf:     .byte 0
+ur:     .word 0
+uc:     .word 0
+uk:     .word 0
+uw:     .word 0
+wide_:  .byte 0
 H_DUP   = 0
 H_DROP  = 2
 H_SET   = 4
@@ -110,6 +118,13 @@ H_INSA = 84
 H_BYTES = 86
 H_OUT = 88
 H_BACK = 90
+H_A2U = 92
+H_U2A = 94
+H_W2U = 96
+H_C2W = 98
+H_UCMP = 100
+H_UPOS = 102
+H_OWN = 104
 
 h_main: stx HX
         ldx heap_on
@@ -1131,7 +1146,18 @@ h_cmp:  jsr both
         ora HT
         beq @is
         bra @more
-@differ: bcc @less
+@differ: lda wide_                      ; two bytes a letter: the upper one says it, if it is not the same
+        beq @one
+        txa
+        ora #1
+        tax
+        lda bufa,x
+        cmp bufb,x
+        bne @two
+        dex
+@one:   lda bufa,x
+        cmp bufb,x
+@two:   bcc @less
 @more:  lda #1
         bra @is
 @less:  lda #$FF
@@ -3257,4 +3283,364 @@ h_avail: stz LH                         ; how much is free, four bytes in hand
         cpx #20
         bne @size
         rts
+; ---- unicodestring ----  an array that can grow of letters of two bytes.  Forge's letters: up to 191 the number is the same, from 192 on stand the 64 of $0410 on
+uplace: ldx #0                          ; HS: the letters of the array ua from the number W2 on
+        lda ua
+        ldy ua+1
+uplace_: phx                            ; or X 3: HD, of the array AY
+        jsr data
+        plx
+        lda #8
+        ldy #0
+        jsr plus
+        lda W2
+        ldy W2+1
+        jsr plus
+        lda W2
+        ldy W2+1
+        jmp plus
+upart:  sec                             ; HT: how many come now, 32 at most of the un - W2.  Z: none
+        lda un
+        sbc W2
+        tax
+        lda un+1
+        sbc W2+1
+        bne @a
+        cpx #33
+        bcc @b
+@a:     ldx #32
+@b:     stx HT
+        cpx #0
+        rts
+unext:  clc
+        lda W2
+        adc HT
+        sta W2
+        bcc @r
+        inc W2+1
+@r:     rts
+ubegin: sta ua
+        lda HX
+        sta ua+1
+        lda L
+        sta uf
+        lda R
+        sta ur
+        lda R+1
+        sta ur+1
+        stz W2
+        stz W2+1
+        rts
+uend:   lda uf                          ; what it was made of goes, if nobody has it;  R as before
+        lsr
+        bcc @a
+        lda ua
+        ldy ua+1
+        jsr drop
+@a:     lda ur
+        sta R
+        lda ur+1
+        sta R+1
+        rts
+; AX things in a new array of letters, jvar
+unew:   pha
+        phx
+        stz jvar
+        stz jvar+1
+        lda #<jvar
+        sta R
+        lda #>jvar
+        sta R+1
+        lda #2
+        sta L
+        stz L+1
+        stz T
+        stz T+1
+        plx
+        pla
+        jsr h_aset
+uzero:  stz W2
+        stz W2+1
+        rts
+h_a2u:  jsr ubegin                      ; the text AX as a unicodestring.  L 1: nobody has the text.  R stays
+        lda ua
+        ldy ua+1
+        jsr lenof
+        sta un
+        stx un+1
+        jsr unew
+@loop:  jsr upart
+        beq @end
+        lda ua
+        ldy ua+1
+        ldx #<bufa
+        jsr piecew
+        ldx #0
+        ldy #0
+@c:     lda bufa,x
+        jsr uwide
+        sta bufb,y
+        iny
+        lda HM
+        sta bufb,y
+        iny
+        inx
+        cpx HT
+        bne @c
+        ldx #3
+        lda jvar
+        ldy jvar+1
+        jsr uplace_
+        ldx #0
+        lda #<bufb
+        ldy #>bufb
+        jsr here_
+        lda HT
+        asl
+        jsr count1
+        jsr unext
+        bra @loop
+@end:   jsr uend
+        lda jvar
+        ldx jvar+1
+        rts
+uwide:  stz HM                          ; the letter A of Forge's: A, HM
+        cmp #192
+        bcc @r
+        sbc #176
+        pha
+        lda #4
+        sta HM
+        pla
+@r:     rts
+h_c2w:  jsr uwide                        ; the same: AX
+        ldx HM
+        rts
+h_w2u:  sta un                          ; the one letter AX as a unicodestring.  R stays
+        lda HX
+        sta un+1
+        jsr ubegin
+        lda un
+        pha
+        lda un+1
+        pha
+        lda #1
+        ldx #0
+        stz uf
+        jsr unew
+        pla
+        sta bufb+1
+        pla
+        sta bufb
+        ldx #3
+        lda jvar
+        ldy jvar+1
+        jsr uplace_
+        ldx #0
+        lda #<bufb
+        ldy #>bufb
+        jsr here_
+        lda #2
+        jsr count1
+        jsr uend
+        lda jvar
+        ldx jvar+1
+        rts
+h_u2a:  jsr ubegin                      ; and back: what Forge has no letter for becomes a "?"
+        lda ua
+        ldy ua+1
+        beq @none
+        jsr gethdr
+        lda hdr+6
+        sta un
+        sta HL
+        lda hdr+7
+        sta un+1
+        sta HL+1
+        jsr alloc
+        jsr uzero
+        lda HC
+        sta uc
+        lda HC+1
+        sta uc+1
+@loop:  jsr upart
+        beq @end
+        jsr uplace
+        ldx #3
+        lda #<bufb
+        ldy #>bufb
+        jsr here_
+        lda HT
+        asl
+        jsr count1
+        ldx #0
+        ldy #0
+@c:     lda bufb+1,y
+        beq @low
+        cmp #4
+        bne @not
+        lda bufb,y
+        cmp #$10
+        bcc @not
+        cmp #$50
+        bcs @not
+        adc #176
+        bra @put
+@low:   lda bufb,y
+        cmp #192
+        bcc @put
+@not:   lda #'?'
+@put:   sta bufa,x
+        iny
+        iny
+        inx
+        cpx HT
+        bne @c
+        lda uc
+        ldy uc+1
+        ldx #3
+        jsr data
+        ldx #3
+        lda W2
+        ldy W2+1
+        jsr plus
+        ldx #0
+        lda #<bufa
+        ldy #>bufa
+        jsr here_
+        lda HT
+        jsr count1
+        jsr unext
+        bra @loop
+@none:  stz uc
+        stz uc+1
+@end:   jsr uend
+        lda uc
+        ldx uc+1
+        rts
+h_ucmp: inc wide_                       ; like h_cmp
+        jsr h_cmp
+        stz wide_
+        rts
+h_own:  jsr rget                        ; the array of letters in the variable at R belongs to no other one from now on
+        tay
+        txa
+        beq @r
+        phy
+        txa
+        tay
+        pla
+        jsr gethdr
+        lda #2
+        sta L
+        stz L+1
+        stz T
+        stz T+1
+        lda hdr+6
+        ldx hdr+7
+        jmp h_aset
+@r:     rts
+h_upos: jsr ubegin                      ; where AX stands in R, from 1, or 0.  L: as for h_cmp
+        lda ua
+        ldy ua+1
+        beq @zero
+        jsr gethdr
+        lda hdr+6
+        sta uc
+        lda hdr+7
+        sta uc+1
+        ldy ur+1
+        beq @zero
+        lda ur
+        jsr gethdr
+        sec                             ; un: how many places there are to try
+        lda hdr+6
+        sbc uc
+        sta un
+        lda hdr+7
+        sbc uc+1
+        sta un+1
+        bcc @zero
+        inc un
+        bne @a
+        inc un+1
+@a:     stz W2
+        stz W2+1
+        jsr uplace                      ; the first letter
+        lda #<uw
+        ldy #>uw
+        jsr @two
+        stz uk
+        stz uk+1
+@next:  lda uk
+        sta W2
+        lda uk+1
+        sta W2+1
+        ldx #0
+        lda ur
+        ldy ur+1
+        jsr uplace_
+        lda #<bufb
+        ldy #>bufb
+        jsr @two
+        lda bufb
+        cmp uw
+        bne @not
+        lda bufb+1
+        cmp uw+1
+        bne @not
+        lda ur+1                        ; it may be here
+        sta HX
+        lda ur
+        jsr h_dup
+        lda uk
+        sta L
+        lda uk+1
+        sta L+1
+        lda ur
+        sta R
+        lda ur+1
+        sta R+1
+        lda uc
+        ldx uc+1
+        jsr h_slice
+        stx HX
+        ldy ua
+        sty R
+        ldy ua+1
+        sty R+1
+        ldy #1
+        sty L
+        jsr h_ucmp
+        cmp #0
+        beq @is
+@not:   inc uk
+        bne @b
+        inc uk+1
+@b:     lda uk
+        cmp un
+        bne @next
+        lda uk+1
+        cmp un+1
+        bne @next
+@zero:  stz uk
+        stz uk+1
+        bra @end
+@is:    inc uk
+        bne @end
+        inc uk+1
+@end:   jsr uend
+        lda uf
+        and #2
+        beq @r
+        lda ur
+        ldy ur+1
+        jsr drop
+@r:     lda uk
+        ldx uk+1
+        rts
+@two:   ldx #3
+        jsr here_
+        lda #2
+        jmp count1
 heap_end:

@@ -21,14 +21,13 @@ The K2 also has 128 MB of slower memory (DDR3). Core2x does not let a program re
 
 | | What it is | Why it waits |
 | --- | --- | --- |
-| `unicodestring` | the same with two bytes a letter (UTF-16) | Twice the memory. It also needs tables for large and small letters, and a way to Forge's letters, which have 256 signs |
 | Interfaces that count who uses them | an object goes when nobody needs it any more | The counting code in every assignment. The specification itself says "no reference counting", so whether we want it is open |
 | `list` with values of different types | | Each entry has a type and a place on the heap |
 | `async channel`, and channels that keep many messages | | Their messages are on the heap, and everything that runs beside the rest needs a stack of its own. Simple channels that take turns can come before |
 | Regular expressions in the language | | About a part of the compiler and one of the run-time. As a unit they are possible today |
 | Optimising over the whole program: leaving out what is never called, `{$UNROLL}`, choice of registers | | The program would have to be kept as a tree. More memory makes that possible, but it also means more than one pass, so it would be a second way to compile, for finished programs |
 
-`ansistring` is done ([SUPERPASCAL.md](SUPERPASCAL.md)). `unicodestring` and lists can use the same heap. Arrays that can grow are done too.
+`ansistring` is done ([SUPERPASCAL.md](SUPERPASCAL.md)). So are `unicodestring` and arrays that can grow. Lists can use the same heap.
 
 Still open with `ansistring`:
 

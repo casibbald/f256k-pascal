@@ -25,7 +25,7 @@ Forge's plan for its Pascal decides the main things: the language of Turbo Pasca
 | Its rest: `far.s` with the larger functions and the card, seen at `$2000` while it is called | 55 | 8 KB |
 | and `gfx.s` with pictures and sprites, at `$3000` | 54, upper half | 2 KB |
 | and `long.s` with numbers of four bytes and fixed point, at `$3700` | 51, the end | 2 KB |
-| and `heap.s` with the large heap and texts of any length, at `$2000` | 58 | 7 KB |
+| and `heap.s` with the large heap and texts of any length, at `$2000` | 58 | 8 KB |
 | The large heap: with the core Core2x | all above `$080000` | 1.5 MB |
 | and without it | 24 to 31, or 16 to 23 | 64 KB |
 | What one sees, in `pascal.pgz`: list, messages, the card | 1 to 5 | |
@@ -63,6 +63,8 @@ A program's code begins at `$2000`, its global variables end at `$BFFF`. Between
 **`ansistring`** is a type of its own, `K_ANSI`. `E.tmp` is 1 when the text in AX is in no variable: then whoever uses it lets it go. A left side that waits is counted once more, in case the right side changes the variable. `tables.c` notes which variables of a procedure have such texts in them, also within records and arrays. Only at the end of the procedure is it known whether there are any. Then its first instruction becomes a jump to a piece behind it, which does what the beginning should have done, with a table of the places. So a procedure without such texts stays as it was. The procedures under way are linked by a note of seven bytes among their variables, which is how `try` finds what to let go. `string_address` makes a short string of a long text, so everything that knows only `string` works with it too.
 
 **Arrays that can grow** are pieces of the same heap, with eight more bytes in front: how large one thing is, and where the table of its texts and arrays lies. When the last variable lets go of one, everything in it is let go too. Those may be arrays again, so they wait in a list instead of one calling the other. No address of a program leads to a thing in such an array, so it is an operand of its own, `O_FAR` (`arrays.c`): four bytes among the variables here say which piece, and how far in it. Numbers are read and written at once. Anything longer is copied here to be read. For a `var` parameter, `inc`, `read` and the like it is lent: copied here, and back after the call or the statement. Texts in it are counted once more for that time, so everything is right if `raise` comes in between. For a parameter `a: array of integer` the whole array is copied into the small heap, and back when it is `var`. Before each access the run-time looks whether the piece still has that place, for the right side of `a[i] := f(x)` may have made the array shorter.
+
+**`unicodestring`** is such an array too, of `widechar`, so joining, cutting and letting go are there already. What differs: its places count from 1, and before a letter changes, `H_OWN` makes sure that no other variable has the array. `own_uni` and `owned` in `large.c` turn every kind of text into the one that is wanted.
 
 `large_used` is 0 until the compiler reads the word `ansistring` or `array of`, and then none of this happens. Two doors lead to `large.c`, one for what reads words and one for what does not: with a single one, oscar64 would take everything that uses it for something that calls itself, and make it 900 bytes longer.
 
@@ -132,6 +134,7 @@ A small array (up to 128 whole numbers, or 256 letters) is reached by the 65C02'
 - `test_real.py` puts the run-time's reals beside `model.py`, which was found by giving Turbo Pascal many thousands of sums.
 - `test_programs.py`: all of `programs/`.
 - `test_heap.py` calls the large heap's routines by chance, beside Python, and looks each time whether every piece is there once. `test_texts.py` has programs with `ansistring`, on both kinds of K2.
+- `test_unicode.py` has the heap's part of `unicodestring`, programs with it and the unit `Utf8`; `free_texts.py ... unicode` runs the programs for `ansistring` with it.
 - `test_arrays.py` does with growing arrays what `test_heap.py` does with texts; `test_growing.py` and `free_arrays.py` have programs with them.
 - `test_k2.py` runs the K2's own compiler and compares every byte it makes with what the same C makes here.
 - `test_card.py`: the whole K2 in an emulator, with its real kernel: chooses each program from the list, types into it, and reads the screen.

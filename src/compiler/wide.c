@@ -3,6 +3,18 @@
 #include "expr.h"
 #include "scan.h"
 
+static void real_both(struct opnd* l) { /* the left one on the program's stack, the right one in hand */
+	if (cls(l->t) != K_REAL) {
+		if (l->k == O_CONST) {
+			ax_const(l->v);
+		} else {
+			b1(0x68);
+			b1(0xfa);
+		}
+		jsr(l->t == TY_WORD ? RT_U2PUSH : RT_I2PUSH);
+	}
+}
+
 /* ---- numbers in the source ---- */
 static u8 four[4];
 static u8 one_digit(u8 base, u8 d) {    /* four := four * base + d;  1: that is too much */

@@ -104,7 +104,7 @@ ENTRY struct sym* from_beginning_(void) {
 	case 1:
 		i = S_TYPE;
 		s->type = v;
-		if (v == TY_ANSI && !large_used) { large_used = 1; }
+		if (v >= TY_ANSI && !large_used) { large_used = 1; }
 		break;
 	case 2: i = S_STD; s->val = v; break;
 	case 3: i = S_DEV; s->val = v; break;

@@ -239,7 +239,7 @@ u8 open_array(u8 t) { return cls(t) == K_ARRAY && !types[t].size; }
 u8 letters(u8 t) {               /* a string, or what can pass for one */
 	u8 k = cls(t);
 	if (open_array(t)) { return 0; }
-	if (k == K_STRING || k == K_CHAR || k == K_ANSI) { return 1; }
+	if (k == K_STRING || k == K_CHAR || k == K_ANSI || t == TY_UNI) { return 1; }
 	return k == K_ARRAY && cls(types[t].base) == K_CHAR;
 }
 u8 a_heading(u8 t) { return cls(t) == K_PTR && types[t].lo == 1; }
@@ -301,21 +301,9 @@ static void joined(u8 op, struct opnd* l) {
 u8 unsigned_;                    /* one of the two is a word, so both are taken as from 0 to 65535 */
 void one_unsigned(struct opnd* l) { unsigned_ = l->t == TY_WORD || E.t == TY_WORD; }
 
-void real_both(struct opnd* l) { /* the left one on the program's stack, the right one in hand */
-	if (cls(l->t) != K_REAL) {
-		if (l->k == O_CONST) {
-			ax_const(l->v);
-		} else {
-			b1(0x68);
-			b1(0xfa);
-		}
-		jsr(l->t == TY_WORD ? RT_U2PUSH : RT_I2PUSH);
-	}
-}
-
 void apply(u8 op) {
 	struct opnd l;
-	if (op == T_PLUS && letters(E.t) && E.t != TY_ANSI) {
+	if (op == T_PLUS && letters(E.t) && !counted(E.t)) {
 		first_string();
 		expr();
 		if (!error) { one_more(); }
@@ -598,7 +586,7 @@ void first_string(void) {
 	set(O_STK, TY_STR, 0);
 }
 void one_more(void) {
-	if (E.t == TY_ANSI) {
+	if (counted(E.t) || E.t == TY_WIDE) {
 		large_job_at(JOB_BEHIND, 0);
 		return;
 	}
@@ -619,7 +607,7 @@ static void simple(void) {
 	term();
 	while (tok == T_PLUS || tok == T_MINUS || tok == T_OR || tok == T_XOR) {
 		op = tok;
-		if (op == T_PLUS && letters(E.t) && E.t != TY_ANSI) {
+		if (op == T_PLUS && letters(E.t) && !counted(E.t)) {
 			first_string();
 			next();
 			term();

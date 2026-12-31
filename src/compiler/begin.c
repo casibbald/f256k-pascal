@@ -40,6 +40,8 @@ ENTRY void names_begin_(void) {
 	new_type(K_Q8, TY_Q8, 2, 0, 0);
 	new_type(K_Q12, TY_Q12, 4, 0, 0);
 	new_type(K_ANSI, TY_ANSI, 2, 0, 0);
+	new_type(K_INT, TY_INT, 2, -32767 - 1, 32767);  /* widechar */
+	new_type(K_DYN, TY_WIDE, 2, 0, 0);              /* unicodestring */
 	large_used = 0;
 	far_serial = 1;
 	variant = 0;
