@@ -14,8 +14,9 @@ says:   .word 0                         ; $A70B  what is wrong, in words, a 0 be
 row:    .byte 0                         ; $A70D  the row of the program's window (0 to 26) where it wrote last
 lists:  .word 0,0,0                     ; $A70E  the sentences: for mistakes, for what goes wrong, and with files; tools/pack_session.py
 folder: .res 66                         ; $A714  the caller's: where files are whose names have no / at the beginning. Its length, itself, a / at its end
-tiles:  .byte 0                         ; $A756  1: the program had something in blocks 16 to 31, where the caller's letters are
-s_save: jmp save                        ; $A757  puts what was compiled on the card as a program that starts by itself
+tiles:  .byte 0                         ; $A756  not 0: after s_run, the program had something in blocks 16 to 31, where the caller's letters are;
+                                        ;        after s_compile, there is code in them or in block 15
+s_save: jmp keep                        ; $A757  puts what was compiled on the card as a program that starts by itself
 given:  .res 66                         ; $A75A  under this path, its length first
 SLOT1   = $09
 SLOT2   = $0A
@@ -29,7 +30,10 @@ P_LINE  = K_PAR+11
 P_COLUMN = K_PAR+13
 P_FOUND = K_PAR+14
 P_MAIN  = K_PAR+16
+P_END   = K_PAR+18
 P_IN    = K_PAR+22
+P_MODE  = K_PAR+24
+P_STOPIN = K_PAR+27
 
 ; pages from A to Y, X of them
 pages:  sta @from+2
@@ -92,6 +96,18 @@ compile: jsr swap_in
         sta program,x
         dex
         bpl @a
+        ldx #2
+@m:     lda P_MODE,x
+        sta layout,x
+        dex
+        bpl @m
+        lda layout                      ; did it write to block 15, or to 16 and on?
+        ora layout+2
+        ldx P_END+1
+        cpx #$A0
+        bcc @n
+        lda #1
+@n:     sta tiles
         lda P_ERROR
         beq swap_out
         ldx P_LINE
@@ -127,8 +143,15 @@ variables: ldx #1
         dex
         bpl @a
         stz TOP
+        lda layout+1
+        sta FAR_LOW
+        lda layout+2
+        sta FAR_PIC
         lda #$C0
-        sta TOP+1
+        ldx layout
+        beq @t
+        lda #$A0
+@t:     sta TOP+1
         rts
 
 run:    jsr swap_in
@@ -156,6 +179,10 @@ run:    jsr swap_in
         sta P_STOP
         lda ERROR_AT+1
         sta P_STOP+1
+        lda ERROR_BLOCK
+        sta P_STOPIN
+        lda layout
+        sta P_MODE
         jsr K_COMPILE
         lda P_FOUND
         sta line
@@ -171,6 +198,20 @@ run:    jsr swap_in
 @d:     iny
         iny
         jmp told
+keep:   ldx #223                        ; (the other two are left by k_leave, which keeps the caller's zero page; this one works in it)
+@a:     lda $10,x
+        sta zero,x
+        dex
+        cpx #$FF
+        bne @a
+        jsr save
+        ldx #223
+@b:     lda zero,x
+        sta $10,x
+        dex
+        cpx #$FF
+        bne @b
+        rts
 save:   jsr swap_in
         jsr set_folder                  ; (it still finds its files there)
         jsr variables
@@ -276,5 +317,7 @@ told:   sta number
 @r:     cmp #0
         rts
 kernel: .word 0
+zero:   .res 224
 talk:   .res 76
 program: .word 0,0,0
+layout: .byte 0,0,0                     ; P_MODE, P_FARLOW and P_FARPIC

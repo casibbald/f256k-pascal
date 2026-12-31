@@ -28,7 +28,7 @@ ABOVE   = 1
 COLS    = 76
 ROWS    = 27
 
-k_par:  .res 24                 ; what shell and compiler tell each other: src/k2/share.h
+k_par:  .res 28                 ; what shell and compiler tell each other: src/k2/share.h
 k_event: .res 8                 ; the kernel's answers
 k_column: .byte 0
 k_row:  .byte 0

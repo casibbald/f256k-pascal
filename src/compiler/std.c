@@ -165,13 +165,15 @@ static void item(void) {
 /* the word in hand is a device: read over it.  Its number + 1, or 0 */
 static u8 device(void) {
 	struct sym* s;
+	u8 n;
 	if (tok != T_ID) { return 0; }
 	s = tsym;
 	if (!s) { return 0; }
 	if (s->kind != S_DEV) { return 0; }
+	n = (u8) (s->val + 1);
 	next();
 	if (tok == T_COMMA) { next(); } else if (tok != T_RPAR) { err(3); }
-	return (u8) (s->val + 1);
+	return n;
 }
 
 static void read_items(u8 end) {
@@ -373,6 +375,10 @@ ENTRY void standard(u8 which) {
 	u8 k, tmp;
 	u16 size, step;
 
+	if ((which >= P_GRAPHMODE && which <= P_HIDESPRITE) || which == P_LOADSPRITES) {
+		pictures = 1;
+		if (far_pic) { err(98); return; }       /* their blocks are full of code: compile_all() tries again */
+	}
 	switch (which) {
 	case P_WRITE:
 	case P_WRITELN:

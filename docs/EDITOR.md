@@ -36,7 +36,7 @@ Put block 44 to `$A000` and call:
 | `$A714` | before: the folder where the program's files are, with a / at its end (its length, then up to 65 letters) |
 | `$A706` | then: 0 all is well, 1 a mistake, 2 it was stopped, 3 it went wrong while it ran |
 | `$A707`, `$A708`, `$A70A` | the number of the mistake; the line, from 1 (two bytes); the letter, from 0 |
-| `$A756` | 1: blocks 16 to 31 were used |
+| `$A756` | after running, not 0: blocks 16 to 31 were used. After compiling: code was put into them or into block 15, so the caller has to lay there again what it needs, unless it runs the program now |
 | `$A70B` | where the sentence begins (two bytes), with a 0 at its end, in the code of Forge's letters |
 
 The caller has blocks 1 to 4 at `$2000` to `$9FFF`, and calls from above `$2000`: what is below goes away meanwhile. Afterwards everything is as it was, the zero page and the stack too.

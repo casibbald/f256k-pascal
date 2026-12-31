@@ -17,7 +17,7 @@ The compiler reads the text once and writes machine code as it goes. It keeps na
 
 | | Used | Of |
 | --- | --- | --- |
-| The compiler | 41 KB | 52 KB, its variables and stack included |
+| The compiler | 43 KB | 52 KB, its variables and stack included |
 | Names and types | about 200 names of one's own | 8 KB |
 | A program with its data | | 40 KB |
 | The run-time | 7.0, 7.4 and 2.0 KB | 7.4, 8 and 4 KB |
@@ -89,7 +89,9 @@ To come:
 
 `unit`, `uses` and the others are no reserved words, so an older program may have a variable called `unit`.
 
-Not there: `finalization`, `uses X in 'file'`. All of a unit gets into the program, also what is not used. At most 31 units, seven deep, 64 KB of text together.
+**More than 40 KB.** A program that does not fit is compiled once more, and then the procedures of its units go into further blocks of 8 KB, up to 16 of them, that are switched in while they run. That happens by itself; a program that fits is not changed. Such a call takes about 70 cycles more. One procedure can have 8 KB at most. A program with pictures or sprites needs those blocks itself, so it has only what its text leaves free of 64 KB.
+
+Not there: `finalization`, `uses X in 'file'`. All of a unit gets into the program, also what is not used. At most 31 units, seven deep, 64 KB of text at one time. The table of names holds about 330 names, or 120 procedures with two parameters each.
 
 The libraries of SuperPascal have about 14,000 lines, among them vectors, collisions, sorting and paths. How much of that compiles as it is, has to be tried.
 

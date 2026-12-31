@@ -56,7 +56,7 @@ const u16 words_size = sizeof(words);
 #define words_out()
 #endif
 
-static struct sym known_ones[4];        /* the last ones of them that were asked for */
+static struct sym known_ones[4];        /* the last ones of them that were asked for: whoever goes on reading words must not keep one */
 static u8 known_n;
 
 static struct sym* from_beginning(void) {

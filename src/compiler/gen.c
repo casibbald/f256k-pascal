@@ -1,19 +1,24 @@
 /* gen.c: machine code. */
 #include "gen.h"
 
-u16 here, data_top, stop_at, local_n;
+u16 here, data_top, stop_at, local_n, near_here;
+u8 far_mode, far_now, far_low, far_pic, far_over, pictures, stop_block;
 struct opnd E;
 
 void b1(u8 a) {
 	if (!error) { code_put(here, a); }
 	here++;
-	if (here >= data_top) { err(98); }
+	if (far_now) {
+		if (here < 0xc000) { return; }
+		far_over = 1;
+	} else if (here < data_top) { return; }
+	err(98);
 }
 void b2(u8 a, u8 b) { b1(a); b1(b); }
 void w2(u16 w) { b1((u8) w); b1((u8) (w >> 8)); }
 void b3(u8 op, u16 w) { b1(op); w2(w); }
 void jsr(u16 to) {                      /* (a run-time error is always in a call) */
-	if (here == stop_at) { err(255); }
+	if (here == stop_at && far_now == stop_block) { err(255); }
 	b3(0x20, to);
 }
 void patch(u16 at, u16 to) {

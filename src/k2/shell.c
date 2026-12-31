@@ -452,7 +452,7 @@ static void set_folder(void) {          /* the program finds its files beside it
 }
 
 static void run_it(void) {
-	u8 e, x, i;
+	u8 e, x, i, mode;
 	u16 line;
 
 	clear();
@@ -478,7 +478,10 @@ static void run_it(void) {
 		POKE(RT_CODEEND + i, PAR8(P_END + i));
 		POKE(RT_DATA + i, PAR8(P_DATA + i));
 	}
-	POKEW(RT_TOP, 0xc000u);
+	mode = PAR8(P_MODE);
+	POKEW(RT_TOP, mode ? 0xa000u : 0xc000u);
+	POKE(RT_FAR_LOW, PAR8(P_FARLOW));
+	POKE(RT_FAR_PIC, PAR8(P_FARPIC));
 	POKE(RT_K_COLUMN, 0);
 	POKE(RT_K_ROW, 0);
 	clear();
@@ -490,6 +493,8 @@ static void run_it(void) {
 	else if (!e) { x = say(LEFT, BOTTOM, "The program has ended.  ", 0x70); }
 	else {
 		line = PEEKW(RT_ERROR_AT);
+		PAR8(P_MODE) = mode;
+		PAR8(P_STOPIN) = PEEK(RT_ERROR_BLOCK);
 		compile_it(line);
 		clear_line(BOTTOM, 0xf0);
 		if (PAR16(P_IN)) {

@@ -65,6 +65,7 @@ const u8* words_in(void) {
 void words_out(void) { HERE(SLOT_A000) = NAMES_BLOCK; }
 
 static u8 text_block, text_more;
+u8 text_high;
 static u16 text_at;
 static u8 line_block, line_more;        /* where the line in hand began */
 static u16 line_at;
@@ -119,9 +120,12 @@ static u8 read_behind(const char* folder, const char* name) {
 	HERE(RT_STRBUF) = n;
 	PAR8(P_TEXT) = text_block;
 	PAR16(P_TEXT + 1) = text_at;
+	PAR8(P_TEXT + 3) = (u8) (far_low - 1);
 	__asm volatile { jsr RT_K_INCLUDE }
 	i = PAR8(P_TEXT);
 	if (!i) { return 0; }
+	n = PAR8(P_TEXT + 3);
+	if (n > text_high) { text_high = n; }
 	text_block = i;
 	text_at = PAR16(P_TEXT + 1);
 	text_more = 1;
@@ -146,14 +150,18 @@ void src_return(struct src_place* p) {
 	text_more = p->more;
 }
 
+static u8 code_block(u16 at) {
+	if (far_now && at >= 0xa000) { return far_now; }
+	return (u8) (RUN_BLOCK - 1 + (u8) (at >> 13));
+}
 void code_put(u16 at, u8 b) {
-	HERE(SLOT_A000) = (u8) (RUN_BLOCK - 1 + (u8) (at >> 13));
+	HERE(SLOT_A000) = code_block(at);
 	HERE(0xa000 | (at & 0x1fff)) = b;
 	HERE(SLOT_A000) = NAMES_BLOCK;
 }
 u8 code_get(u16 at) {
 	u8 b;
-	HERE(SLOT_A000) = (u8) (RUN_BLOCK - 1 + (u8) (at >> 13));
+	HERE(SLOT_A000) = code_block(at);
 	b = HERE(0xa000 | (at & 0x1fff));
 	HERE(SLOT_A000) = NAMES_BLOCK;
 	return b;
@@ -171,14 +179,23 @@ u8 text_to_real(const u8* text, u8* to) {
 	return 1;
 }
 
-int main(void) {
-	u8 i;
-	__asm volatile { cli }
+void src_begin(void) {
 	text_block = SOURCE_BLOCK;
 	text_at = 0xa000;
 	text_more = 1;
+	text_high = SOURCE_BLOCK;
+}
+
+int main(void) {
+	u8 i;
+	__asm volatile { cli }
 	HERE(SLOT_8000) = DECL_BLOCK;
-	PAR8(P_ERROR) = compile(RT_CODE, 0xc000, PAR16(P_STOP));
+	i = 255;
+	if (PAR16(P_STOP)) { i = PAR8(P_MODE); }
+	PAR8(P_ERROR) = compile_all(RT_CODE, PAR16(P_STOP), PAR8(P_STOPIN), i);
+	PAR8(P_MODE) = far_mode;
+	PAR8(P_FARLOW) = far_low;
+	PAR8(P_FARPIC) = far_pic;
 	PAR16(P_LINE) = mistake_line;
 	PAR8(P_COLUMN) = mistake_col;
 	PAR16(P_FOUND) = error_line;

@@ -22,7 +22,8 @@ stored: .res BLOCKS_N           ; 1: taken
 touched: .byte 0                ; 1: one of 16 to 31 was in use since the program began
         .export touched,FOLDER,OLDNAME,store,stored
 
-x_begin: stz touched
+x_begin: lda rt_far_pic
+        sta touched
         ldx #MOSTF                     ; a program begins: nothing is open
 @a:     stz fstate,x
         dex
@@ -31,7 +32,15 @@ x_begin: stz touched
 @b:     stz stored,x
         dex
         bpl @b
-        rts
+        ldx #BLOCKS_N
+        ldy rt_far_pic                  ; what has code in it is taken, from 16 on
+@c:     dex
+        dey
+        bmi @r
+        lda #1
+        sta stored,x
+        bra @c
+@r:     rts
 
 ; ---- the bytes of the file FNUM ----
 ; X: the file.  Its next byte to FQ, seen at $A000; carry: there is no room for it.  Y stays.
@@ -742,6 +751,8 @@ x_include: jsr keepz
         sta FQ
         lda k_par+2
         sta FQ+1
+        lda k_par+3                     ; so far it may go
+        sta most
         stz k_par
 @end:   lda (FQ)
         beq @found
@@ -780,6 +791,8 @@ x_include: jsr keepz
 @all:   lda #0
         sta (FQ)
         jsr p_fclose
+        lda W2                          ; so far it went
+        sta k_par+3
         pla
         sta k_par+2
         pla
@@ -799,7 +812,7 @@ x_include: jsr keepz
         lda #$A0
         sta FQ+1
         lda W2
-        cmp #39
+        cmp most
         bcs @r
         inc a
         sta W2
@@ -822,6 +835,7 @@ theirs: lda kernel
         sta $F1
         rts
 kernel: .word 0
+most:   .byte 0
 
 ; ---- a program on the card that starts by itself ----
 ; The compiled program and all that it needs, as the K2's own loader wants it, into the file STRBUF:  Z;  of each piece where it goes, how long it
@@ -872,7 +886,20 @@ x_save: jsr ours
         ldx #RUNS_IN
         ldy #0
         jsr @piece
-        lda #<boot
+        ldx rt_far_low                  ; its units
+@f:     cpx #40
+        bcs @g
+        jsr @block
+        bra @f
+@g:     ldx #16
+@h:     txa
+        sec
+        sbc #16
+        cmp rt_far_pic
+        bcs @i
+        jsr @block
+        bra @h
+@i:     lda #<boot
         jsr out1
         lda #>boot
         jsr out1
@@ -892,6 +919,15 @@ x_save: jsr ours
         pla
         sta SLOT5
         jmp theirs
+@block: phx
+        stz L
+        lda #$20
+        sta L+1
+        ldy #0
+        jsr @piece
+        plx
+        inx
+        rts
 ; L bytes of block X, from Y * 256 in it on
 @piece: stz FQ
         stx SLOT5

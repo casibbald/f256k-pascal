@@ -14,6 +14,10 @@
 #define P_END           18
 #define P_DATA          20
 #define P_TEXT          0               /* for an included file: from where on to look for the end of the text; and back: where the file begins, block 0: nowhere */
+#define P_MODE          24              /* how the units' code was laid out, back and, with P_STOP, to the compiler again: far_mode in pas.h */
+#define P_FARLOW           25              /* back: far_low */
+#define P_FARPIC           26              /* and far_pic */
+#define P_STOPIN        27              /* to the compiler, with P_STOP: in which block */
 #define P_IN            22              /* not 0: the mistake is in this line of an included file; its name is in STRBUF then */
 
 /* blocks of 8 KB: places that Forge's editor does not need while it has a program; see docs/EDITOR.md.  Also in src/run/k2.s. */

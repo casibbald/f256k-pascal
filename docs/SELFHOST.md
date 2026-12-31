@@ -1,6 +1,6 @@
 # When can this Pascal compile itself?
 
-After step 4 of [SUPERPASCAL.md](SUPERPASCAL.md): units, each with its code in a block of its own. Nothing from the steps after that is needed. The language itself is nearly there already.
+The language is there. Since units came, with code in blocks of 8 KB, a program can have several files and more than 100 KB of code. Nothing from the later steps of [SUPERPASCAL.md](SUPERPASCAL.md) is needed. What is missing is room for names, and code that is shorter and quicker.
 
 ## Tried
 
@@ -23,9 +23,9 @@ After step 4 of [SUPERPASCAL.md](SUPERPASCAL.md): units, each with its code in a
 | Tables with values from the beginning | yes |
 | Bytes in other blocks of memory, the K2's registers | yes, `mem`, `peek`, `poke` |
 | Leaving a loop or a procedure in the middle | yes |
-| Several source files, compiled one by one | **no: units** |
-| More than 40 KB of code | **no: units in blocks of their own** |
-| More than about 200 names at once (the compiler has about 600) | **no: a second block for names**, planned with units |
+| Several source files | yes, units |
+| More than 40 KB of code | yes, units in blocks. Programs of 113 KB are among the tests |
+| More than about 330 names at once (the compiler has about 600) | **no.** Built-in words no longer take any of that room, but it is still too little: a second block for the names of units that are done |
 
 Not needed: classes, exceptions, generics, long whole numbers, dynamic strings. One place multiplies with 32 bits, to see whether an array is too large; a division does that too.
 
@@ -42,7 +42,7 @@ Worth doing before, as every program gains from it:
 
 ## The steps
 
-1. Units with their code in blocks, and room for more names: step 4.
+1. Units with their code in blocks: done. A second block for names: next.
 2. The four savings above, measured with `scanner.pas`: below twice the size of oscar64's is the aim.
 3. The compiler in Pascal, file by file, each beside its C original: every test program must give the same bytes from both.
 4. The proof. The C compiler compiles the Pascal one: A. A compiles itself: B. B compiles itself: C. B and C must be the same, byte for byte.

@@ -17,6 +17,10 @@ static int unit_texts_n;
 static const char* line_source;         /* where the last line began, */
 static int line_more;                   /* and more then */
 static int more, program_more;
+static long text_end, program_end;      /* where the text in hand would end on the K2, which puts one behind the other: from there on are its blocks */
+u8 text_high;
+#define TEXT_MOST ((far_low - 32) * 8192L)
+static int begin_mode = 255;            /* not 255: how the code of units is laid out, whether it is needed or not */
 static sim65 cpu;
 #define PROGRAM(a) (cpu.far[RT_RUNS_IN * 8192 + (a) - 0x2000])
 static int stray;                       /* code was put where none belongs */
@@ -36,6 +40,10 @@ u8 src_line(char* to) {
 	return 1;
 }
 static const char* files = ".";          /* the folder for all files */
+static void text_ends(long at) {
+	text_end = at;
+	if (32 + (at - 1) / 8192 > text_high) { text_high = (u8) (32 + (at - 1) / 8192); }
+}
 u8 src_include(const char* name) {
 	char p[600];
 	FILE* f;
@@ -46,8 +54,10 @@ u8 src_include(const char* name) {
 	free(include_text);
 	include_text = calloc(1, 65537);
 	n = fread(include_text, 1, 65536, f);
-	(void) n;
 	fclose(f);
+	if (text_end + (long) n + 1 > TEXT_MOST) { return 0; }
+	program_end = text_end;
+	text_ends(text_end + (long) n + 1);
 	program_source = source;
 	program_more = more;
 	source = include_text;
@@ -69,8 +79,10 @@ u8 src_unit(const char* name, struct src_place* p) {
 	if (!f) { return 0; }
 	s = calloc(1, 65537);
 	n = fread(s, 1, 65536, f);
-	(void) n;
 	fclose(f);
+	if (text_end + (long) n + 1 > TEXT_MOST) { free(s); return 0; }
+	p->end = text_end;
+	text_ends(text_end + (long) n + 1);
 	unit_texts[unit_texts_n++] = s;
 	p->text = line_source;
 	p->more = (u8) line_more;
@@ -79,26 +91,36 @@ u8 src_unit(const char* name, struct src_place* p) {
 	return 1;
 }
 void src_return(struct src_place* p) {
+	text_end = p->end;
 	source = p->text;
 	more = p->more;
 }
-static u8 compiled(const char* text, u16 stop) {
-	u8 e;
-	source = text;
+static const char* main_text;
+void src_begin(void) {
+	source = main_text;
 	more = 1;
-	e = compile(RT_CODE, 0xc000, stop);
+	text_high = 32;
+	text_end = (long) strlen(main_text) + 1;
+}
+void pascal_layout(int mode) { begin_mode = mode; }
+static u8 compiled(const char* text, u16 stop, u8 block, int mode) {
+	u8 e;
+	main_text = text;
+	e = compile_all(RT_CODE, stop, block, (u8) mode);
 	while (unit_texts_n) { free(unit_texts[--unit_texts_n]); }
 	return e;
 }
 void src_back(void) {
+	text_end = program_end;
 	source = program_source;
 	more = program_more;
 }
 void code_put(u16 at, u8 b) {
 	if (at < RT_CODE || at >= 0xc000) { stray++; }
+	else if (far_now && at >= 0xa000) { cpu.far[far_now * 8192 + (at & 0x1fff)] = b; }
 	else { PROGRAM(at) = b; }
 }
-u8 code_get(u16 at) { return PROGRAM(at); }
+u8 code_get(u16 at) { return far_now && at >= 0xa000 ? cpu.far[far_now * 8192 + (at & 0x1fff)] : PROGRAM(at); }
 
 /* ---- decimal to real, as Turbo Pascal does it: each step cut off after 40 bits ---- */
 typedef struct { int e; uint64_t m; } real;     /* m has 40 bits, the first one set;  e = 0: zero */
@@ -206,11 +228,11 @@ struct result {
 	int error, line, mistake_line, mistake_col;     /* of the compiler */
 	int run_error, run_io, run_line;                /* 0: ended well; -1: it took too long; -2: it ran wild;  -3: no more keys */
 	int size, out_n;
-	int mistake_in;
+	int mistake_in, far_low, far_pic;
 	uint64_t cycles;
 	uint16_t main;
 };
-static u8 run_time[65536], code_made[65536];
+static u8 run_time[65536], code_made[65536], far_made[40 * 8192];
 static int run_time_n;
 
 int pascal_load(const char* path) {
@@ -223,11 +245,12 @@ int pascal_load(const char* path) {
 }
 
 int pascal(const char* text, const char* keys, char* out, int most, uint64_t cycles, struct result* r) {
-	int n = 0, h;
+	int n = 0, h, mode;
 	memset(r, 0, sizeof(*r));
 	memset(&cpu, 0, sizeof(cpu));
 	stray = 0;
-	r->error = compiled(text, 0);
+	r->error = compiled(text, 0, 0, begin_mode);
+	mode = far_mode;
 	r->line = error_line;
 	r->mistake_line = mistake_line;
 	r->mistake_col = mistake_col;
@@ -248,7 +271,12 @@ int pascal(const char* text, const char* keys, char* out, int most, uint64_t cyc
 	PUT(RT_MAIN, code_main);
 	PUT(RT_CODEEND, here);
 	PUT(RT_DATA, data_top);
-	PUT(RT_TOP, 0xc000);
+	PUT(RT_TOP, mode ? 0xa000 : 0xc000);
+	cpu.mem[RT_FAR_LOW] = far_low;
+	cpu.mem[RT_FAR_PIC] = far_pic;
+	r->far_low = far_low;
+	r->far_pic = far_pic;
+	memcpy(far_made, cpu.far, sizeof(far_made));
 	cpu.pc = RT_RUN;
 	cpu.p = 0x30;
 	cpu.s = 0xff;
@@ -299,7 +327,7 @@ int pascal(const char* text, const char* keys, char* out, int most, uint64_t cyc
 	r->cycles = cpu.cycles;
 	if (r->run_error > 0) {                 /* where? */
 		h = cpu.mem[RT_ERROR_AT] + cpu.mem[RT_ERROR_AT + 1] * 256;
-		if (compiled(text, (u16) h) == 255) {
+		if (compiled(text, (u16) h, cpu.mem[RT_ERROR_BLOCK], mode) == 255) {
 			r->run_line = error_line;
 			r->mistake_in = mistake_in;
 		}
@@ -307,6 +335,7 @@ int pascal(const char* text, const char* keys, char* out, int most, uint64_t cyc
 	return 1;
 }
 const uint8_t* pascal_memory(void) { return cpu.far; }
+void pascal_far(u8* to, int block) { memcpy(to, far_made + block * 8192, 8192); }
 void pascal_code(u8* to, int n) { memcpy(to, code_made, (size_t) n); }   /* as it was compiled, before it ran */
 
 #ifndef LIBRARY
@@ -349,7 +378,12 @@ int main(int argc, char** argv) {
 	pascal(whole(argv[1 + size]), keys, out, sizeof(out), 20000000000ull, &r);
 	if (r.error && r.mistake_in) { printf("In %.*s, line %d:\n", include_name[0], include_name + 1, r.mistake_in); }
 	if (r.error) { printf("Error %d, line %d (look at line %d, letter %d)\n", r.error, r.line, r.mistake_line, r.mistake_col + 1); return 1; }
-	if (size) { printf("%d bytes, main at $%04X, %llu cycles\n", r.size, r.main, (unsigned long long) r.cycles); return 0; }
+	if (size) {
+		printf("%d bytes, main at $%04X, %llu cycles", r.size, r.main, (unsigned long long) r.cycles);
+		if (far_mode) { printf("; and %d blocks of units", 40 - r.far_low + r.far_pic); }
+		printf("\n");
+		return 0;
+	}
 	for (i = 0; i < r.out_n; i++) { if (out[i] != 13) { putchar(out[i]); } }
 	if (r.run_error) { printf("\n%s %02X, line %d\n", r.run_io ? "I/O error" : "Run-time error", r.run_error & 255, r.run_line); if (r.mistake_in) { printf("which is line %d of %.*s\n", r.mistake_in, include_name[0], include_name + 1); } }
 	return r.run_error != 0;

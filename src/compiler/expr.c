@@ -793,7 +793,7 @@ static void set_of(void) {              /* [a, b..c] */
 
 static void factor(void) {
 	struct sym* s;
-	u8 minus, i, k;
+	u8 minus, i, k, to;
 	u8* p;
 
 	if (error) { return; }
@@ -926,13 +926,14 @@ static void factor(void) {
 			deep -= 4;
 			break;
 		case S_TYPE:                    /* integer(x) */
-			if (!plain(s->type)) { err(30); break; }
+			to = s->type;           /* (s itself is not there for long: names.c, known_ones) */
+			if (!plain(to)) { err(30); break; }
 			next();
 			need(T_LPAR, 4);
 			expr();
 			if (!plain(E.t)) { err(31); break; }
 			if (E.k != O_CONST) { load(); }
-			E.t = s->type;
+			E.t = to;
 			need(T_RPAR, 5);
 			if (cls(E.t) == K_PTR) { parts(); }
 			break;

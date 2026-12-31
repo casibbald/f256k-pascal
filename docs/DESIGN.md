@@ -26,6 +26,7 @@ Forge's plan for its Pascal decides the main things: the language of Turbo Pasca
 | and `gfx.s` with pictures and sprites, at `$3000` | 54, upper half | 2 KB |
 | What one sees, in `pascal.pgz`: list, messages, the card | 1 to 5 | |
 | The program that runs: `$2000` to `$BFFF` | 11 to 15 | 40 KB |
+| More code of its units, if it does not fit there: seen at `$A000` while it runs | 16 to 31, then from 39 down behind the text | 128 KB and more |
 | Its picture and its sprites, or its files | 16 to 31, 46 | 136 KB |
 | The program's text, and included files behind it | 32 to 39 | 64 KB |
 | The compiler: what is always there, with its variables and stack | 40 to 42 | 24 KB |
@@ -36,6 +37,8 @@ Forge's plan for its Pascal decides the main things: the language of Turbo Pasca
 These places were chosen so that Forge's Editor can stay in memory beside it: [EDITOR.md](EDITOR.md).
 
 A program's code begins at `$2000`, its global variables end at `$BFFF`. Between them the stack grows upwards and the heap downwards.
+
+**Code in further blocks.** `compile_all` in `decl.c` first tries to put everything in one piece. If that fails and there are units, it starts again with `far_mode` set: the variables then end at `$9FFF`, and when only 16 KB are left below them, the procedures of units go into blocks. What is called is a stub of six bytes in the ordinary memory, `jsr farcall`, block, address; `farcall` switches the block in and, afterwards, back. A block that turns out too small for a procedure means starting again and leaving blocks earlier. Constants with a type, inside such a procedure, stay in the ordinary memory, as others may be given their address. The run-time marks these blocks as taken, so neither a file nor a picture can get them. `tests/test_far.py` compiles hundreds of programs both ways.
 
 **Names.** The built-in words have a table of their own in block 44, sorted by a small sum of their letters, and are never copied. Each name in block 46 has the number of its unit. `find` looks at who may see it: `sees[]` has a bit for every unit that is just being read. When a unit is done, the names of its implementation are cut off, or, if other units were read meanwhile, taken out of the lists.
 

@@ -234,6 +234,49 @@ static u8 type_spec(void) {
 	return k;
 }
 
+/* ---- blocks for code ---- */
+static u8 far_block;                    /* the one that is not full yet */
+static u16 far_at;                      /* and where in it */
+static u8 far_next(void) {
+	if (!(far_mode & 8) && !pictures && far_pic != 16) {
+		far_pic++;
+		return (u8) (15 + far_pic);
+	}
+	if (far_low < (u8) (text_high + 4)) { return 0; }       /* (some room for the texts of units that are still to come) */
+	far_low--;
+	return far_low;
+}
+static void stub(struct sym* self) {    /* what stands for a procedure whose body comes later, or lies elsewhere */
+	self->val = here;
+	self->flag |= F_PLACED | F_JUMP;
+	if (far_mode && unit_now && self->lev == 1) {
+		self->flag |= F_FAR;
+		jsr(RT_FARCALL);
+		b1(0);
+		w2(0);
+	} else {
+		b3(0x4c, 0);
+	}
+}
+static void go_far(struct sym* self) {
+	u16 room = (u16) (0xc000 - far_at), wanted = (u16) (512 << (far_mode & 7));
+	if (!(self->flag & F_JUMP)) { stub(self); }
+	if (!far_block || room < wanted) {
+		far_block = far_next();
+		far_at = 0xa000;
+		if (!far_block) { err(98); return; }
+	}
+	code_put((u16) (self->val + 3), far_block);
+	near_here = here;
+	here = far_at;
+	far_now = far_block;
+}
+static void go_near(void) {
+	far_at = here;
+	here = near_here;
+	far_now = 0;
+}
+
 /* ---- constants, plain ones and those with a type ---- */
 static void typed(u8 t) {               /* the value of a variable that has one from the beginning, as bytes at here */
 	struct type* p = &types[t];
@@ -353,6 +396,8 @@ static void typed(u8 t) {               /* the value of a variable that has one 
 
 static void constants(void) {
 	struct sym* s;
+	u16 at;
+	u8 block_;
 	u8 t, i, n;
 	u8* p;
 	next();
@@ -369,9 +414,20 @@ static void constants(void) {
 			if (error) { return; }
 			s->kind = S_VAR;
 			s->type = t;
+			at = here;
+			block_ = far_now;
+			if (block_) {           /* its value stays in sight: other procedures may get its address */
+				here = near_here;
+				far_now = 0;
+			}
 			s->val = here;
 			s->flag = F_STATIC;
 			typed(t);
+			if (block_) {
+				near_here = here;
+				here = at;
+				far_now = block_;
+			}
 		} else {
 			need(T_EQ, 2);
 			if (tok == T_ID) {      /* (only here a name that is no constant is a missing semicolon) */
@@ -607,9 +663,7 @@ static void procedure(struct sym* outer, u8 is_function) {
 
 	if (outer) {                            /* its own body comes later: until then a jump stands for it */
 		if (!(outer->flag & F_PLACED)) {
-			outer->val = here;
-			outer->flag |= F_PLACED | F_JUMP;
-			b3(0x4c, 0);
+			stub(outer);
 		}
 	}
 	next();
@@ -690,9 +744,8 @@ static void procedure(struct sym* outer, u8 is_function) {
 			next();
 			need(T_SEMI, 1);
 		}
-		self->val = here;
-		self->flag |= F_PLACED | F_JUMP | F_FORWARD;
-		b3(0x4c, 0);
+		stub(self);
+		self->flag |= F_FORWARD;
 		open_forwards++;
 		outer_forwards++;
 	} else if (tok == T_EXTERNAL || tok == T_OVERLAY) {
@@ -709,7 +762,11 @@ static void procedure(struct sym* outer, u8 is_function) {
 		first_value = 0;
 		if (self->type) { in_function = self; }
 		deeper(5);
+		k = far_mode && unit_now && level == 2;
+		if (k && !(far_mode & 16) && (u16) (data_top - here) > 16384) { k = 0; }
+		if (k) { go_far(self); }
 		block(self);
+		if (k) { go_near(); }
 		deep -= 5;
 		need(T_SEMI, 1);
 	}
@@ -761,7 +818,12 @@ static void block(struct sym* self) {
 	if (open_forwards) { err(73); return; }
 	f = fp_of(level);
 	if (self) {
-		if (self->flag & F_JUMP) { patch((u16) (self->val + 1), here); } else { self->val = here; }
+		if ((self->flag & F_FAR) && far_now) {
+			patch((u16) (self->val + 4), here);
+		} else if (self->flag & F_FAR) {        /* there was still room for it here */
+			code_put(self->val, 0x4c);
+			patch((u16) (self->val + 1), here);
+		} else if (self->flag & F_JUMP) { patch((u16) (self->val + 1), here); } else { self->val = here; }
 		self->flag |= F_PLACED | F_OPEN;
 		jsr(RT_ENTER);
 		b1(f);
@@ -802,9 +864,15 @@ static void block(struct sym* self) {
 	w2(params);
 }
 
-ENTRY u8 compile(u16 first, u16 top, u16 stop) {
+u8 compile(u16 first, u16 stop) {
 	here = first;
-	data_top = top;
+	data_top = far_mode ? 0xa000 : 0xc000;
+	far_now = 0;
+	far_low = 40;
+	far_pic = 0;
+	far_over = 0;
+	far_block = 0;
+	pictures = 0;
 	stop_at = stop;
 	names_begin();
 	level = 1;
@@ -846,4 +914,32 @@ ENTRY u8 compile(u16 first, u16 top, u16 stop) {
 	block(0);
 	if (!error && tok != T_DOT) { err(10); }
 	return error;
+}
+
+ENTRY u8 compile_all(u16 first, u16 stop, u8 block_, u8 mode) {
+	u8 e;
+	far_mode = mode;
+	stop_block = block_;
+	if (mode != 255) {
+		src_begin();
+		return compile(first, stop);
+	}
+	far_mode = 0;
+	for (;;) {
+		src_begin();
+		e = compile(first, stop);
+		if (!unit_n || (e && e != 98)) { return e; }
+		if (!e) {
+			if (far_mode || (u16) (data_top - here) > 1024) { return 0; }
+			far_mode = 1;           /* nothing would be left for the program to work with */
+		} else if (pictures && far_pic) {
+			far_mode |= 8;
+		} else if (!far_mode) {
+			far_mode = 1;
+		} else if (far_over && (far_mode & 7) != 4) {
+			far_mode++;
+		} else if (!(far_mode & 16)) {
+			far_mode |= 16;
+		} else { return e; }
+	}
 }

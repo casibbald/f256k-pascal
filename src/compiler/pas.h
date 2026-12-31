@@ -45,6 +45,7 @@ struct sym {
 #define F_PLACED        2       /* it has an address */
 #define F_OPEN          4       /* a function whose body is being read: its name can be given a value */
 #define F_JUMP          8       /* a jump stands at its address, until its body comes */
+#define F_FAR           32      /* what stands at its address leads to a block of its own */
 #define F_STATIC        16      /* variable: not in what the procedure has, but at a fixed address */
 
 /* ---- types ---- */
@@ -98,7 +99,7 @@ extern u8 included;
 
 /* Compiles what src_line() gives, to addresses from first on.  0, or the number of the mistake.  When stop is not 0, it ends as soon as the
  * code comes to that address: so the line of a run-time error is found. */
-u8 compile(u16 first, u16 top, u16 stop);
+u8 compile(u16 first, u16 stop);
 extern u16 code_main;
 
 /* ---- the parts ----
@@ -142,8 +143,26 @@ struct src_place {                      /* the beginning of a line of the source
 	u8 block, more;
 #ifndef FAR_WORDS
 	const char* text;
+	long end;
 #endif
 };
+
+/* ---- code in blocks of its own ----
+ * When a program with units does not fit, it is compiled again, and then the procedures of its units lie in blocks that are seen at $A000 only while they
+ * run.  In their place stays a stub of six bytes that leads there: farcall in src/run/core.s. */
+extern u8 far_mode;                     /* 0: all in one piece;  1 to 4: a block is left when less than 1, 2, 4, 8 KB of it are free;  + 8: not where pictures are;
+                                         * + 16: all of them, else only when 16 KB or less are left of the ordinary memory */
+extern u8 far_now;                      /* the block that code goes to now, 0: none */
+extern u8 far_low;                      /* the lowest one behind the text, or 40 */
+extern u8 far_pic;                      /* how many from 16 on */
+extern u8 far_over;                     /* one was too small */
+extern u8 pictures;                     /* the program has pictures or sprites */
+extern u16 near_here;                   /* where the other code goes on */
+extern u8 stop_block;                   /* belongs to compile()'s stop */
+extern u8 text_high;                    /* from outside: the highest block in which there was text */
+/* compile() until it fits;  mode: 255, or the far_mode with which the program was made that has now stopped */
+u8 compile_all(u16 first, u16 stop, u8 block, u8 mode);
+void src_begin(void);                   /* from outside: to the beginning of the text */
 
 /* ---- wanted from outside ---- */
 u8 src_line(char* to);                          /* the next line, at most 255 letters and a 0;  0: there is none */

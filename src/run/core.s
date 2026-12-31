@@ -53,7 +53,10 @@ rt_top:         .word 0
 rt_error_code:  .byte 0         ; 0: ended well
 rt_error_io:    .byte 0         ; 1: it was reading that went wrong
 rt_error_at:    .word 0         ; the instruction
-        .export far,iores,boot,rt_main,rt_codeend,rt_data,rt_top,rt_error_code,rt_error_io,rt_error_at,CODE,SP,DISP,P1,P2,R,L,T,TICK,STOPPED
+rt_error_block: .byte 0         ; and the block it is in, 0: not in one of these:
+rt_far_low:     .byte 40        ; code of units, seen at $A000 while it runs: in the blocks from here to 39,
+rt_far_pic:     .byte 0         ; and in so many from 16 on
+        .export far,iores,boot,rt_main,rt_codeend,rt_data,rt_top,rt_error_code,rt_error_io,rt_error_at,rt_error_block,rt_far_low,rt_far_pic,farcall,CODE,SP,DISP,P1,P2,R,L,T,TICK,STOPPED
         .export run,halt,poll,enter,leave,leavestr,mul,div,mod,udiv,umod,shl,shr,index,err90,range,new,dispose,mark,release,memavail
         .export random,frandom,randomize,fillchar,move,pushval,copy,negate,push1,push2,swapr,forup,fordown,uforup,ufordown,locadr,put1,put2,putr,count,inc1,inc2,dec1,dec2
 
@@ -144,12 +147,23 @@ rterror: sta rt_error_code
         sta P1+1
         cmp #>CODE
         bcc @next
+        stz rt_error_block
         lda P1
         cmp rt_codeend
         lda P1+1
         sbc rt_codeend+1
+        bcc @ours
+        lda rt_top+1                    ; or in the block that is seen at $A000
+        cmp #$A0
+        bne @next
+        lda P1+1
+        cmp #$A0
+        bcc @next
+        cmp #$C0
         bcs @next
-        lda (P1)
+        lda SLOT5
+        sta rt_error_block
+@ours:  lda (P1)
         cmp #$20
         bne @next
         ldy #2
@@ -270,6 +284,30 @@ far:    sta @a+1
         rts
 @go:    jmp ($2000)
 deep:   .byte 0
+
+; What stands for a procedure in another block:  jsr farcall  .byte the block  .word where in it.  It gets A and X and gives them back.
+farcall: ply
+        sty P1
+        ply
+        sty P1+1
+        ldy SLOT5
+        phy
+        pha
+        ldy #1
+        lda (P1),y
+        sta SLOT5
+        iny
+        lda (P1),y
+        sta @go+1
+        iny
+        lda (P1),y
+        sta @go+2
+        pla
+        jsr @go
+        ply
+        sty SLOT5
+        rts
+@go:    jmp $A000
 
 ; is there still room between the stack and the heap?
 room:   clc

@@ -82,6 +82,8 @@ test: build/pascal build/pascal.so build/pascal.k2 build/compiler.pgz build/word
 	$(PYTHON) tests/test_real.py
 	$(PYTHON) tests/test_programs.py
 	$(PYTHON) tests/test_units.py
+	$(PYTHON) tests/test_far.py 60
+	@if command -v fpc >/dev/null; then $(PYTHON) tests/free_chance.py 0 300; else echo 'No Free Pascal (fpc): free_chance.py not tried.'; fi
 	$(PYTHON) tests/test_session.py
 	$(PYTHON) tests/test_gfx.py 60
 	$(PYTHON) tests/test_k2.py
