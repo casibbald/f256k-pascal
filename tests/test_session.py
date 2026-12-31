@@ -16,6 +16,7 @@ FOLDER=[pas.FILES]
 def ask(source,keys='',language=1,save=None):
     """what it wrote, and what the Editor is told: what kind of thing, which line, the sentence"""
     m=Sim(); m.banks=1; load(m,language); s=source.encode()+b'\0'; m.far[32*8192:32*8192+len(s)]=list(s); out=''; keys=list(keys); f=None
+    intact=bytes(m.far[50*8192:50*8192+0x1800]),bytes(m.far[58*8192+0x1820:58*8192+0x1E00])
     hooks='P_PUTC P_GETKEY P_KEYHIT P_POLL P_TIME P_DELAY P_CLRSCR P_START P_FOPEN P_FREAD P_FCLOSE P_FWRITE P_FOLDERS'.split()
     for k,h in enumerate(hooks,2): m.hook[AT[h]]=k
     for call in(0xA700,)+((0xA757,) if save is not None else ())+(0xA703,):
@@ -36,6 +37,7 @@ def ask(source,keys='',language=1,save=None):
             elif h=='P_FWRITE': a=AT['STRBUF']; save+=bytes(m.mem[a+1:a+1+m.a])
             m.p=m.p&0xFE|bad; m.pc=(m.mem[0x101+m.s]|m.mem[0x102+m.s]<<8)+1; m.s+=2
         same=(bytes(m.mem[0x200:0x2000])==b'\x5A'*0x1E00,[i for i in range(0xE0) if m.mem[16+i]!=i],m.s,list(m.mem[9:14])); assert same==(True,[],0xFF,[1,2,3,4,44]),('the caller finds something changed',hex(call),same)
+        assert intact==(bytes(m.far[50*8192:50*8192+0x1800]),bytes(m.far[58*8192+0x1820:58*8192+0x1E00])),'the program wrote over the compiler'
         b=bytes(m.far[44*8192:45*8192]); at=int.from_bytes(b[0x70B:0x70D],'little')-0xA000; what=b[0x706]
         if what: return re.sub(r'\r','',out),what,int.from_bytes(b[0x708:0x70A],'little'),b[at:b.index(0,at)].decode('latin1')
     return re.sub(r'\r','',out),0,0,''

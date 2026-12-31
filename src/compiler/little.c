@@ -194,3 +194,20 @@ ENTRY void aside_(struct opnd* l) {     /* the left one waits */
 		push_ax(l);
 	}
 }
+
+/* decl.c: (red, green, blue) */
+ENTRY u8 enumeration_(void) {
+	u8 t = new_type(K_ENUM, type_n, 1, 0, 0);
+	i16 n = 0;
+	do {
+		next();
+		need_name();
+		if (error) { return t; }
+		add(0, S_CONST, t, (u16) n);
+		n++;
+		next();
+	} while (tok == T_COMMA);
+	types[t].hi = (i16) (n - 1);
+	need(T_RPAR, 5);
+	return t;
+}

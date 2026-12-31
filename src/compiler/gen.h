@@ -2,7 +2,7 @@
 #define GEN_H
 #include "names.h"
 #include "run.h"                        /* where everything in the run-time is */
-#if RT_LOW_END > 0x2000 || RT_FAR_END > 0x4000 || RT_GFX_END > 0x4000 || RT_LONG_END > 0x4000 || RT_HEAP_END > 0x3100
+#if RT_LOW_END > 0x2000 || RT_FAR_END > 0x4000 || RT_GFX_END > 0x4000 || RT_LONG_END > 0x4000 || RT_HEAP_END > 0x3820
 #error the run-time is too long
 #endif
 

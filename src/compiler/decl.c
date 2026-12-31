@@ -23,22 +23,6 @@ static void tell(u8 job, u8 x, u8 t, u16 at) {  /* large.c: something that may h
 static u8 ordinal(u8 t) { return cls(t) >= K_INT && cls(t) <= K_ENUM; }
 
 /* ---- types ---- */
-static u8 enumeration(void) {
-	u8 t = new_type(K_ENUM, type_n, 1, 0, 0);
-	i16 n = 0;
-	do {
-		next();
-		need_name();
-		if (error) { return t; }
-		add(0, S_CONST, t, (u16) n);
-		n++;
-		next();
-	} while (tok == T_COMMA);
-	types[t].hi = (i16) (n - 1);
-	need(T_RPAR, 5);
-	return t;
-}
-
 /* names that share a type: how many; the first in *first */
 static u8 more(void) {                  /* does this list of declarations go on? */
 	if (error || (word && word < W_ASM) || (word >= W_CONSTRUCTOR && word <= W_OPERATOR)) { return 0; }
@@ -214,6 +198,11 @@ static u8 type_spec(void) {
 	case T_FUNCTION: return heading_spec();
 	case T_ARRAY:
 		next();
+		if (tok == T_OF) {              /* one that can grow */
+			next();
+			k = type_spec();
+			return error ? 0 : table_job_at(JOB_GROWS, k);
+		}
 		if (tok != T_LBRA) { err(8); return 0; }
 		return array_of();
 	case T_RECORD:

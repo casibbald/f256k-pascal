@@ -39,6 +39,10 @@ void jsr(u16 to) {                      /* (a run-time error is always in a call
 	in_p1.k = 0;
 	b3(0x20, to);
 }
+void big(u8 what) {
+	b2(0xa0, what);
+	jsr(RT_BIG);
+}
 void patch(u16 at, u16 to) {
 	if (error) { return; }
 	if (to == here) { label(); }
@@ -198,6 +202,7 @@ void const_to(u8 zp, u16 v) {
 
 void address(void) {
 	u8 f;
+	if (E.k == O_FAR) { array_job_at(JOB_FAR_NEAR, 0); }
 	switch (E.k) {
 	case O_GLOB: ax_const(E.v); break;
 	case O_LOC:
@@ -281,6 +286,7 @@ void load(void) {
 	u8 k = cls(E.t), zp, keep = 0;
 	u16 size = types[E.t].size, v, from;
 
+	if (E.k == O_FAR) { array_job_at(JOB_FAR_LOAD, 0); }
 	if (E.k == O_TEXT || k == K_STRING) { string_address(); return; }
 	if (E.k == O_COND || E.k == O_LIST) { truth(); return; }
 	if (E.k >= O_AX) { return; }

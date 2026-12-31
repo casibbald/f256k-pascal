@@ -13,6 +13,7 @@ static u8 places_n, temps;              /* so many there are here, and are in us
 ENTRY void calls_begin_(void) {
 	places_n = 0;
 	temps = 0;
+	array_job_at(JOB_FAR_BEGIN, 0);
 }
 static void put_aside(u8 t) {           /* E into such a place, and that is E then */
 	struct opnd h;
@@ -82,6 +83,7 @@ static void argument(u8 kind, u8 t) {
 		variable(s);
 		if (read_only) { err(213); }
 		if (error) { return; }
+		if (E.k == O_FAR) { array_job_at(JOB_BORROW, 1); }
 		if (open_array(t)) {
 			open_argument(t);
 			return;
@@ -123,6 +125,13 @@ static void argument(u8 kind, u8 t) {
 	}
 }
 static u16 bytes;                       /* of all that were given */
+static u8 lent_before(void) { return large_used ? array_job_at(JOB_GIVE_BACK, 255) : 0; }
+static void lent_back(u8 n, u8 gives) { /* things of arrays that can grow were given to var parameters */
+	if (lent_before() == n) { return; }
+	if (gives) { b2(0x48, 0xda); }
+	array_job_at(JOB_GIVE_BACK, n);
+	if (gives) { b2(0xfa, 0x68); }
+}
 static void go(u16 to, u8 slot) {       /* call it.  slot: a virtual one, so the object knows where that is; its address lies below the parameters */
 	if (slot) {
 		if (bytes > 253) { err(99); }
@@ -179,11 +188,11 @@ ENTRY void given_back_(u8 t) {
 		return;
 	}
 	set(k == K_REAL || k >= K_LONG ? O_FAC : k == K_STRING ? O_STK : O_AX, k == K_STRING ? TY_STR : t, 0);
-	if (k == K_ANSI) { E.tmp = 1; }
+	if (counted(t)) { E.tmp = 1; }
 }
 ENTRY void call_(struct sym* s) {
 	struct heading h;
-	u8 before = temps, slot = s->slot;
+	u8 before = temps, slot = s->slot, lent = lent_before();
 	u16 to = s->val;
 	if (direct) { slot = 0; }
 	direct = 0;
@@ -191,6 +200,7 @@ ENTRY void call_(struct sym* s) {
 	heading_of(&h, s);
 	arguments(&h);
 	go(to, slot);
+	lent_back(lent, h.gives);
 	temps = before;
 	given_back_(h.gives);
 }
@@ -198,7 +208,7 @@ ENTRY void call_(struct sym* s) {
 ENTRY void call_value_(void) {
 	struct heading h;
 	struct opnd l;
-	u8 before = temps;
+	u8 before = temps, lent = lent_before();
 	u16 at = E.v;
 	heading_type(&h, E.t);
 	l.k = E.k;
@@ -223,6 +233,7 @@ ENTRY void call_value_(void) {
 	b2(0x80, 3);
 	b3(0x6c, at);
 	label();
+	lent_back(lent, h.gives);
 	temps = before;
 	given_back_(h.gives);
 }

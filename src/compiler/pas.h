@@ -61,7 +61,7 @@ struct sym {
 #define PROP_NO_WRITE   8
 
 /* ---- types ---- */
-enum { K_NONE, K_INT, K_CHAR, K_BOOL, K_ENUM, K_REAL, K_STRING, K_ARRAY, K_RECORD, K_SET, K_PTR, K_FILE, K_ANSI,
+enum { K_NONE, K_INT, K_CHAR, K_BOOL, K_ENUM, K_REAL, K_STRING, K_ARRAY, K_RECORD, K_SET, K_PTR, K_FILE, K_ANSI, K_DYN,
 	K_Q8, K_LONG, K_Q12 };                  /* fixed point in two bytes;  whole, and fixed point, in four: like a real they are "in hand" (O_FAC) or on the stack (O_STK) */
 struct type {
 	u8 kind;
@@ -86,7 +86,8 @@ enum {
 	O_LIST,                 /* the same with "and" or "or" before it: tmp is the branch, and the jumps in the list v were made already, lev: with 0 false, 1 true */
 	O_TEXT,                 /* the string in tstr: only until the next word is read */
 	O_HW,                   /* AX was put on the 65C02's stack, just before v */
-	O_HWY                   /* the same with an O_IDX's Y, and v is still the array's */
+	O_HWY,                  /* the same with an O_IDX's Y, and v is still the array's */
+	O_FAR                   /* a thing in an array that can grow: lev says where four bytes tell which (arrays.c), and v more */
 };
 struct opnd {
 	u8 k, t, lev;

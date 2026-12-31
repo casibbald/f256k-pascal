@@ -8,11 +8,6 @@
 #include "decl.h"
 #include "rare.h"
 
-static struct opnd reading;
-static void big(u8 what) {
-	b2(0xa0, what);
-	jsr(RT_BIG);
-}
 static void owns(u8 which) {
 	if (which) {
 		b2(0xa0, which);
@@ -59,7 +54,7 @@ static void lg_waits(struct opnd* l) {     /* the text E lg_waits for the right 
 	push_ax(l);
 	l->t = TY_ANSI;
 }
-static void lg_both(struct opnd* l) {      /* l and E, one of them such a text: AX, R, and L says who is nobody's */
+static void both_(struct opnd* l) {      /* l and E, one of them such a text: AX, R, and L says who is nobody's */
 	u8 second = 0, first = 1;
 	if (l->t == TY_ANSI) {
 		if (l->v == here && !l->tmp && !error && (E.k == O_GLOB || E.k == O_LOC || E.k == O_TEXT || E.k == O_CONST)) {
@@ -91,7 +86,7 @@ static void lg_both(struct opnd* l) {      /* l and E, one of them such a text: 
 static void joined_(u8 op, struct opnd* l) {
 	if (error) { return; }
 	if (!letters(l->t) || !letters(E.t)) { err(44); return; }
-	lg_both(l);
+	both_(l);
 	if (op == T_PLUS) {
 		big(RT_H_CAT);
 		lg_result();
@@ -118,11 +113,22 @@ static void shorter(void) {             /* as a string of up to 255 letters, on 
 	set(O_ADR, TY_STR, 0);
 	E.tmp = 1;
 }
+static void owned_array(void) {         /* the array E in AX, as one that is nobody's */
+	u8 t = E.t;
+	if (!in_hand()) { big(RT_H_DUP); }
+	set(O_AX, t, 0);
+	E.tmp = 1;
+}
+static void own_it(u8 t) { if (t == TY_ANSI) { owned(); } else { owned_array(); } }
 static u8 store_large(struct opnd* l) {
 	u16 table;
-	if (l->t == TY_ANSI) {
+	if (l->k == O_FAR) {
+		if (counted(l->t)) { own_it(l->t); }
+		if (array_job_at(JOB_FAR_STORE, 0)) { return 1; }
+	}
+	if (counted(l->t)) {
 		if (E.k == O_CONST && E.t == TY_CHAR) { load(); E.t = TY_CHAR; }
-		owned();
+		own_it(l->t);
 		variable_to(RT_R, l);
 		big(RT_H_SET);
 		return 1;
@@ -138,8 +144,8 @@ static u8 store_large(struct opnd* l) {
 }
 static u8 lg_given(u8 t) {                 /* E as a value parameter.  1: nothing more is to be done */
 	u16 table;
-	if (t == TY_ANSI) {
-		owned();
+	if (counted(t)) {
+		own_it(t);
 		jsr(RT_PUSH2);
 		return 1;
 	}
@@ -159,141 +165,6 @@ static void record_at_ax(u8 t, u8 job) {        /* AX, which stays, is where one
 	big(RT_H_REC);
 }
 
-/* ---- E [ expression ] ---- */
-static void lg_letter(u8 fixed) {
-	struct opnd v, i;
-	if (E.k > O_IDX) {
-		hidden(&v, TY_ANSI);
-		store_large(&v);
-	} else { keep_address(&v); }
-	next();
-	whole(23);
-	load();
-	push_ax(&i);
-	need(T_RBRA, 9);
-	if (tok == T_ASSIGN) {
-		if (fixed) { err(213); }
-		next();
-		value_for(TY_CHAR);
-		if (error) { return; }
-		load();
-		low_only();
-		b2(0x85, RT_L);
-		again(&v);
-		address();
-		ax_to(RT_R);
-		pull();
-		big(RT_H_SETC);
-		set(O_AX, TY_NONE, 0);
-		return;
-	}
-	again(&v);
-	load();
-	ax_to(RT_R);
-	pull();
-	big(RT_H_CHAR);
-	set(O_AX, TY_CHAR, 0);
-}
-
-/* ---- the built-in functions and procedures ---- */
-static void lg_comma(void) { need(T_COMMA, 3); }
-static void number_in_ax(void) {
-	whole(23);
-	load();
-}
-static u8 of_texts(u8 which) {          /* the first one is E;  0: that is not for us */
-	struct opnd l, i;
-	if (which == P_POS) {
-		if (!letters(E.t)) { err(33); return 1; }
-		if (E.t == TY_ANSI) {
-			lg_waits(&l);
-		} else {
-			string_address();
-			l.tmp = E.tmp;
-			push_ax(&l);
-			l.t = TY_STR;
-		}
-		lg_comma();
-		expr();
-		if (error) { return 1; }
-		if (!letters(E.t)) { err(33); return 1; }
-		if (l.t == TY_ANSI || E.t == TY_ANSI) {
-			lg_both(&l);
-			big(RT_H_POS);
-		} else {
-			string_address();
-			pull_to(RT_R);
-			drop(E.tmp);
-			drop(l.tmp);
-			jsr(RT_SPOS);
-		}
-		set(O_AX, TY_INT, 0);
-		return 1;
-	}
-	if (E.t != TY_ANSI) { return 0; }
-	if (which == P_LENGTH) {
-		owns(in_hand());
-		big(RT_H_LEN);
-		set(O_AX, TY_INT, 0);
-		return 1;
-	}
-	if (which == P_COPY) {
-		lg_waits(&l);
-		lg_comma();
-		number_in_ax();
-		push_ax(&i);
-		lg_comma();
-		number_in_ax();
-		pull_to(RT_L);
-		pull_to(RT_R);
-		big(RT_H_COPY);
-		lg_result();
-		return 1;
-	}
-	return 0;
-}
-static void delete_(void) {             /* E: the variable */
-	struct opnd l, i;
-	target(&l);
-	lg_comma();
-	number_in_ax();
-	push_ax(&i);
-	lg_comma();
-	number_in_ax();
-	pull_to(RT_L);
-	variable_to(RT_R, &l);
-	big(RT_H_DEL);
-}
-static void insert_(struct opnd* l) {   /* l: what;  E: the variable it goes into */
-	struct opnd v;
-	target(&v);
-	lg_comma();
-	number_in_ax();
-	ax_to(RT_T);
-	variable_to(RT_R, &v);
-	pull();
-	if (l->t != TY_ANSI) {
-		big(RT_H_STR);
-		drop(l->tmp);
-	}
-	ax_to(RT_L);
-	b2(0xa5, RT_T);
-	b2(0xa6, RT_T + 1);
-	big(RT_H_INS);
-}
-static void set_length(void) {
-	struct opnd l;
-	a_variable(41);
-	if (read_only) { err(213); }
-	if (error) { return; }
-	if (E.t != TY_ANSI && cls(E.t) != K_STRING) { err(34); return; }
-	target(&l);
-	lg_comma();
-	number_in_ax();
-	variable_to(RT_R, &l);
-	if (l.t == TY_ANSI) { big(RT_H_SLEN); } else { b2(0x92, RT_R); }
-	need(T_RPAR, 5);
-}
 static void text_made(void) {           /* str: what is in STRBUF goes to the variable E */
 	struct opnd l;
 	target(&l);
@@ -303,44 +174,14 @@ static void text_made(void) {           /* str: what is in STRBUF goes to the va
 	variable_to(RT_R, &l);
 	big(RT_H_SET);
 }
-static void read_begins(void) {
-	struct opnd l;
-	keep_address(&reading);
-	again(&reading);
-	target(&l);
-	ax_const(0);
-	variable_to(RT_R, &l);
-	big(RT_H_SET);
-}
-static void read_goes_on(u16 top) {     /* up to 255 letters, until there were less */
-	jsr(RT_ROOM);
-	b2(0xa5, RT_SP);
-	b2(0xa6, RT_SP + 1);
-	b2(0xa0, 255);
-	b2(0x84, RT_L);
-	jsr(RT_RDSTR);
-	b2(0xa5, RT_SP);
-	b2(0xa6, RT_SP + 1);
-	big(RT_H_STR);
-	b1(0x48);
-	b1(0xda);
-	again(&reading);
-	address();
-	ax_to(RT_R);
-	b1(0xfa);
-	b1(0x68);
-	big(RT_H_APP);
-	b1(0x4a);
-	b2(0x90, 3);
-	b3(0x4c, top);
-	label();
-}
 
 /* Two doors: those of the first read no words.  (If they did, everything that uses them would be called within itself, for all that oscar64 knows, and it makes
  * much longer code of that.) */
 ENTRY u8 large_job_at_(u8 job, u8 x) {
 	struct opnd* l = job_l;
 	switch (job) {
+	case JOB_OWNED: own_it(x); break;
+	case JOB_BOTH: both_(l); break;
 	case JOB_WAITS: lg_waits(l); break;
 	case JOB_JOINED: joined_(x, l); break;
 	case JOB_BEHIND: behind_(); break;
@@ -362,23 +203,16 @@ ENTRY u8 large_job_at_(u8 job, u8 x) {
 		big(RT_H_AVAIL);
 		set(O_FAC, TY_LONG, 0);
 		break;
+	case JOB_NEXT_ONE:                      /* for ... in: the one number AX, from 0, of R */
+		if (x) {
+			array_job_at(JOB_THING, x);
+		} else {
+			add_ax(1);
+			big(RT_H_CHAR);
+			set(O_AX, TY_CHAR, 0);
+		}
+		break;
 	default: record_at_ax(x, (u8) (job - JOB_RECORD));
 	}
 	return 0;
-}
-ENTRY u8 large_words_at_(u8 job, u8 x) {
-	struct opnd* l = job_l;
-	u8 r = 0;
-	deeper(8);
-	switch (job) {
-	case JOB_LETTER: lg_letter(x); break;
-	case JOB_FUNCTION: r = of_texts(x); break;
-	case JOB_DELETE: delete_(); break;
-	case JOB_INSERT: insert_(l); break;
-	case JOB_READ: read_begins(); break;
-	case JOB_READ_ON: read_goes_on(l->v); break;
-	case JOB_SETLENGTH: set_length(); break;
-	}
-	deep -= 8;
-	return r;
 }

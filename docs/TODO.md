@@ -21,20 +21,25 @@ The K2 also has 128 MB of slower memory (DDR3). No core we know of lets a progra
 | | What it is | Why it waits |
 | --- | --- | --- |
 | `unicodestring` | the same with two bytes a letter (UTF-16) | Twice the memory. It also needs tables for large and small letters, and a way to Forge's letters, which have 256 signs |
-| Dynamic arrays: `array of integer` with `setlength`, `push`, `pop`, `insert`, joining with `+` | an array that grows | As with `ansistring`: growing means having the old and the new one at once |
 | Interfaces that count who uses them | an object goes when nobody needs it any more | The counting code in every assignment. The specification itself says "no reference counting", so whether we want it is open |
 | `list` with values of different types | | Each entry has a type and a place on the heap |
 | `async channel`, and channels that keep many messages | | Their messages are on the heap, and everything that runs beside the rest needs a stack of its own. Simple channels that take turns can come before |
 | Regular expressions in the language | | About a part of the compiler and one of the run-time. As a unit they are possible today |
 | Optimising over the whole program: leaving out what is never called, `{$UNROLL}`, choice of registers | | The program would have to be kept as a tree. More memory makes that possible, but it also means more than one pass, so it would be a second way to compile, for finished programs |
 
-`ansistring` is done ([SUPERPASCAL.md](SUPERPASCAL.md)). `unicodestring`, dynamic arrays and lists can use the same heap. Dynamic arrays come next.
+`ansistring` is done ([SUPERPASCAL.md](SUPERPASCAL.md)). `unicodestring` and lists can use the same heap. Arrays that can grow are done too.
 
 Still open with `ansistring`:
 
 - [ ] `s := s + 'x'` and `s += 'x'` in place, without copying the whole text
-- [ ] `for c in s`, and constants with a type
+- [ ] Constants with a type
 - [ ] Functions that give back a record with such texts in it
+
+And with arrays that can grow:
+
+- [ ] `push`, `pop`, `insert`, `delete`, joining with `+`
+- [ ] One of them for a parameter `a: array of integer`
+- [ ] Quicker access in loops: the piece found once, and a part of it kept in reach
 
 ## What the heap needs for that
 
@@ -55,7 +60,7 @@ Still open with `ansistring`:
 | Units | 31, seven deep | |
 | A file that is open; all of them together | 128 KB; 136 KB, and 8 KB beside a picture | |
 | Units compiled once and kept | compiled again each time | They could stay in memory from one F5 to the next |
-| The compiler | 77 of 96 KB used; each of its parts must fit in 8 KB | More parts |
+| The compiler | 82 of 96 KB used; each of its parts must fit in 8 KB | More parts |
 
 ## The compiler in Pascal
 

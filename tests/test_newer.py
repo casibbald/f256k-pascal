@@ -23,7 +23,7 @@ CASES=[
  # open arrays
  ('var b: array[1..3] of integer;\nprocedure p(a: array of integer; i: integer); begin write(a[i]) end;\nbegin b[3] := 6; p(b, 2); p(b, 3) end.',('stops',0x90)),
  ('var b: array[1..3] of integer;\nprocedure p(a: array of integer; i: integer); begin write(a[i]) end;\nbegin p(b, -1) end.',('stops',0x90)),
- ('var a: array of integer; begin end.',(8,None)),('procedure p(a: array of integer); begin write(sizeof(a)) end; begin end.',(62,1)),
+ ('var a: array (1..2) of integer; begin end.',(8,None)),('procedure p(a: array of integer); begin write(sizeof(a)) end; begin end.',(62,1)),
  ('var c: array[1..4] of char;\nprocedure p(var a: array of char); begin for var i := 0 to high(a) do a[i] := chr(65 + i) end;\nbegin p(c); write(c) end.','ABCD'),
  ("var d: array[1..3] of string[5];\ntype s5 = string[5];\nbegin end.",''),
  ('procedure q(var a: array of integer); forward;\nprocedure p(var a: array of integer; n: integer); begin a[n] := n; if n < high(a) then p(a, n + 1) else q(a) end;\nprocedure q(var a: array of integer); begin write(a[0], a[high(a)]) end;\nvar b: array[0..9] of integer; begin p(b, 0) end.','09'),

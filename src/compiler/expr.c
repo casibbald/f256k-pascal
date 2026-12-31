@@ -22,7 +22,7 @@ u8 self_t, self_lev, direct, starts_here;
 struct sym* self_method;
 struct sym* job_sym;
 struct opnd* job_l;
-u8 large_used;
+u8 large_used, far_serial;
 u16 table_at;
 static struct opnd had_sign;             /* stands for a left side that is not there */
 struct sym* find_member(u8 owner) {
@@ -133,6 +133,7 @@ static void parts(u8 fixed, u8 was) {        /* [..], .name and ^ behind a varia
 				continue;
 			}
 			k = f->kind;
+			if (k != S_FIELD && E.k == O_FAR) { err(230); return; }
 			if (k == S_FIELD) { E.v += f->val; }
 			if (k == S_FIELD) { E.t = f->type; }
 			next();
@@ -147,7 +148,7 @@ static void parts(u8 fixed, u8 was) {        /* [..], .name and ^ behind a varia
 				index_into(types[t->index].lo, types[t->index].hi, types[t->base].size, t->base);
 				if (tok != T_COMMA || cls(E.t) != K_ARRAY) { break; }
 			}
-			need(T_RBRA, 9);
+			if (tok == T_COMMA && cls(E.t) == K_DYN) { large_words_at(JOB_INDEX, 0); } else { need(T_RBRA, 9); }
 		} else if (tok == T_LBRA && k == K_STRING) {
 			next();
 			index_into(0, t->hi, 1, TY_CHAR);
@@ -156,6 +157,9 @@ static void parts(u8 fixed, u8 was) {        /* [..], .name and ^ behind a varia
 			large_words_at(JOB_LETTER, fixed);
 			was = 1;
 			fixed = 1;
+		} else if (tok == T_LBRA && k == K_DYN) {
+			large_words_at(JOB_INDEX, 0);
+			was = 0;
 		} else if (tok == T_LBRA && k == K_PTR) {       /* p[i]: so many further on */
 			further();
 			fixed = 0;
@@ -280,6 +284,7 @@ void condition(void) {
 }
 
 /* ---- two operands ---- */
+u8 counted(u8 t) { return t == TY_ANSI || cls(t) == K_DYN; }
 u8 whole_thing(u8 t) {           /* an array or a record */
 	u8 k = cls(t);
 	return (k == K_ARRAY || k == K_RECORD) && !letters(t);
@@ -727,6 +732,7 @@ void keep_address(struct opnd* v) {
 	u8 t = E.t;
 	if (E.k == O_IDX) { address(); }
 	copy_opnd(v, &E);
+	if (E.k == O_FAR) { array_job_at(JOB_FAR_KEEP, 0); }
 	if (E.k != O_ADR) { return; }
 	address();
 	hidden(&h, TY_NIL);
@@ -793,51 +799,8 @@ u8 named_type(void) {            /* only its name can stand here, or string;  it
 	return y->type;
 }
 
-/* ---- headings (names.h) ---- */
 u8 p_kind, p_type;
-void heading_of(struct heading* h, struct sym* s) {
-	u8* w;
-	h->n = s->n;
-	h->gives = s->type;
-	h->t = 0;
-	h->at = 0;
-	if (from_store(s)) {
-		h->row = s->n;
-		h->at = s->ext;
-		w = store_in(h->row);
-		h->n = w[h->at];
-		words_out();
-		h->at++;
-	} else { h->p = follow(s); }
-}
 u8* listed(u8 first, u8 i) {     /* where the i-th is in the types */
 	u8* w = (u8*) &types[(u8) (first + (i >> 2))];
 	return w + (u8) (((i & 3) << 1) + 1);
-}
-void heading_type(struct heading* h, u8 t) {
-	struct type* y = &types[t];
-	h->n = y->index;
-	h->gives = (u8) y->hi;
-	h->t = (u8) ((u16) y->hi >> 8);
-	h->at = 0;
-	h->row = 0;
-}
-void param(struct heading* h) {  /* the next one: p_kind, p_type */
-	u8* w;
-	if (h->t) {
-		w = listed(h->t, h->row);
-		h->row++;
-		p_kind = w[0];
-		p_type = w[1];
-	} else if (h->at) {
-		w = store_in(h->row) + h->at;
-		p_kind = w[0];
-		p_type = w[1];
-		words_out();
-		h->at += 2;
-	} else {
-		p_kind = h->p->kind;
-		p_type = h->p->type;
-		h->p = follow(h->p);
-	}
 }

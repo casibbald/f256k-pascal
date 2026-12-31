@@ -17,10 +17,6 @@ static u8 lg_places_n, fields_n, tables_n, table_next;
 static u8 count;                        /* of the table that is being made */
 static u16 node;                        /* the seven bytes of the procedure that ends now, 0: it needs none */
 
-static void piece_job(u8 what) {
-	b2(0xa0, what);
-	jsr(RT_BIG);
-}
 static void begin(void) {
 	large_used = 2;
 	lg_places_n = 0;
@@ -31,7 +27,7 @@ static void begin(void) {
 static u8 has(u8 t) {                   /* are there such texts in a t? */
 	u8 i;
 	while (cls(t) == K_ARRAY) { t = types[t].base; }
-	if (t == TY_ANSI) { return 1; }
+	if (counted(t)) { return 1; }
 	if (cls(t) != K_RECORD) { return 0; }
 	for (i = 0; i != fields_n; i++) {
 		if (fields[i].owner == t) { return 1; }
@@ -45,7 +41,7 @@ static void entries(u8 t, u16 at, u16 n, u16 apart) {   /* n of the type t from 
 	u16 i, many, size;
 	u8 e;
 	if (error) { return; }
-	if (t == TY_ANSI) {
+	if (counted(t)) {
 		if (count > 100) { err(98); return; }
 		count++;
 		w2(at);
@@ -107,6 +103,15 @@ static u16 table_of_type(u8 t) {        /* among the code, so a jump leads over 
 	if (!error) { tables[i].first = (u16) (code_get((u16) (at + 1)) | (u16) code_get((u16) (at + 2)) << 8); }
 	return at;
 }
+static u8 grows(u8 e) {                 /* array of e: always the same one, so that types can be compared by their number */
+	u8 i;
+	if (!large_used) { begin(); }
+	if (cls(e) == K_FILE) { err(68); }
+	for (i = TY_FIRST; i != type_n; i++) {
+		if (types[i].kind == K_DYN && types[i].base == e) { return i; }
+	}
+	return new_type(K_DYN, e, 2, 0, 0);
+}
 static void note(struct opnd* v) {
 	struct place* p;
 	if (!has(v->t)) { return; }
@@ -145,11 +150,11 @@ static void leaves(struct sym* self) {  /* AX is what a function gives back;  it
 	if (self->type) {
 		if (has(self->type)) {
 			any = 1;
-			if (self->type != TY_ANSI) { err(48); return; }
-			set(O_LOC, TY_ANSI, self->ext);
+			if (!counted(self->type)) { err(48); return; }
+			set(O_LOC, self->type, self->ext);
 			copy_opnd(&v, &E);
 			note(&v);
-			piece_job(RT_H_DUP);
+			big(RT_H_DUP);
 		}
 	}
 	for (i = 0; i != n; i++) {
@@ -159,7 +164,7 @@ static void leaves(struct sym* self) {  /* AX is what a function gives back;  it
 	if (any) {
 		if (self->slot == SLOT_INTERRUPT) { err(218); }
 		node = room_for(7);
-		piece_job(RT_H_LEAVE);
+		big(RT_H_LEAVE);
 	}
 }
 static void lg_ended(struct sym* self, u16 size_at) {
@@ -191,7 +196,7 @@ static void lg_ended(struct sym* self, u16 size_at) {
 		w2(params);
 		w2((u16) (local_n - params));
 		ax_const(table);
-		piece_job(RT_H_ENTER);
+		big(RT_H_ENTER);
 		b3(0x4c, (u16) (size_at + 2));
 	}
 	while (of_this()) { lg_places_n--; }
@@ -231,10 +236,10 @@ static void program_ends(void) {
 	}
 	at = here;
 	ax_const(table);
-	piece_job(RT_H_ENTER);
+	big(RT_H_ENTER);
 	if (list) {
 		ax_const(list);
-		piece_job(RT_H_CLASS);
+		big(RT_H_CLASS);
 	}
 	b3(0x4c, code_main);
 	code_main = at;
@@ -247,6 +252,7 @@ ENTRY u8 table_job_at_(u8 job, u8 x) {
 	case JOB_FIELD: a_field(x); break;
 	case JOB_HAS: return has(x);
 	case JOB_TABLE: table_at = table_of_type(x); break;
+	case JOB_GROWS: return grows(x);
 	case JOB_LEAVES: leaves(job_sym); break;
 	case JOB_ENDED: lg_ended(job_sym, E.v); break;
 	default: program_ends();

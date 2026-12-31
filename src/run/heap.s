@@ -10,12 +10,14 @@
 ; multiple of its size, so the other half's place differs in one bit.  Before the data stand eight bytes:
 ;     0  its size: 5 for 32 bytes, 6 for 64 ...;  $80 more: it is free
 ;     2  how many variables have it
-;     4  the length;     in a free one: the next free one of this size,  6: and the one before
+;     1  1: an array, which has eight more bytes before its things: how large one is, and where the table of what must be let go in it is (0: nothing)
+;     4  the length;  6: of an array, how many things;      in a free one: the next free one of this size,  6: and the one before
 ; A program cannot see what is above 512 KB, the kernel's tables do not lead there.  The K2's DMA does.  Everything goes through "xfer": should there be a
 ; better way one day, only that changes.
         .export H_BLOCK,heap_end
         .export H_DUP,H_DROP,H_SET,H_STR,H_CHR,H_PUSH,H_CAT,H_CMP,H_LEN,H_CHAR,H_SETC,H_COPY,H_POS,H_DEL,H_INS,H_SLEN
         .export H_ENTER,H_LEAVE,H_UNWIND,H_CLASS,H_REC,H_OBJ,H_WFIRST,H_WNEXT,H_WMORE,H_AVAIL,H_RASG,H_APP
+        .export H_ALEN,H_ASET,H_IDX,H_AT,H_VAL,H_VPUT,H_XSET,H_GET,H_PUT,H_TAKE,H_STEP,H_SLICE
 SLOT4   = $0C
 HP      = $64                   ; what is copied, seen at $8000 and $A000
 HQ      = $66
@@ -46,6 +48,7 @@ job:    .byte 0
 tb:     .res 3
 classes: .word 0
 base:   .word 0
+more_:  .byte 0
 hp_left:   .byte 0
 ent:    .res 6                  ; where, how many, how far apart
 keep:   .word 0
@@ -56,6 +59,7 @@ vars_end: .res $2064-vars_end
         .word h_main                    ; (where "far" looks for it)
 h_table: .word h_dup,h_drop,h_set,h_str,h_chr,h_push,h_cat,h_cmp,h_len,h_char,h_setc,h_copy,h_pos,h_del,h_ins,h_slen
         .word h_enter,h_leave,h_unwind,h_class,h_rec,h_obj,h_wfirst,h_wnext,h_wmore,h_avail,h_rasg,h_app
+        .word h_alen,h_aset,h_idx,h_at,h_val,h_vput,h_xset,h_get,h_put,h_take,h_step,h_slice
 bufa:   .res 32
 bufb:   .res 64
 H_DUP   = 0
@@ -86,6 +90,18 @@ H_WMORE = 48
 H_AVAIL = 50
 H_RASG  = 52
 H_APP   = 54
+H_ALEN = 56
+H_ASET = 58
+H_IDX = 60
+H_AT = 62
+H_VAL = 64
+H_VPUT = 66
+H_XSET = 68
+H_GET = 70
+H_PUT = 72
+H_TAKE = 74
+H_STEP = 76
+H_SLICE = 78
 
 h_main: stx HX
         ldx heap_on
@@ -94,6 +110,8 @@ h_main: stx HX
         stz hp_ready
         stz classes
         stz classes+1
+        stz dying+1
+        stz busy
 @a:     pha
         clc
         lda HJOB
@@ -457,6 +475,9 @@ alloc:  jsr class
         plx
         bra @split
 @done:  stx hdr
+        stz hdr+1
+        stz hdr+6
+        stz hdr+7
         lda #1
         sta hdr+2
         stz hdr+3
@@ -647,9 +668,46 @@ drop:   cpy #0
         lda HB
         ldy HB+1
         jmp puthdr
-@gone:  ldx hdr
+@gone:  lda hdr+1
+        bne @array
+        ldx hdr
         jmp back_
 @r:     rts
+@array: lda dying                       ; its things go too, and those may be arrays.  So they wait in a list, which goes on in hdr+2
+        sta hdr+2
+        lda dying+1
+        sta hdr+3
+        lda HB
+        sta dying
+        ldy HB+1
+        sty dying+1
+        jsr puthdr
+reap:   lda busy
+        bne @q
+        inc busy
+@next:  lda dying
+        sta fp
+        ldy dying+1
+        sty fp+1
+        beq @none
+        jsr gethdr
+        lda hdr+2
+        sta dying
+        lda hdr+3
+        sta dying+1
+        jsr whole
+        lda #1
+        jsr things
+        lda fp
+        sta HB
+        ldy fp+1
+        sty HB+1
+        jsr gethdr
+        ldx hdr
+        jsr back_
+        bra @next
+@none:  stz busy
+@q:     rts
 h_set:  pha                             ; the variable at R gets the piece AX, which is nobody else's
         jsr rget
         sta HA
@@ -674,7 +732,7 @@ h_len:  sta HA                          ; L: 1 it goes away
         ldy HX
         sty HA+1
         jsr lenof
-        pha
+len_:   pha
         phx
         lda L
         beq @r
@@ -1753,11 +1811,11 @@ each:   sta job
         ldx #1
         jsr some
         lda ent
-        sta left
-each_:  lda left
+        sta more_
+each_:  lda more_
         bne @a
         rts
-@a:     dec left
+@a:     dec more_
         ldx #6
         jsr some
         clc
@@ -1851,7 +1909,7 @@ h_enter: jsr settab                     ; it begins, AX is its table
         sec
         lda ent
         sbc W2
-        sta left
+        sta more_
 @p:     lda W2                          ; over those that have values
         beq each_
         dec W2
@@ -2001,6 +2059,758 @@ h_obj:  sta base                        ; the object AX goes away: its texts.  A
         lda keep+1
         sta P1+1
         bra @up
+
+; ---- arrays that can grow ----
+; A thing in one is named by four bytes of the program's: the piece, and how far behind the piece's first eight bytes it begins (so at least 8).
+whole:  lda hdr+6                       ; all things of the piece fp, whose header was read
+        sta fn
+        lda hdr+7
+        sta fn+1
+        lda #8
+        sta fo
+        stz fo+1
+        lda fp
+        ldy fp+1
+about:  ldx #0                          ; ext: the eight more bytes of the piece AY
+        jsr data
+        ldx #3
+        lda #<ext
+        ldy #>ext
+        jsr here_
+        lda #8
+        jmp count1
+; fn things of the piece fp, from fo on: A 1, let go what is in them;  2: one more has it.  ext is that piece's
+things: sta fjob
+        lda ext+2
+        ora ext+3
+        ora ext+4
+        bne @do
+@r:     rts
+@do:    lda fn
+        ora fn+1
+        beq @r
+        lda ext+2                       ; the table
+        sta ftb
+        lda ext+3
+        sta ftb+1
+        lda ext+4
+        sta ftb+2
+        ldx #1
+        jsr fsome
+        lda fent
+        sta fleft
+@entry: ldx #6
+        jsr fsome
+        clc
+        lda fo
+        adc fent
+        sta fat
+        lda fo+1
+        adc fent+1
+        sta fat+1
+@one:   lda fp
+        ldy fp+1
+        ldx #0
+        jsr data
+        lda fat
+        ldy fat+1
+        ldx #0
+        jsr plus
+        ldx #3
+        lda #<two2
+        ldy #>two2
+        jsr here_
+        lda #2
+        jsr count1
+        ldy two2+1
+        beq @n
+        lda fjob
+        lsr
+        lda two2
+        bcc @dup
+        jsr drop
+        bra @n
+@dup:   sty HX
+        jsr h_dup
+@n:     clc
+        lda fat
+        adc fent+4
+        sta fat
+        lda fat+1
+        adc fent+5
+        sta fat+1
+        lda fent+2
+        bne @l
+        dec fent+3
+@l:     dec fent+2
+        lda fent+2
+        ora fent+3
+        bne @one
+        dec fleft
+        bne @entry
+        clc
+        lda fo
+        adc ext
+        sta fo
+        lda fo+1
+        adc ext+1
+        sta fo+1
+        lda fn
+        bne @m
+        dec fn+1
+@m:     dec fn
+        bra @do
+fsome:  phx
+        lda ftb
+        sta HS
+        lda ftb+1
+        sta HS+1
+        lda ftb+2
+        sta HS+2
+        ldx #3
+        lda #<fent
+        ldy #>fent
+        jsr here_
+        pla
+        pha
+        jsr count1
+        pla
+        clc
+        adc ftb
+        sta ftb
+        bcc @r
+        inc ftb+1
+        bne @r
+        inc ftb+2
+@r:     rts
+fp:     .word 0
+fn:     .word 0
+fo:     .word 0
+fat:    .word 0
+fent:   .res 6
+ftb:    .res 3
+fjob:   .byte 0
+fleft:  .byte 0
+ext:    .res 8
+two2:   .res 2
+dying:  .word 0
+busy:   .byte 0
+acount: .word 0
+
+times_: sta $DE00                       ; AX * L: AY, carry: too large
+        stx $DE01
+        lda L
+        sta $DE02
+        lda L+1
+        sta $DE03
+        lda $DE12
+        ora $DE13
+        cmp #1
+        lda $DE10
+        ldy $DE11
+        rts
+h_alen: sta HA                          ; how many things the array AX has.  L: 1 it goes away
+        ldy HX
+        sty HA+1
+        jsr lenof
+        cpy #0
+        lda HA+1
+        beq @no
+        lda hdr+6
+        ldx hdr+7
+        bra @a
+@no:    tax
+@a:     jmp len_
+h_aset: cpx #0                          ; the array in the variable at R has AX things of L bytes each now, T: their table, 0: none
+        bmi bad_
+        sta acount
+        stx acount+1
+        jsr times_
+        bcs big_
+        adc #8
+        sta HL
+        tya
+        adc #0
+        sta HL+1
+        bcs big_
+        jsr rget
+        sta HA
+        stx HA+1
+        lda acount
+        ora acount+1
+        bne aset2
+        stz HC
+        stz HC+1
+        jmp put
+big_:   jmp full
+bad_:   lda #$90
+        jmp rterror
+aset2:  jsr class
+        bcs big_
+        lda #8                          ; HM: so much of it was there
+        sta HM
+        stz HM+1
+        stz hdr+2
+        ldy HA+1
+        beq @new
+        lda HA
+        jsr gethdr
+        jsr class                       ; (it fits: that was asked before)
+        cpx hdr
+        bne @new
+        lda hdr+2
+        dec a
+        ora hdr+3
+        bne @new
+        jsr less                        ; it stays where it is
+        lda HA
+        sta HC
+        ldy HA+1
+        sty HC+1
+        jsr gethdr
+        jsr had_
+        bra @head
+@new:   jsr alloc
+        lda HA+1
+        beq @first
+        lda HA
+        ldy HA+1
+        jsr gethdr
+        jsr had_
+        jsr both_to
+        lda HA                          ; those that are in both have one more who has them
+        ldy HA+1
+        jsr gethdr
+        lda acount
+        cmp hdr+6
+        lda acount+1
+        sbc hdr+7
+        bcs @f
+        lda acount
+        sta hdr+6
+        lda acount+1
+        sta hdr+7
+@f:     lda HA
+        sta fp
+        lda HA+1
+        sta fp+1
+        jsr whole
+        lda #2
+        jsr things
+@first: ldx #0                          ; what is known about its things
+        lda L
+        sta ext
+        lda L+1
+        sta ext+1
+        stz ext+2
+        stz ext+3
+        stz ext+4
+        ldy T+1
+        beq @g
+        lda T
+        jsr near
+        ldx #2
+@h:     lda HS,x
+        sta ext+2,x
+        dex
+        bpl @h
+@g:     lda HC
+        ldy HC+1
+        ldx #3
+        jsr data
+        ldx #0
+        lda #<ext
+        ldy #>ext
+        jsr here_
+        lda #8
+        jsr count1
+        lda HC
+        ldy HC+1
+        jsr gethdr
+@head:  lda #1
+        sta hdr+1
+        lda HL
+        sta hdr+4
+        lda HL+1
+        sta hdr+5
+        lda acount
+        sta hdr+6
+        lda acount+1
+        sta hdr+7
+        lda HC
+        ldy HC+1
+        jsr puthdr
+        jsr zeros
+        lda HC+1
+        cmp HA+1
+        bne @put
+        lda HC
+        cmp HA
+        beq @r
+@put:   jmp put
+@r:     rts
+had_:   lda hdr+4                       ; HM: the bytes it had
+        sta HM
+        lda hdr+5
+        sta HM+1
+        rts
+both_to: lda HM                         ; as many bytes as both have, from HA to HC
+        cmp HL
+        lda HM+1
+        sbc HL+1
+        bcc @a
+        lda HL
+        sta HM
+        lda HL+1
+        sta HM+1
+@a:     lda HA
+        ldy HA+1
+        ldx #0
+        jsr data
+        lda HC
+        ldy HC+1
+        ldx #3
+        jsr data
+        lda HM
+        ldy HM+1
+        jmp many
+less:   sec                             ; those things of the piece HA from the number acount on go, if it had more
+        lda hdr+6
+        sbc acount
+        sta fn
+        lda hdr+7
+        sbc acount+1
+        sta fn+1
+        bcc @r
+        lda HL
+        sta fo
+        lda HL+1
+        sta fo+1
+        lda HA
+        sta fp
+        ldy HA+1
+        sty fp+1
+        jsr about
+        inc busy                        ; (arrays in them wait until all are looked at)
+        lda #1
+        jsr things
+        stz busy
+        jmp reap
+@r:     rts
+zeros:  lda HM                          ; the bytes of the piece HC from HM to HL become 0: 16 first, and then each time as many as there are already
+        sta zfrom
+        lda HM+1
+        sta zfrom+1
+        sec
+        lda HL
+        sbc HM
+        sta fat
+        lda HL+1
+        sbc HM+1
+        sta fat+1
+        bcc @r
+        lda #16
+        sta fent
+        stz fent+1
+        ldx #0
+        lda #<nothing
+        ldy #>nothing
+        jsr here_
+@a:     lda fat                         ; fat: how many are left;  fent: how many now
+        ora fat+1
+        beq @r
+        lda fat
+        cmp fent
+        lda fat+1
+        sbc fent+1
+        bcs @b
+        lda fat
+        sta fent
+        lda fat+1
+        sta fent+1
+@b:     lda HC                          ; to HL - fat
+        ldy HC+1
+        ldx #3
+        jsr data
+        sec
+        lda HL
+        sbc fat
+        pha
+        lda HL+1
+        sbc fat+1
+        tay
+        pla
+        ldx #3
+        jsr plus
+        lda fent
+        ldy fent+1
+        jsr many
+        sec
+        lda fat
+        sbc fent
+        sta fat
+        lda fat+1
+        sbc fent+1
+        sta fat+1
+        sec                             ; so many are 0 now: HL - fat - zfrom
+        lda HL
+        sbc fat
+        tax
+        lda HL+1
+        sbc fat+1
+        tay
+        txa
+        sec
+        sbc zfrom
+        sta fent
+        tya
+        sbc zfrom+1
+        sta fent+1
+        lda HC
+        ldy HC+1
+        ldx #0
+        jsr data
+        lda zfrom
+        ldy zfrom+1
+        ldx #0
+        jsr plus
+        bra @a
+@r:     rts
+zfrom:  .word 0
+nothing: .res 16
+; the thing number AX of the array R, whose things have L bytes: HA, HM its place.  The four bytes for it are at T
+h_idx:  jsr which
+        lda T
+        ldy T+1
+        sta P1
+        sty P1+1
+        lda HA
+        ldx HA+1
+        jsr nput
+        clc
+        lda T
+        adc #2
+        sta P1
+        lda T+1
+        adc #0
+        sta P1+1
+        lda HM
+        ldx HM+1
+        jmp nput
+which:  pha
+        phx
+        ldy R+1
+        beq @bad
+        sty HA+1
+        lda R
+        sta HA
+        jsr gethdr
+        plx
+        pla
+        cmp hdr+6
+        pha
+        txa
+        sbc hdr+7
+        pla
+        bcs bad2
+        jsr times_
+        adc #8                          ; (carry is not set)
+        sta HM
+        tya
+        adc #0
+        sta HM+1
+        rts
+@bad:   plx
+        pla
+bad2:   jmp bad_
+; HS or HD (X: 0, 3): the thing at R, T bytes further on, of which L bytes are wanted
+thing:  phx
+        jsr rget
+        sta HA
+        stx HA+1
+        clc
+        lda R
+        adc #2
+        sta P1
+        lda R+1
+        adc #0
+        sta P1+1
+        jsr nget
+        clc
+        adc T
+        sta HM
+        txa
+        adc T+1
+        sta HM+1
+        ldy HA+1
+        lda HA
+        jsr gethdr                      ; is it still there?
+        lda hdr
+        bmi bad2
+        clc
+        lda HM
+        adc L
+        tax
+        lda HM+1
+        adc L+1
+        bcs bad2
+        tay
+        cpx hdr+4
+        sbc hdr+5
+        bcc @ok
+        cpx hdr+4
+        bne bad2
+        cpy hdr+5
+        bne bad2
+@ok:    plx
+        phx
+        lda HA
+        ldy HA+1
+        jsr data
+        plx
+        lda HM
+        ldy HM+1
+        jmp plus
+h_at:   jsr which                       ; one or two bytes: the value itself
+        ldx #0
+        jsr spot
+        bra val
+h_val:  ldx #0
+        jsr thing
+val:    stz two2+1
+        ldx #3
+        lda #<two2
+        ldy #>two2
+        jsr here_
+        lda L
+        jsr count1
+        lda two2
+        ldx two2+1
+        rts
+h_vput: sta two2                        ; and it gets the value AX
+        lda HX
+        sta two2+1
+        ldx #3
+        jsr thing
+vput:   ldx #0
+        lda #<two2
+        ldy #>two2
+        jsr here_
+        lda L
+        jmp count1
+h_xset: pha                             ; a text or an array: the old one goes
+        lda HX
+        pha
+        jsr h_val
+        sta wo
+        stx wo+1
+        pla
+        sta two2+1
+        pla
+        sta two2
+        ldx #3
+        jsr thing
+        jsr vput
+        lda wo
+        ldy wo+1
+        jmp drop
+h_get:  sta wo                          ; its L bytes to AX
+        stx wo+1
+        ldx #0
+        jsr thing
+        ldx #3
+        bra over
+h_put:  sta wo                          ; and from there
+        stx wo+1
+        ldx #3
+        jsr thing
+        ldx #0
+over:   lda wo
+        ldy wo+1
+        jsr near
+        lda L
+        ldy L+1
+        jmp many
+h_take: jsr h_get                       ; the same, and nothing is left there
+        lda L                           ; (it lies in the piece HA from HM on)
+        clc
+        adc HM
+        sta HL
+        lda L+1
+        adc HM+1
+        sta HL+1
+        lda HA
+        sta HC
+        lda HA+1
+        sta HC+1
+        jmp zeros
+h_step: pha                             ; the thing at R, AX bytes further on: those four bytes at T
+        phx
+        jsr rget
+        pha
+        phx
+        inc R
+        bne @a
+        inc R+1
+@a:     inc R
+        bne @b
+        inc R+1
+@b:     jsr rget
+        sta HM
+        stx HM+1
+        lda T
+        ldy T+1
+        sta R
+        sty R+1
+        plx
+        pla
+        jsr rput
+        inc R
+        bne @c
+        inc R+1
+@c:     inc R
+        bne @d
+        inc R+1
+@d:     plx
+        pla
+        clc
+        adc HM
+        pha
+        txa
+        adc HM+1
+        tax
+        pla
+        jmp rput
+; AX things of the array R from the number L on, as a new one.  R goes away
+h_slice: jsr @do
+        lda HC
+        pha
+        lda HC+1
+        pha
+        lda R
+        ldy R+1
+        jsr drop
+        plx
+        pla
+        rts
+@none:  stz HC
+        stz HC+1
+        rts
+@do:    ldy R+1
+        beq @none
+        cpx #0
+        bmi @none
+        sta HN
+        stx HN+1
+        lda L+1                         ; before the first: from the first on
+        bpl @p
+        stz L
+        stz L+1
+@p:     lda R
+        sty HA+1
+        sta HA
+        jsr @keep
+        sec
+        lda hdr+6
+        sbc L
+        tax
+        lda hdr+7
+        sbc L+1
+        bcc @none
+        cmp acount+1
+        bcc @cut
+        bne @go
+        cpx acount
+        bcs @go
+@cut:   sta acount+1
+        stx acount
+@go:    lda acount
+        ora acount+1
+        beq @none
+        lda HA
+        ldy HA+1
+        jsr about
+        lda L                           ; fo: where the first is
+        ldx L+1
+        pha
+        lda ext
+        sta L
+        lda ext+1
+        sta L+1
+        pla
+        jsr times_
+        adc #8
+        sta fo
+        tya
+        adc #0
+        sta fo+1
+        lda acount
+        ldx acount+1
+        jsr times_
+        adc #8
+        sta HL
+        tya
+        adc #0
+        sta HL+1
+        jsr alloc
+        lda #1
+        sta hdr+1
+        lda acount
+        sta hdr+6
+        sta fn
+        lda acount+1
+        sta hdr+7
+        sta fn+1
+        lda HC
+        ldy HC+1
+        jsr puthdr
+        lda HC
+        ldy HC+1
+        ldx #3
+        jsr data
+        ldx #0
+        lda #<ext
+        ldy #>ext
+        jsr here_
+        lda #8
+        jsr count1
+        lda HA
+        ldy HA+1
+        ldx #0
+        jsr data
+        lda fo
+        ldy fo+1
+        ldx #0
+        jsr plus
+        lda HC
+        ldy HC+1
+        ldx #3
+        jsr data
+        lda #8
+        ldy #0
+        ldx #3
+        jsr plus
+        sec
+        lda HL
+        sbc #8
+        pha
+        lda HL+1
+        sbc #0
+        tay
+        pla
+        jsr many
+        lda HA
+        sta fp
+        lda HA+1
+        sta fp+1
+        lda #2
+        jmp things
+@keep:  lda HN
+        sta acount
+        lda HN+1
+        sta acount+1
+        lda HA
+        jmp gethdr
 
 h_avail: stz LH                         ; how much is free, four bytes in hand
         stz LH+1

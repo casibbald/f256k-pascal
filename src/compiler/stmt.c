@@ -136,23 +136,38 @@ static u8 to_p2(struct opnd* v) {
 
 /* for v in a: the things in an array, or the letters of a string.  s: v is new, and becomes what they are */
 static void for_in(struct opnd* v, struct sym* s, u16 names) {
-	struct opnd p, n, l;                    /* where the next one is, and how many are left */
+	struct opnd p, n, l, all;               /* where the next one is, and how many are left;  all: in the large heap, and p is its number */
 	struct around a;
-	u8 t, k, off = 0;
+	struct sym* other;
+	u8 t, k, off = 0, large;
 	u16 top, end, size;
 	next();
 	if (tok != T_ID) { err(206); return; }
-	a_variable(206);
+	other = known();
+	if (!other) { return; }
+	if (other->kind == S_PROC) { factor(); } else { a_variable(206); }
 	if (error) { return; }
 	need(T_DO, 13);
 	t = E.t;
 	k = cls(t);
-	if (k == K_STRING) { off = 1; } else if (k != K_ARRAY) { err(206); return; }
-	address();
+	large = counted(t);
+	if (large) {
+		hidden(&all, t);
+		store(&all);
+		set(O_CONST, TY_INT, 0);
+	} else {
+		if (k == K_STRING) { off = 1; }
+		if ((!off && k != K_ARRAY) || E.k > O_ADR) { err(206); return; }
+		address();
+		set(O_AX, TY_NIL, 0);
+	}
 	hidden(&p, TY_NIL);
-	set(O_AX, TY_NIL, 0);
 	store(&p);
-	if (off) {
+	if (large) {
+		copy_opnd(&E, &all);
+		large_words_at(JOB_FUNCTION, P_LENGTH);
+		E.t = TY_WORD;
+	} else if (off) {
 		copy_opnd(&E, &p);
 		load();
 		set(O_ADR, TY_BYTE, 0);
@@ -167,8 +182,8 @@ static void for_in(struct opnd* v, struct sym* s, u16 names) {
 	}
 	hidden(&n, TY_WORD);
 	store(&n);
-	t = types[t].base;
-	size = types[t].size;
+	t = t == TY_ANSI ? TY_CHAR : types[t].base;
+	size = large ? 1 : types[t].size;
 	if (s) {
 		hidden(v, whole_type(t));
 		s->kind = S_VAR;
@@ -183,9 +198,18 @@ static void for_in(struct opnd* v, struct sym* s, u16 names) {
 	end = jump(0xf0);
 	again(v);
 	target(&l);
-	copy_opnd(&E, &p);
-	load();
-	set(O_ADR, t, off);
+	if (large) {
+		copy_opnd(&E, &all);
+		load();
+		ax_to(RT_R);
+		copy_opnd(&E, &p);
+		load();
+		large_job_at(JOB_NEXT_ONE, all.t == TY_ANSI ? 0 : t);
+	} else {
+		copy_opnd(&E, &p);
+		load();
+		set(O_ADR, t, off);
+	}
 	conform(l.t);
 	if (error) { return; }
 	store(&l);
@@ -657,6 +681,12 @@ ENTRY void index_into_(i16 lo, i16 hi, u16 size, u8 element) {  /* E [ expressio
 		off = 0;
 	}
 	}
+	if (l.k == O_FAR) {
+		n = array_job_at(JOB_STEP, l.lev);
+		set(O_FAR, element, off);
+		E.lev = (u8) n;
+		return;
+	}
 	if (l.k == O_HW) { jsr(RT_ADDHW); }
 	if (l.k == O_LOC) {
 		n = fp_of(l.lev);
@@ -673,10 +703,12 @@ ENTRY void index_into_(i16 lo, i16 hi, u16 size, u8 element) {  /* E [ expressio
 
 void statement(void) {
 	struct sym* s = 0;
+	u8 serial = far_serial;
 	fresh = 0;
 	if (error) { return; }
 	deeper(4);
 	if (error) { return; }
+	far_serial++;
 	if (tok == T_INT) {
 		number_name();
 		if (!find(0)) { err(41); }
@@ -785,6 +817,8 @@ void statement(void) {
 	default: err(tok == T_EOF ? 91 : 41);
 	}
 	deep -= 4;
+	far_serial = serial;
+	if (large_used && !error) { array_job_at(JOB_FAR_END, serial); }
 }
 
 ENTRY void compound(void) {                   /* begin ... end */

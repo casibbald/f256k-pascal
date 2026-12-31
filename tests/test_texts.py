@@ -36,7 +36,7 @@ T=[
  ('var s: ansistring; x: set of char; begin s := x end.', (44, 1)),
  ("procedure p; interrupt; var s: ansistring; begin s := 'x' end; begin end.", (218, 1)),
  ('type a = array[1..200] of record s: ansistring; t: ansistring end; b = array[1..3] of a; var x: b; begin end.', ''),
- ('var s: ansistring; begin for var c in s do write(c) end.', (206, 1)),
+ ('var s: ansistring; begin for var c in s do write(c) end.', ''),
 ]
 def main():
     bad=0; k=None

@@ -67,6 +67,7 @@ void val_wide(u8 tmp);
 void limit(u8 t, u8 high);
 void compare_whole(u8 op, struct opnd* l);
 void by_order(u8 op);
+u8 counted(u8 t);                       /* an ansistring, or an array that can grow: the number of a piece of the large heap */
 u8 whole_thing(u8 t);                   /* an array or a record */
 void apply(u8 op);                      /* E op the expression that comes now; op: T_PLUS to T_SLASH */
 extern struct sym* in_function;         /* whose body is being read, 0: none.  Its result is what Result means */

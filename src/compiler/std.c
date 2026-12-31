@@ -5,11 +5,16 @@
 static void changed(u8 n) {             /* a variable that gets another value */
 	a_variable(n);
 	if (read_only) { err(213); }
+	if (E.k == O_FAR && !error) { array_job_at(JOB_BORROW, 1); }
 }
 static void a_string(void) {            /* a string variable */
 	changed(41);
 	if (error) { return; }
 	if (cls(E.t) != K_STRING && E.t != TY_ANSI) { err(34); }
+}
+static void one_here(void) {            /* a variable whose address is wanted, and what lies behind it */
+	a_variable(41);
+	if (E.k == O_FAR) { err(230); }
 }
 static void comma(void) { need(T_COMMA, 3); }
 static void close(void) { need(T_RPAR, 5); }
@@ -70,7 +75,7 @@ static u8 is_file(void) {               /* a file must come */
 }
 /* a variable to read from the file, or write to it, as it is */
 static void whole_record(u8 write) {
-	a_variable(41);
+	if (write) { a_variable(41); } else { changed(41); }
 	if (error) { return; }
 	if (E.t != ff_base && (!plain(E.t) || host(E.t) != host(ff_base) || types[E.t].size != types[ff_base].size)) { err(44); return; }
 	address();
@@ -117,7 +122,7 @@ static void item(void) {
 	k = cls(E.t);
 	if (k == K_RECORD || (k == K_ARRAY && cls(types[E.t].base) != K_CHAR)) { err(62); return; }
 	if (to_text == 1 && !is_number(E.t)) { err(26); return; }
-	if (k == K_ENUM || k == K_SET || k == K_PTR) { err(66); return; }
+	if (k == K_ENUM || k == K_SET || k == K_PTR || k == K_DYN) { err(66); return; }
 	wide = tok == T_COLON;
 	if (k == K_ANSI) {
 		if (!wide) {
@@ -439,7 +444,7 @@ static void with_file(u8 which) {
 	case P_BLOCKWRITE:
 		if (!ff_record || ff_base) { err(37); return; }
 		comma();
-		a_variable(41);
+		one_here();
 		if (error) { return; }
 		address();
 		push_ax(&l);
@@ -774,13 +779,13 @@ ENTRY void standard(u8 which) {
 		break;
 	case P_FILLCHAR:
 	case P_MOVE:
-		a_variable(41);
+		one_here();
 		if (error) { return; }
 		address();
 		push_ax(&l);
 		comma();
 		if (which == P_MOVE) {
-			a_variable(41);
+			one_here();
 			if (error) { return; }
 			address();
 		} else {

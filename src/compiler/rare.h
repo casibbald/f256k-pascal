@@ -74,6 +74,21 @@ struct sym* from_beginning(void);
 u8 pointers_fit(u8 t);
 void names_again(struct sym* p, u8 n);
 void check_range(u8 t);
+u8 enumeration(void);
+void big(u8 what);                      /* the large heap does that: heap.s */
+u8 array_job_at(u8 job, u8 x);          /* arrays.c */
+#define array_job(job, x, l)    (job_l = l, array_job_at(job, x))
+extern u8 far_serial;
+#define JOB_FAR_LOAD 0
+#define JOB_FAR_NEAR 1
+#define JOB_FAR_STORE 2
+#define JOB_BORROW 3
+#define JOB_GIVE_BACK 4
+#define JOB_FAR_END 5
+#define JOB_FAR_BEGIN 6
+#define JOB_THING 7
+#define JOB_STEP 8
+#define JOB_FAR_KEEP 9
 void aside(struct opnd* l);            /* the left operand, E, waits */
 extern u16 table_at;
 #define JOB_NOTE 0
@@ -83,24 +98,29 @@ extern u16 table_at;
 #define JOB_LEAVES 4
 #define JOB_ENDED 5
 #define JOB_PROGRAM_ENDS 6
-#define JOB_LETTER 0
-#define JOB_FUNCTION 1
-#define JOB_DELETE 2
-#define JOB_INSERT 3
-#define JOB_SETLENGTH 4
-#define JOB_WAITS 5
-#define JOB_JOINED 6
-#define JOB_BEHIND 7
-#define JOB_SHORTER 8
-#define JOB_STORE 9
-#define JOB_GIVEN 10
-#define JOB_TEXT_MADE 11
-#define JOB_READ 12
-#define JOB_READ_ON 13
-#define JOB_WRITE 14
-#define JOB_WRITE_ON 15
-#define JOB_AVAIL 16
-#define JOB_RECORD 17                   /* + 0: it begins, 1: it ends */
+#define JOB_GROWS 7
+#define JOB_INDEX 0
+#define JOB_LETTER 1
+#define JOB_FUNCTION 2
+#define JOB_DELETE 3
+#define JOB_INSERT 4
+#define JOB_SETLENGTH 5
+#define JOB_WAITS 6
+#define JOB_JOINED 7
+#define JOB_BEHIND 8
+#define JOB_SHORTER 9
+#define JOB_STORE 10
+#define JOB_GIVEN 11
+#define JOB_TEXT_MADE 12
+#define JOB_READ 13
+#define JOB_READ_ON 14
+#define JOB_WRITE 15
+#define JOB_WRITE_ON 16
+#define JOB_OWNED 17
+#define JOB_BOTH 18
+#define JOB_AVAIL 19
+#define JOB_NEXT_ONE 20
+#define JOB_RECORD 21                   /* + 0: it begins, 1: it ends */
 u8 alike(struct heading* a, struct heading* b);
 void calls_begin(void);
 void defines_begin(void);
@@ -117,6 +137,11 @@ struct sym* from_beginning_(void);
 u8 pointers_fit_(u8 t);
 void names_again_(struct sym* p, u8 n);
 void check_range_(u8 t);
+u8 enumeration_(void);
+void heading_of_(struct heading* h, struct sym* s);
+void heading_type_(struct heading* h, u8 t);
+void param_(struct heading* h);
+u8 array_job_at_(u8 job, u8 x);
 void aside_(struct opnd* l);
 void whole_op_(u8 op, struct opnd* l);
 void compare_whole_(u8 op, struct opnd* l);
@@ -219,6 +244,11 @@ void other_side_(struct opnd* l, u8 or_);
 #define pointers_fit_ pointers_fit
 #define names_again_ names_again
 #define check_range_ check_range
+#define enumeration_ enumeration
+#define heading_of_ heading_of
+#define heading_type_ heading_type
+#define param_ param
+#define array_job_at_ array_job_at
 #define aside_ aside
 #define property_ property
 #define alike_ alike

@@ -214,11 +214,43 @@ For a kernel and for quick loops. [programs/assembler.pas](../programs/assembler
 
 One thing is not as the specification has it: nobody has to give the memory back. A procedure does that at its end for its own texts, an object when it goes, `dispose` for what a pointer leads to, and also when `raise` ends a procedure early. Two variables with the same text share one piece, until one of them changes it; so assigning a long text costs no more than a short one.
 
-Not possible: in the part of a record behind `case`, in a file of records, as a constant with a type, in an `interrupt` procedure, and in `for c in s`. Whoever uses `fillchar` or `move` on a record with such texts, or `freemem` instead of `dispose`, loses their memory until the program ends. When no room is left, the program stops with 98 (in decimal 152, which `try` can catch).
+Not possible: in the part of a record behind `case`, in a file of records, as a constant with a type, and in an `interrupt` procedure. Whoever uses `fillchar` or `move` on a record with such texts, or `freemem` instead of `dispose`, loses their memory until the program ends. When no room is left, the program stops with 98 (in decimal 152, which `try` can catch).
 
 `s := s + 'x'` copies the text each time. `s += 'x'` does too, for now.
 
 On the K2 of today the heap takes blocks 16 to 23 or 24 to 31, when the program first needs it. A program with a picture, sprites and an open file may leave neither free, and then it stops with 98.
+
+## Arrays that can grow
+
+`array of integer` without a size, in the large heap too. [programs/growing.pas](../programs/growing.pas)
+
+| | |
+| --- | --- |
+| `var a: array of integer;` | empty at first. The first one is `a[0]` |
+| `setlength(a, n)` | makes it longer or shorter. New ones are 0, or empty. `setlength(a, 0)` gives the memory back |
+| `length(a)`, `high(a)`, `low(a)` | |
+| `b := a` | both are the same array, as in Free Pascal: `b[0] := 1` changes `a[0]` too. `setlength` makes the two separate |
+| `copy(a)`, `copy(a, from, count)` | an array of its own |
+| `for x in a`, `for var x in a` | also over what a function gives back, and over the letters of an `ansistring` |
+| `array of array of integer`, `g[i, j]` | each row has its own length |
+| What may be in one | anything but files: records, texts, sets, classes, further arrays. A record may also have an array of its own kind in it |
+| As a parameter or a result | with a name for the type: `type numbers = array of integer`. `a: array of integer` in a heading still means an array of any fixed size, and does not take one that can grow |
+
+An array has at most 32,767 things and 65,519 bytes. A place that is not there stops the program with 90 (index), always, whatever `{$R-}` says.
+
+It is much slower than an array with a size, because every access goes through the large heap. In cycles, with the DMA and without:
+
+| | Array that can grow | With a size |
+| --- | --- | --- |
+| `j := a[3]` | 970, 1,530 | 16 |
+| `a[3] := j` | 1,900, 2,780 | 16 |
+| `inc(a[3])` | 3,100, 4,550 | 8 |
+
+So what a game asks for in every picture belongs in an array with a size.
+
+Not possible with a thing in such an array (mistake 230): `@a[i]`, `fillchar`, `move`, and calling a method of a record that lies in it. Put it in a variable first. Classes are pointers, so `a[i].method` works for them. `push`, `pop`, `insert`, `delete` and `+` for arrays are still to come.
+
+A `for ... in` keeps the array or text that it went through until the procedure ends.
 
 ## In another form
 
@@ -228,7 +260,7 @@ On the K2 of today the heap takes blocks 16 to 23 or 24 to 31, when the program 
 
 ## Later, with 2 MB
 
-What does not fit in 512 KB needs the core Core2x, with which a program can reach all of the K2's 2 MB. In the emulator that works, also with today's kernel, so it is made there first. `ansistring` is done; `unicodestring` and dynamic arrays use the same heap and come next. Then interfaces that count who uses them, lists with values of different types, channels that keep messages, regular expressions in the language, and optimising over the whole program. [TODO.md](TODO.md) has the list, with the reasons and the limits that can go up then.
+What does not fit in 512 KB needs the core Core2x, with which a program can reach all of the K2's 2 MB. In the emulator that works, also with today's kernel, so it is made there first. `ansistring` and arrays that can grow are done; `unicodestring` uses the same heap and comes next. Then interfaces that count who uses them, lists with values of different types, channels that keep messages, regular expressions in the language, and optimising over the whole program. [TODO.md](TODO.md) has the list, with the reasons and the limits that can go up then.
 
 ## Compiling itself
 

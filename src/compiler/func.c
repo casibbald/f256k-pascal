@@ -118,6 +118,7 @@ ENTRY void function(u8 which) {
 			set(O_CONST, TY_INT, s->val);
 		} else {
 			a_variable(41);
+			if (E.k == O_FAR) { err(230); }
 			if (error) { return; }
 			address();
 			set(O_AX, TY_INT, 0);
@@ -140,11 +141,21 @@ ENTRY void function(u8 which) {
 		} else {
 			a_variable(41);
 			k = E.t;
+			if (cls(k) == K_DYN && which == P_HIGH && !error) {
+				large_words_at(JOB_FUNCTION, which);
+				need(T_RPAR, 5);
+				return;
+			}
 		}
 		if (error) { return; }
 		here = at;
 		if (open_array(k)) {
 			if (which == P_LOW) { set(O_CONST, TY_INT, 0); } else { open_high(); }
+			need(T_RPAR, 5);
+			return;
+		}
+		if (cls(k) == K_DYN) {
+			set(O_CONST, TY_INT, 0);
 			need(T_RPAR, 5);
 			return;
 		}

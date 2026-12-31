@@ -7,7 +7,7 @@ IN_TIME  = perl -e 'alarm 120; exec @ARGV'
 K2C      = $(IN_TIME) $(OSCAR64) -tm=f256k -n -Os -i=src/k2 -i=build
 CARD    := build/card/Applications/Programming/Pascal
 WARN    := -std=gnu99 -Wall -Wextra -Werror
-CORE    := $(addprefix src/compiler/,scan.c names.c gen.c expr.c decl.c stmt.c std.c func.c unit.c rare.c logic.c calls.c value.c wide.c whole.c defines.c typed.c asm.c class.c own.c large.c tables.c little.c)
+CORE    := $(addprefix src/compiler/,scan.c names.c gen.c expr.c decl.c stmt.c std.c func.c unit.c rare.c logic.c calls.c value.c wide.c whole.c defines.c typed.c asm.c class.c own.c large.c tables.c words.c arrays.c little.c terms.c begin.c headings.c)
 HEADERS := $(wildcard src/compiler/*.h) tests/sim65.h build/run.h build/words.h
 RUN     := $(addprefix src/run/,core.s k2.s files.s text.s objects.s real.s far.s farfiles.s consts.s gfx.s long.s heap.s)
 CARDED  := $(wildcard programs/*.pas programs/*.inc programs/*.bin programs/*/*.pas units/*.pas units/*/*.pas)
@@ -82,13 +82,15 @@ test: build/pascal build/pascal.so build/pascal.k2 build/compiler.pgz build/word
 	$(PYTHON) tests/test_real.py
 	$(PYTHON) tests/test_long.py
 	$(PYTHON) tests/test_heap.py
+	$(PYTHON) tests/test_arrays.py
 	$(PYTHON) tests/test_programs.py
 	$(PYTHON) tests/test_units.py
 	$(PYTHON) tests/test_newer.py
 	$(PYTHON) tests/test_asm.py
 	$(PYTHON) tests/test_texts.py
+	$(PYTHON) tests/test_growing.py
 	$(PYTHON) tests/test_far.py 60
-	@if command -v fpc >/dev/null; then $(PYTHON) tests/free_chance.py 0 300 && $(PYTHON) tests/free_pointers.py 0 300 && $(PYTHON) tests/free_long.py 0 300 && $(PYTHON) tests/free_methods.py 0 200 && $(PYTHON) tests/free_classes.py 0 200 && $(PYTHON) tests/free_own.py 0 200 && $(PYTHON) tests/free_texts.py 0 200; else echo 'No Free Pascal (fpc): free_chance.py and free_pointers.py not tried.'; fi
+	@if command -v fpc >/dev/null; then $(PYTHON) tests/free_chance.py 0 300 && $(PYTHON) tests/free_pointers.py 0 300 && $(PYTHON) tests/free_long.py 0 300 && $(PYTHON) tests/free_methods.py 0 200 && $(PYTHON) tests/free_classes.py 0 200 && $(PYTHON) tests/free_own.py 0 200 && $(PYTHON) tests/free_texts.py 0 200 && $(PYTHON) tests/free_arrays.py 0 200; else echo 'No Free Pascal (fpc): free_chance.py and free_pointers.py not tried.'; fi
 	$(PYTHON) tests/test_session.py
 	$(PYTHON) tests/test_gfx.py 60
 	$(PYTHON) tests/test_k2.py

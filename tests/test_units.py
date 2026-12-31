@@ -69,7 +69,10 @@ begin
   write(shapes.box.create(1, 1).x);
   fail('end')
 end."""
-CASES=[ ('texts of any length',TEXTS_USER,{'book':TEXTS},'one:one,ne-,e-w one:one+,ne-,e-w allxy hello! neoneneoneneone41 -32'),
+GROW="unit g; interface type ints = array of integer; item = record k: ints; s: ansistring end; items = array of item;\nvar all: items; procedure add(n: integer; const s: ansistring); function last: ints; procedure clear; procedure up(var x: integer);\nimplementation var kept: ints;\nprocedure add(n: integer; const s: ansistring); var i: integer;\nbegin setlength(all, length(all) + 1); with all[high(all)] do begin setlength(k, n); for i := 0 to n - 1 do k[i] := i + n; s := g.all[0].s + '.' end; all[high(all)].s := s + all[high(all)].s; kept := all[high(all)].k end;\nfunction last: ints; begin last := kept end;\nprocedure clear; begin setlength(all, 0); setlength(kept, 0) end;\nprocedure up(var x: integer); begin x := x * 2 end;\nend."
+GROW_USER="program p; uses g; var n: ints; i: integer; m: longint;\nbegin m := bigavail; add(3, 'a'); add(2, 'b'); up(all[0].k[1]); n := last; n[0] := 9; for i in all[0].k do write(i, ' '); write(all[1].k[0], all[1].s, length(last)); setlength(n, 0); clear; end."
+CASES=[ ('arrays that can grow',GROW_USER,{'g':GROW},'3 8 5 9ba..2'),
+ ('texts of any length',TEXTS_USER,{'book':TEXTS},'one:one,ne-,e-w one:one+,ne-,e-w allxy hello! neoneneoneneone41 -32'),
  # what it is, the program, its units, what we want: what it writes, or (the mistake, the line to look at in the program, the file, the line there)
  ('a private name','program p; uses a;\nbegin write(hid) end.',{'a':B%('A','','var hid: integer;')},(41,2,'',0)),
  ("a unit's unit is not seen",'program p; uses a;\nbegin write(x) end.',{'a':B%('A','uses b;',''),'b':B%('B','var x: integer;','')},(41,2,'',0)),
