@@ -59,7 +59,11 @@ def main(rounds,large):
         elif q<.9 and n and k<2:                # out and in again
             p=rnd.randrange(n); big('H_IDX',p,R=h(k,i),L=size[k],T=D); big('H_TAKE',NEAR,R=D,L=size[k],T=0); check('H_TAKE',one(k,r.get(NEAR,size[k])),x.v[p]); check('nothing left',value(k,h(k,i))[p],new(k)); big('H_PUT',NEAR,R=D,L=size[k],T=0)
         elif q<.93: check('no such thing',big('H_IDX',rnd.choice([n,n+1,-1,30000]),R=h(k,i),L=size[k],T=D),-0x90)
-        elif q<.95 and n and k==1: big('H_IDX',n-1,R=h(k,i),L=12,T=D); big('H_STEP',6,R=D,T=D+4); check('H_STEP',text(big('H_VAL',0,R=D+4,L=2,T=2)),x.v[n-1][3])
+        elif q<.965:                            # two together
+            f=rnd.randrange(4); y=v[k][j]; g=lambda t,m_: big('H_DUP',h(k,t)) if f&m_ else h(k,t); aa=g(i,1); bb=g(j,2); p=big('H_JOIN',aa,R=bb,L=f); check('H_JOIN',value(k,p),model(k,Piece((x.v if x else [])+(y.v if y else [])))); big('H_DROP',p)
+        elif q<.98: a,c=rnd.randrange(-1,n+2),rnd.randrange(-1,n+3); big('H_DELA',c,R=var(k,i),L=a); w=x.v[:a]+x.v[a+c:] if x and 0<=a<n and c>0 else x and x.v; v[k][i]=(x if w==(x and x.v) and (not w or len(w)==n) else Piece(w)) if w else None
+        elif q<.99: a=rnd.randrange(-1,n+2); y=v[k][j]; big('H_INSA',a,R=var(k,i),T=big('H_DUP',h(k,j))); a=min(max(a,0),n); w=(x.v if x else [])[:a]+(y.v if y else [])+(x.v if x else [])[a:]; v[k][i]=(x if x and not y else Piece(w)) if w else None
+        elif q<.998 and n and k==1: big('H_IDX',n-1,R=h(k,i),L=12,T=D); big('H_STEP',6,R=D,T=D+4); check('H_STEP',text(big('H_VAL',0,R=D+4,L=2,T=2)),x.v[n-1][3])
         for a,b in((k,i),(k,j)): check('the array',value(a,h(a,b)),model(a,v[a][b])); check('H_ALEN',big('H_ALEN',h(a,b),L=0),len(v[a][b].v) if v[a][b] else 0)
         if now%300==299:
             for a in range(3):

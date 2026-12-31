@@ -290,7 +290,7 @@ u8 whole_thing(u8 t) {           /* an array or a record */
 	return (k == K_ARRAY || k == K_RECORD) && !letters(t);
 }
 static void joined(u8 op, struct opnd* l) {
-	if (l->t == TY_ANSI || E.t == TY_ANSI) {
+	if (counted(l->t) || counted(E.t)) {
 		large_job(JOB_JOINED, op, l);
 	} else if (whole_thing(l->t) || whole_thing(E.t)) {
 		own_operator(op, l);

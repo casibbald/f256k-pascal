@@ -3,7 +3,7 @@
 The compiler goes to blocks 40 to 42, its parts that take turns to 43 and 52 on, src/run/far.s to block 55, the words it knows to block 59: see src/run/k2.s.  A piece that begins below
 $8000 and goes on above it is cut there, because the K2's loader would lose the rest."""
 import re,sys
-WORDS=59; PARTS=(43,52,53,54,51,61,60,59,58,50)      # as in src/k2/share.h
+WORDS=59; PARTS=(43,52,53,54,51,61,60,59,8,50,9)      # as in src/k2/share.h
 def pgz(p):
     d=open(p,'rb').read(); i=1
     while i<len(d):

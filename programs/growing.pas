@@ -18,10 +18,7 @@ begin
   for i := 2 to most do begin
     none := true;
     for k in Result do if i mod k = 0 then none := false;
-    if none then begin
-      setlength(Result, length(Result) + 1);
-      Result[high(Result)] := i
-    end
+    if none then push(Result, i)
   end
 end;
 
@@ -40,11 +37,19 @@ begin
 end;
 
 procedure add(name: ansistring; x, y: integer);
+var one: star;
 begin
-  setlength(sky, length(sky) + 1);
-  sky[high(sky)].name := name;
-  sky[high(sky)].x := x;
-  sky[high(sky)].y := y
+  one.name := name;
+  one.x := x;
+  one.y := y;
+  push(sky, one)
+end;
+
+function sum(const a: array of integer): integer;
+var n: integer;
+begin
+  sum := 0;
+  for n in a do sum := Result + n
 end;
 
 begin
@@ -58,6 +63,11 @@ begin
   write('- ');
   for n in b do write(n, ' ');
   writeln;
+  insert(100, b, 0);
+  delete(b, 1, 5);
+  b := b + primes(10);
+  while length(b) > 0 do write(pop(b), ' ');
+  writeln('= ', sum(a), ' and ', sum(primes(100)));
   add('Vega', 12, 30);
   add('Deneb', 40, 8);
   add('Altair', 33, 51);

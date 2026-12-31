@@ -232,9 +232,14 @@ On the K2 of today the heap takes blocks 16 to 23 or 24 to 31, when the program 
 | `b := a` | both are the same array, as in Free Pascal: `b[0] := 1` changes `a[0]` too. `setlength` makes the two separate |
 | `copy(a)`, `copy(a, from, count)` | an array of its own |
 | `for x in a`, `for var x in a` | also over what a function gives back, and over the letters of an `ansistring` |
+| `push(a, x)` | one more at the end |
+| `x := pop(a)` | takes the last one out. Mistake 90 when there is none |
+| `insert(x, a, n)` | `x` becomes `a[n]`, and what was there moves up. `x` may also be an array of the same type: then all of it goes in |
+| `delete(a, n, count)` | takes some out |
+| `a + b`, `a += b`, `concat(a, b, c)` | one behind the other, a new array |
 | `array of array of integer`, `g[i, j]` | each row has its own length |
 | What may be in one | anything but files: records, texts, sets, classes, further arrays. A record may also have an array of its own kind in it |
-| As a parameter or a result | with a name for the type: `type numbers = array of integer`. `a: array of integer` in a heading still means an array of any fixed size, and does not take one that can grow |
+| As a parameter or a result | with a name for the type: `type numbers = array of integer`. `a: array of integer` in a heading takes both kinds: one that can grow is copied into the program's 40 KB for the call, and with `var` back after it. So it has to fit there. With texts in it, `var` needs a name for the type |
 
 An array has at most 32,767 things and 65,519 bytes. A place that is not there stops the program with 90 (index), always, whatever `{$R-}` says.
 
@@ -245,10 +250,12 @@ It is much slower than an array with a size, because every access goes through t
 | `j := a[3]` | 970, 1,530 | 16 |
 | `a[3] := j` | 1,900, 2,780 | 16 |
 | `inc(a[3])` | 3,100, 4,550 | 8 |
+| `push(a, i)`, `i := pop(a)`, with 50 in it | 5,600 and 4,400, 8,300 and 6,900 | |
+| `insert(i, a, 0)`, `delete(a, 0, 1)`, with 50 in it | 34,000 and 8,600, 63,000 and 17,000 | |
 
 So what a game asks for in every picture belongs in an array with a size.
 
-Not possible with a thing in such an array (mistake 230): `@a[i]`, `fillchar`, `move`, and calling a method of a record that lies in it. Put it in a variable first. Classes are pointers, so `a[i].method` works for them. `push`, `pop`, `insert`, `delete` and `+` for arrays are still to come.
+Not possible with a thing in such an array (mistake 230): `@a[i]`, `fillchar`, `move`, and calling a method of a record that lies in it. Put it in a variable first. Classes are pointers, so `a[i].method` works for them.
 
 A `for ... in` keeps the array or text that it went through until the procedure ends.
 

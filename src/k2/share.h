@@ -32,7 +32,8 @@
 #define WIDE_BLOCK      61              /* (the Editor used to remember more for "undo") */
 #define OBJ_BLOCK       60              /* (and more for "undo") */
 #define LAST_BLOCK      59              /* behind the words that the compiler knows */
-#define LARGE_BLOCK     58              /* behind src/run/heap.s (and more for "undo") */
+#define LARGE_BLOCK     8               /* 8 and 9 belong to nobody: the kernel has 6 and 7, the Editor 0 to 5 and 10 */
+#define GROW_BLOCK      9
 #define LITTLE_BLOCK    50              /* (the Editor copies less while Pascal is in memory) */
 #define WORDS_BLOCK     59              /* the words that the compiler knows from the beginning */
 #define NAMES_BLOCK     46

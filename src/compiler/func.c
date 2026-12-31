@@ -86,6 +86,7 @@ ENTRY void function(u8 which) {
 			return;
 		}
 		break;
+	case P_POP: large_words_at(JOB_POP, 0); return;
 	case P_BIGAVAIL: large_job_at(JOB_AVAIL, 0); return;
 	case P_NOTYET: err(200); return;
 	}
@@ -315,8 +316,8 @@ ENTRY void function(u8 which) {
 		set(O_AX, TY_INT, 0);
 		break;
 	case P_CONCAT:
-		if (!letters(E.t)) { err(33); return; }
-		if (E.t != TY_ANSI) { first_string(); }
+		if (!letters(E.t) && cls(E.t) != K_DYN) { err(33); return; }
+		if (!counted(E.t)) { first_string(); }
 		while (tok == T_COMMA) {
 			next();
 			apply(T_PLUS);

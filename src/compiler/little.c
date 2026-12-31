@@ -165,7 +165,7 @@ ENTRY void check_range_(u8 t) {
 ENTRY void aside_(struct opnd* l) {     /* the left one waits */
 	u8 k = cls(E.t);
 	copy_opnd(l, &E);
-	if (k == K_ANSI) {
+	if (counted(E.t)) {
 		large_job(JOB_WAITS, 0, l);
 		return;
 	}

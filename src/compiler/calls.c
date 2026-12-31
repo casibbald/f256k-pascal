@@ -31,8 +31,12 @@ static void put_aside(u8 t) {           /* E into such a place, and that is E th
 	store(&h);
 	copy_opnd(&E, &h);
 }
-static void open_argument(u8 t) {       /* the address of the array in E, and its highest index */
+static void open_argument(u8 t, u8 var) {       /* the address of the array in E, and its highest index */
 	u8 i;
+	if (cls(E.t) == K_DYN && types[E.t].base == types[t].base) {
+		large_words_at(JOB_OPEN, var);
+		return;
+	}
 	if (cls(E.t) != K_ARRAY || types[E.t].base != types[t].base) { err(44); return; }
 	i = E.t;
 	address();
@@ -53,8 +57,8 @@ static void const_argument(u8 t) {
 	settled();
 	if (error) { return; }
 	if (open_array(t)) {
-		if (E.k > O_ADR) { err(44); return; }
-		open_argument(t);
+		if (E.k > O_ADR && cls(E.t) != K_DYN) { err(44); return; }
+		open_argument(t, 0);
 		return;
 	}
 	if (cls(t) == K_STRING) {
@@ -85,7 +89,7 @@ static void argument(u8 kind, u8 t) {
 		if (error) { return; }
 		if (E.k == O_FAR) { array_job_at(JOB_BORROW, 1); }
 		if (open_array(t)) {
-			open_argument(t);
+			open_argument(t, 1);
 			return;
 		}
 		if (E.t != t && !(k == K_STRING && cls(E.t) == K_STRING && y->hi == types[E.t].hi)) { err(44); return; }

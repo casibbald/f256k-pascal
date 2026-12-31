@@ -49,10 +49,10 @@ static void owned(void) {               /* E, a text of any kind, as one in AX t
 	lg_result();
 }
 static void lg_waits(struct opnd* l) {     /* the text E lg_waits for the right side */
+	l->t = E.t;
 	l->tmp = in_hand();
 	if (!l->tmp) { big(RT_H_DUP); }    /* (or something there might change the variable) */
 	push_ax(l);
-	l->t = TY_ANSI;
 }
 static void both_(struct opnd* l) {      /* l and E, one of them such a text: AX, R, and L says who is nobody's */
 	u8 second = 0, first = 1;
@@ -85,6 +85,18 @@ static void both_(struct opnd* l) {      /* l and E, one of them such a text: AX
 }
 static void joined_(u8 op, struct opnd* l) {
 	if (error) { return; }
+	if (cls(l->t) == K_DYN || cls(E.t) == K_DYN) {
+		if (l->t != E.t) { err(44); return; }
+		if (op != T_PLUS) { err(47); return; }
+		op = in_hand() ? 3 : 1;
+		ax_to(RT_R);
+		pull();
+		owns(op);
+		big(RT_H_JOIN);
+		set(O_AX, l->t, 0);
+		E.tmp = 1;
+		return;
+	}
 	if (!letters(l->t) || !letters(E.t)) { err(44); return; }
 	both_(l);
 	if (op == T_PLUS) {

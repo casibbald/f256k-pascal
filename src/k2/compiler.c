@@ -43,7 +43,12 @@
 #pragma region(last, 0x8900, 0xa000, , 8, {last_code, last_data})       /* before it are the words */
 #pragma section(large_code, 0)
 #pragma section(large_data, 0)
-#pragma region(large, 0x9820, 0xa000, , 9, {large_code, large_data})    /* before it is src/run/heap.s */
+#pragma section(large_bss, 0, , , bss)
+#pragma region(large, 0x8000, 0xa000, , 9, {large_code, large_data, large_bss})
+#pragma section(grow_code, 0)
+#pragma section(grow_data, 0)
+#pragma section(grow_bss, 0, , , bss)
+#pragma region(grow, 0x8000, 0xa000, , 11, {grow_code, grow_data, grow_bss})
 #pragma section(little_code, 0)
 #pragma section(little_data, 0)
 #pragma section(little_bss, 0, , , bss)
@@ -92,17 +97,21 @@
 #pragma data(last_data)
 #include "../compiler/unit.c"
 #include "../compiler/own.c"
-#include "../compiler/words.c"
 #pragma code(little_code)
 #pragma data(little_data)
 #pragma bss(little_bss)
 #include "../compiler/little.c"
 #include "../compiler/rare.c"
 #include "../compiler/tables.c"
-#include "../compiler/arrays.c"
 #pragma code(large_code)
 #pragma data(large_data)
+#pragma bss(large_bss)
 #include "../compiler/large.c"
+#include "../compiler/arrays.c"
+#pragma code(grow_code)
+#pragma data(grow_data)
+#pragma bss(grow_bss)
+#include "../compiler/words.c"
 #pragma code(code)
 #pragma data(data)
 #pragma bss(bss)
@@ -135,7 +144,7 @@ __noinline void a_procedure(u8 t) { VISIT(OBJ_BLOCK, a_procedure_(t)); }
 __noinline void typed(u8 t) { VISIT(WIDE_BLOCK, typed_(t)); }
 __noinline u8 object_job(u8 job, u8 x, u8 y) { u8 r; VISIT(OBJ_BLOCK, r = object_job_(job, x, y)); return r; }
 __noinline u8 large_job_at(u8 job, u8 x) { u8 r; VISIT(LARGE_BLOCK, r = large_job_at_(job, x)); return r; }
-__noinline u8 large_words_at(u8 job, u8 x) { u8 r; VISIT(LAST_BLOCK, r = large_words_at_(job, x)); return r; }
+__noinline u8 large_words_at(u8 job, u8 x) { u8 r; VISIT(GROW_BLOCK, r = large_words_at_(job, x)); return r; }
 __noinline void absolute(u8 t) { VISIT(LITTLE_BLOCK, absolute_(t)); }
 __noinline void text(u8 inside) { VISIT(LITTLE_BLOCK, text_(inside)); }
 __noinline struct sym* from_beginning(void) { struct sym* r; VISIT(LITTLE_BLOCK, r = from_beginning_()); return r; }
@@ -144,7 +153,7 @@ __noinline void heading_of(struct heading* h, struct sym* s) { VISIT(FUNC_BLOCK,
 __noinline void heading_type(struct heading* h, u8 t) { VISIT(FUNC_BLOCK, heading_type_(h, t)); }
 __noinline void param(struct heading* h) { VISIT(FUNC_BLOCK, param_(h)); }
 __noinline u8 enumeration(void) { u8 r; VISIT(LITTLE_BLOCK, r = enumeration_()); return r; }
-__noinline u8 array_job_at(u8 job, u8 x) { u8 r; VISIT(LITTLE_BLOCK, r = array_job_at_(job, x)); return r; }
+__noinline u8 array_job_at(u8 job, u8 x) { u8 r; VISIT(LARGE_BLOCK, r = array_job_at_(job, x)); return r; }
 __noinline void check_range(u8 t) { VISIT(LITTLE_BLOCK, check_range_(t)); }
 __noinline void aside(struct opnd* l) { VISIT(LITTLE_BLOCK, aside_(l)); }
 __noinline void names_again(struct sym* p, u8 n) { VISIT(LITTLE_BLOCK, names_again_(p, n)); }

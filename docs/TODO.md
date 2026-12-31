@@ -37,8 +37,8 @@ Still open with `ansistring`:
 
 And with arrays that can grow:
 
-- [ ] `push`, `pop`, `insert`, `delete`, joining with `+`
-- [ ] One of them for a parameter `a: array of integer`
+- [x] `push`, `pop`, `insert`, `delete`, joining with `+`
+- [x] One of them for a parameter `a: array of integer`. When `raise` leaves such a call, its copy in the 40 KB is not given back yet
 - [ ] Quicker access in loops: the piece found once, and a part of it kept in reach
 
 ## What the heap needs for that

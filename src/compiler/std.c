@@ -577,6 +577,10 @@ ENTRY void standard(u8 which) {
 		need(T_LPAR, 4);
 		large_words_at(JOB_SETLENGTH, 0);
 		return;
+	case P_PUSH:
+		need(T_LPAR, 4);
+		large_words_at(JOB_PUSH, 0);
+		return;
 	case P_TAKEOVER:
 		need(T_LPAR, 4);
 		do_job(JOB_TAKEOVER);
@@ -658,11 +662,12 @@ ENTRY void standard(u8 which) {
 		jsr(k == 3 ? RT_VALWORD : k == 2 ? RT_VALINT : RT_VALREAL);
 		break;
 	case P_DELETE:
-		a_string();
-		if (E.t == TY_ANSI) {
+		changed(41);
+		if (counted(E.t)) {
 			large_words_at(JOB_DELETE, 0);
 			break;
 		}
+		if (cls(E.t) != K_STRING) { err(34); }
 		address();
 		push_ax(&l);
 		comma();
@@ -680,6 +685,8 @@ ENTRY void standard(u8 which) {
 		if (error) { return; }
 		if (E.t == TY_ANSI) {
 			large_job(JOB_WAITS, 0, &l);
+		} else if (large_used && !letters(E.t)) {
+			large_words(JOB_KEEP_IT, 0, &l);
 		} else {
 			if (cls(E.t) != K_STRING && cls(E.t) != K_CHAR) { err(33); return; }
 			string_address();
@@ -689,8 +696,14 @@ ENTRY void standard(u8 which) {
 			l.tmp = tmp;
 		}
 		comma();
-		a_string();
+		changed(41);
 		if (error) { return; }
+		if (cls(E.t) == K_DYN) {
+			large_words(JOB_INSERT_THING, 0, &l);
+			break;
+		}
+		if (!letters(l.t)) { err(33); return; }
+		if (E.t != TY_ANSI && cls(E.t) != K_STRING) { err(34); return; }
 		if (E.t == TY_ANSI) {
 			large_words(JOB_INSERT, 0, &l);
 			break;

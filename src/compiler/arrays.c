@@ -3,7 +3,7 @@
  * Such an array lies in the large heap, where no address of ours leads.  So a thing in it is an operand of its own, O_FAR: four bytes among the variables here,
  * which the run-time fills with the piece and how far in it the thing begins.  A number is asked for and stored at once.  Anything longer is copied to a place among
  * the variables here when it is needed; and where it is changed, by a procedure with a var parameter, inc, read and so on, it is lent: copied here, and back when
- * that is over.  Texts of any length are not copied then but move, so that they are never in two places.
+ * that is over.
  *
  * These places are used again after the statement: far_serial says how deep in statements we are, and serial for which of them a place was taken. */
 #include "expr.h"
@@ -14,7 +14,8 @@
 #define MOST_LENT       6
 static struct { u8 t, raw, serial; u16 at; } spare[MOST_SPARE];         /* t 0: the four bytes */
 static struct { u8 which, to; u16 more; } lent[MOST_LENT];
-static u8 spare_n, lent_n, fast_size;
+static struct { u8 var; u16 at; } opens[MOST_LENT];      /* arrays for a parameter "array of": three variables from at on: the array, where it is now, how many bytes */
+static u8 spare_n, lent_n, opens_n, fast_size;
 static u16 fast_at, fast_from;          /* the last one was made from there to here */
 
 static u8 has_texts(u8 t) { return t && table_job_at(JOB_HAS, t); }
@@ -86,6 +87,15 @@ static void load_(void) {
 	}
 	set(O_AX, t, 0);
 }
+static void its_texts(u8 i, u8 job) {   /* of what is in the place i: 0 there are none, 1 they are let go, 2 one more has them */
+	table_job_at(JOB_TABLE, spare[i].t);
+	place_i(&E, i);
+	address();
+	const_to(RT_R, table_at);
+	b2(0xa0, job);
+	b2(0x84, RT_L);
+	big(RT_H_REC);
+}
 static void lend(struct opnd* v, u8 only_new) { /* v becomes a variable here;  only_new: it gets a value first, so what it has now is not needed */
 	u8 i, all = has_texts(v->t);
 	if (lent_n == MOST_LENT) { err(97); return; }
@@ -94,7 +104,10 @@ static void lend(struct opnd* v, u8 only_new) { /* v becomes a variable here;  o
 	lent[lent_n].more = v->v;
 	lent[lent_n].to = i;
 	lent_n++;
-	if (all || !only_new) { copy_here(i, all ? RT_H_TAKE : RT_H_GET, v->lev, v->v); }
+	if (!only_new) {
+		copy_here(i, RT_H_GET, v->lev, v->v);
+		if (all) { its_texts(i, 2); }   /* (now they are in two places, and counted so.  If raise comes in between, that is still right) */
+	}
 	place_i(v, i);
 }
 static u8 store_far(struct opnd* l) {   /* 1: it is stored;  0: l is a variable here now */
@@ -118,19 +131,52 @@ static u8 store_far(struct opnd* l) {   /* 1: it is stored;  0: l is a variable 
 	if (wait) { b2(0xfa, 0x68); }
 	return 0;
 }
+static void one_of(u8 i, u8 n, u8 t) {  /* E: that variable */
+	set(level == 1 ? O_GLOB : O_LOC, t, level == 1 ? opens[i].at - 2 * n : opens[i].at + 2 * n);    /* (room_for goes down there, and up here) */
+	E.lev = level;
+}
+static void closed(void) {
+	u8 i;
+	opens_n--;
+	i = opens_n;
+	if (opens[i].var) {
+		one_of(i, 0, TY_NIL);
+		load();
+		ax_to(RT_R);
+		one_of(i, 1, TY_NIL);
+		load();
+		big(RT_H_BACK);
+	}
+	one_of(i, 2, TY_NIL);
+	load();
+	ax_to(RT_R);
+	one_of(i, 1, TY_NIL);
+	load();
+	jsr(RT_DISPOSE);
+	one_of(i, 0, TY_NIL);
+	address();
+	ax_to(RT_R);
+	ax_const(0);
+	big(RT_H_SET);
+}
 static void give_back(u8 from) {
-	u8 t;
+	u8 i, old = 0, all;
 	while (lent_n != from) {
 		lent_n--;
-		copy_here(lent[lent_n].to, RT_H_PUT, lent[lent_n].which, lent[lent_n].more);
-		t = spare[lent[lent_n].to].t;
-		if (has_texts(t)) {
-			table_job_at(JOB_TABLE, t);
-			place_i(&E, lent[lent_n].to);
-			address();
-			const_to(RT_R, table_at);
-			b2(0x64, RT_L);
-			big(RT_H_REC);
+		if (lent[lent_n].which == 255) {
+			closed();
+			continue;
+		}
+		i = lent[lent_n].to;
+		all = has_texts(spare[i].t);
+		if (all) {
+			old = a_place(spare[i].t, 1);
+			copy_here(old, RT_H_GET, lent[lent_n].which, lent[lent_n].more);
+		}
+		copy_here(i, RT_H_PUT, lent[lent_n].which, lent[lent_n].more);
+		if (all) {
+			its_texts(old, 1);
+			its_texts(i, 0);
 		}
 	}
 }
@@ -178,9 +224,18 @@ ENTRY u8 array_job_at_(u8 job, u8 x) {
 	case JOB_FAR_BEGIN:
 		spare_n = 0;
 		lent_n = 0;
+		opens_n = 0;
 		fast_at = 0;
 		break;
 	case JOB_FAR_KEEP: fast_at = 0; break;  /* it will be asked for more than once */
+	case JOB_OPENED:
+		if (lent_n == MOST_LENT) { err(97); break; }
+		opens[opens_n].var = x;
+		opens[opens_n].at = job_l->v;
+		opens_n++;
+		lent[lent_n].which = 255;
+		lent_n++;
+		break;
 	case JOB_THING: thing(x); break;
 	case JOB_STEP: return step(x);
 	}

@@ -89,6 +89,7 @@ extern u8 far_serial;
 #define JOB_THING 7
 #define JOB_STEP 8
 #define JOB_FAR_KEEP 9
+#define JOB_OPENED 10
 void aside(struct opnd* l);            /* the left operand, E, waits */
 extern u16 table_at;
 #define JOB_NOTE 0
@@ -105,22 +106,27 @@ extern u16 table_at;
 #define JOB_DELETE 3
 #define JOB_INSERT 4
 #define JOB_SETLENGTH 5
-#define JOB_WAITS 6
-#define JOB_JOINED 7
-#define JOB_BEHIND 8
-#define JOB_SHORTER 9
-#define JOB_STORE 10
-#define JOB_GIVEN 11
-#define JOB_TEXT_MADE 12
-#define JOB_READ 13
-#define JOB_READ_ON 14
-#define JOB_WRITE 15
-#define JOB_WRITE_ON 16
-#define JOB_OWNED 17
-#define JOB_BOTH 18
-#define JOB_AVAIL 19
-#define JOB_NEXT_ONE 20
-#define JOB_RECORD 21                   /* + 0: it begins, 1: it ends */
+#define JOB_KEEP_IT 6
+#define JOB_INSERT_THING 7
+#define JOB_PUSH 8
+#define JOB_POP 9
+#define JOB_OPEN 10
+#define JOB_WAITS 11
+#define JOB_JOINED 12
+#define JOB_BEHIND 13
+#define JOB_SHORTER 14
+#define JOB_STORE 15
+#define JOB_GIVEN 16
+#define JOB_TEXT_MADE 17
+#define JOB_READ 18
+#define JOB_READ_ON 19
+#define JOB_WRITE 20
+#define JOB_WRITE_ON 21
+#define JOB_OWNED 22
+#define JOB_BOTH 23
+#define JOB_AVAIL 24
+#define JOB_NEXT_ONE 25
+#define JOB_RECORD 26                   /* + 0: it begins, 1: it ends */
 u8 alike(struct heading* a, struct heading* b);
 void calls_begin(void);
 void defines_begin(void);

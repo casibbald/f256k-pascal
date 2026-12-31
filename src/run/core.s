@@ -363,6 +363,7 @@ far:    sta @a+1
 @go:    jmp ($2000)
 deep:   .byte 0
 heap_on: .byte 0
+jvar:   .word 0                         ; an array that is being made of two
 notes:  .word 0                         ; the innermost procedure that has texts: heap.s
 
 ; What stands for a procedure in another block:  jsr farcall  .byte the block  .word where in it.  It gets A and X and gives them back.
