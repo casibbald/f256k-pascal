@@ -5,7 +5,7 @@ program Polite;
 uses Os;
 var n: word; row: integer;
 begin
-  row := 4 + 2 * getpid;
+  row := 4 + 2 * argument;
   say(row, 0, 'polite');
   repeat
     inc(n);

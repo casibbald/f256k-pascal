@@ -34,8 +34,8 @@ begin
 end;
 
 begin
-  row := 4 + 2 * getpid;
-  seed := 4711 * (getpid + 1);
+  row := 4 + 2 * argument;
+  seed := 4711 * (argument + 1);
   say(row, 0, 'sums');
   say(row, 20, 'wrong:');
   want := all;

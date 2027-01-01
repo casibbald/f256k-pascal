@@ -5,7 +5,7 @@ program Watch;
 uses Os;
 var row: integer;
 begin
-  row := 4 + 2 * getpid;
+  row := 4 + 2 * argument;
   say(2, 0, 'PascalOS, step 1');
   say(row, 0, 'pictures');
   poke($DE00, $A5);                     { the kernel relies on this: what one multiplies and divides can be read again }

@@ -1,8 +1,9 @@
-"""PascalOS and the programs it starts with, as one file for the K2:   python tools/make_os.py [-d NAME]... OUT.pgz PROGRAM.pas...      a + before one: into the upper memory
+"""PascalOS and the programs it starts with, as one file for the K2:   python tools/make_os.py [-d NAME]... OUT.pgz PROGRAM.pas... [: PROGRAM.pas...]
 
-The kernel waits in block 40; kernel/loader.pas copies it into block 7, which it never leaves.  Each program gets four blocks from 8 on: its zero page and stack, its code, its variables, and one more.  What
-kernel/kernel.pas calls "given" says how many there are and where.  -d NAME: as if {$DEFINE NAME} stood before the kernel."""
-import ctypes,os,shutil,sys,tempfile
+The kernel waits in block 40; kernel/loader.pas copies it into block 7, which it never leaves.  Behind it lie the programs, as they were compiled: idle, init, and the given
+ones, which init starts.  Same programs are there once for each time.  What kernel/kernel.pas calls "image" says where they lie.  Those behind : are not started, they only lie there for execute.
+-d NAME: as if {$DEFINE NAME} stood before the kernel."""
+import ctypes,os,re,shutil,sys,tempfile
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0]=[R+'/tests',R+'/tools']
 import pas
 KERNEL=40*8192          # kernel/loader.pas
@@ -17,10 +18,13 @@ def made(path,defines=()):
 def main(a):
     defines=[]
     while a[0]=='-d': defines.append(a[1]); a=a[2:]
-    out,*programs=a; three=lambda v: v.to_bytes(3,'little'); parts=[]; given=bytes([len(programs)])
-    at,k=made(R+'/pascalos/kernel/kernel.pas',defines); assert at==0xE000; parts.append((KERNEL+at-0xE000,k)); told=[f'kernel {len(k)}']
-    for i,p in enumerate(programs):
-        up=p[0]=='+'; p=p[up:]; block=8+4*i; at,c=made(p); assert at==0x2000 and len(c)<=8192,p; parts.append(((block+1)*8192,c)); given+=bytes([block|up<<7]); told.append(f'{os.path.basename(p)[:-4]} {len(c)}')
-    parts.append((KERNEL+0x1F10,given.ljust(16,b'\0'))); start,c=made(R+'/pascalos/kernel/loader.pas'); parts.append((start,c))
+    out,*programs=a; three=lambda v: v.to_bytes(3,'little'); block=KERNEL//8192+1; told=[]; table=b''; parts=[]
+    at,k=made(R+'/pascalos/kernel/kernel.pas',defines); assert at==0xE000; parts.append((KERNEL,k)); told=[f'kernel {len(k)}']
+    k=programs.index(':') if ':' in programs else len(programs); starts=k+2; programs=programs[:k]+programs[k+1:]
+    programs=[R+'/pascalos/programs/idle.pas',R+'/pascalos/programs/init.pas']+programs; assert len(programs)<=16
+    for p in programs:
+        at,c=made(p); assert at==0x2000,p; n=-(-len(c)//8192); name=os.path.basename(p)[:-4]; ends=max(int(x,16) for x in re.findall(r'\{\$(?:CODE|DATA|STACK) \$\w+,\$(\w+)\}',open(p).read()))
+        parts.append((block*8192,c)); table+=name[:8].ljust(8).encode()+bytes([block,n,(ends>>13)+1,0]); told.append(f'{name} {len(c)}'); block+=n
+    assert block<=64; parts.append((KERNEL+0x1F10,bytes([len(programs),block,starts,0])+table)); start,c=made(R+'/pascalos/kernel/loader.pas'); parts.append((start,c))
     open(out,'wb').write(b'Z'+b''.join(three(x)+three(len(b))+b for x,b in parts)+three(start)+three(0)); print(out+':',', '.join(told),'bytes')
 if __name__=='__main__': main(sys.argv[1:])

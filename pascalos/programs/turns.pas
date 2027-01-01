@@ -8,7 +8,7 @@ var row, i: integer; from, dots: longint;
     low: array[0..3] of byte absolute from; high: array[0..3] of byte absolute dots;
     each: word;
 begin
-  row := 4 + 2 * getpid;
+  row := 4 + 2 * argument;
   say(row, 0, 'a change');
   say(row, 20, 'tenths of a dot; 250 are 1 us');
   repeat

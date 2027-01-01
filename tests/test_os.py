@@ -19,7 +19,8 @@ def main():
         a,t=numbers('agreed',1000); a=[n for _,n in a if n]; ok(c+' step 1: by agreement',len(a)==3 and min(a[1][0],a[2][0])>1000 and abs(a[1][0]-a[2][0])<2,t)
         a,t=numbers('stuck',1000); a=[n for _,n in a if n]; ok(c+' step 1: by agreement, and one does not',len(a)==3 and a[1][0]<2 and a[2][0]>1000,t)
         b,t=numbers('spoil',1800); b=[n for _,n in b if n]; ok(c+' step 1: what the clock spoils is noticed',sum(n[1] for n in b if len(n)>1)>0,t)
-        x=[numbers(n,1000)[0][0][1][0]/251.75 for n in('turns','calls')]; told.append(f'{c}: a change {x[0]:.1f} us, a call {x[1]:.1f} us')
+        s=numbers('step2',2600)[1]; s=[l.rstrip() for l in s]; ok(c+' step 2: programs start others and end',sum(l.endswith('right') for l in s)==9 and not any('WRONG' in l for l in s) and s[-1].strip()=='ne','\n'.join(s))
+        t=[n[0] for _,n in numbers('calls',1000)[0] if n]; x=[v/251.75 for v in[numbers('turns',1000)[0][0][1][0]]+t[:2]]; told.append(f'{c}: a change {x[0]:.1f} us, a quick call {x[1]:.1f} us, one inside the kernel {x[2]:.1f} us')
         if c=='core2x': ok('the goals: a change 50 us, a call 20 us',x[0]<=50 and x[1]<=20.5,x)
     print('PascalOS:',bad,'wrong;','; '.join(told)); return bad>0
 if __name__=='__main__': sys.exit(main())

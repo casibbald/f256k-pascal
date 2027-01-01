@@ -3,7 +3,16 @@ unit Os;
 {$R-}
 interface
 procedure yield;                        { the next one, please }
-function getpid: integer;               { which one am I? }
+function getpid: word;                  { its number }
+function getppid: word;                 { and that of who started it }
+function argument: word;                { what execute gave it }
+function fork: word;                    { two of it go on from here: one gets 0, the other one the number of the new one.  $FFFF: no room }
+procedure execute(const name: string; argument: word);  { that program takes the place of this one.  It comes back only if it was not possible }
+procedure execute_number(n, argument: word);
+function images: word;                  { so many programs init starts, itself and idle counted }
+function wait(var code: byte): word;    { until one that it started has ended: which one, and how.  $FFFF: there is none }
+procedure quit(code: byte);             { 0: all went well.  A program ends with this }
+function blocks: word;                  { so many pieces of 8 KB are free }
 function ticks: word;                   { pictures since the start }
 procedure say(row, column: integer; const s: string);
 procedure show(row, column: integer; n: word);  { five digits }
@@ -30,7 +39,72 @@ begin
   end;
   asked := low + high shl 8
 end;
-function getpid: integer; begin getpid := asked(1) end;
+function getpid: word; begin getpid := asked(1) end;
+function getppid: word; begin getppid := asked(9) end;
+function blocks: word; begin blocks := asked(7) end;
+function images: word; begin images := asked(8) end;
+function fork: word; begin fork := asked(4) end;
+function argument: word; begin argument := peekw($F0) end;
+procedure execute_number(n, argument: word);
+begin
+  pokew($F0, argument);
+  asm
+    ldy #n
+    lda (bp),y
+    tax
+    ldy #0
+    lda #6
+    jsr call
+  end
+end;
+procedure execute(const name: string; argument: word);
+var n: array[0..7] of char; i: integer; at: word;
+begin
+  for i := 0 to 7 do if i < length(name) then n[i] := name[i + 1] else n[i] := ' ';
+  pokew($F0, argument);
+  at := word(@n);
+  asm
+    ldy #at
+    lda (bp),y
+    tax
+    iny
+    lda (bp),y
+    tay
+    lda #6
+    jsr call
+  end
+end;
+function wait(var code: byte): word;
+var low, high, how: byte;
+begin
+  asm
+    lda #5
+    jsr call
+    phy
+    ldy #low
+    sta (bp),y
+    txa
+    ldy #high
+    sta (bp),y
+    pla
+    ldy #how
+    sta (bp),y
+  end;
+  code := how;
+  wait := low + high shl 8
+end;
+procedure quit(code: byte);
+begin
+  asm
+    ldy #code
+    lda (bp),y
+    tax
+    lda #3
+    jsr call
+  end
+end;
+procedure failed(number, place: integer);       { the compiler calls this at a mistake }
+begin quit(lo(number)) end;
 function ticks: word; begin ticks := asked(2) end;
 
 procedure put(at: word; c: char);

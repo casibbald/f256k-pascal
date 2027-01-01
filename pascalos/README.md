@@ -2,7 +2,7 @@
 
 A small operating system for the Foenix F256K2, in our own Pascal, that follows early BSD. It takes the place of the kernel the K2 comes with, opens all 2 MB of its fast memory, and runs several programs at once.
 
-**The kernel has begun:** several programs take turns, by the clock. It knows no keys, no files and no end of a program yet. These pages say what it is to be:
+**The kernel has begun:** programs start others, take turns by the clock, and end. It knows no keys and no files yet. These pages say what it is to be:
 
 | | |
 | --- | --- |
@@ -21,7 +21,7 @@ A small operating system for the Foenix F256K2, in our own Pascal, that follows 
 | | Requirements and principles collected | done; what is open does not hold up the start |
 | 0 | The compiler: programs without the run-time | done in the emulator; to be tried on a real K2 |
 | 1 | Programs take turns, by the clock | done in the emulator, on both cores; to be tried on a real K2 |
-| 2 | Memory, `fork`, pipes, signals, keyboard, mouse, timer | next |
+| 2 | Memory, `fork`, pipes, signals, keyboard, mouse, timer | begun: memory, `fork`, `execve`, `exit` and `wait` are there. Next: keys, signals, pipes |
 | 3 | The card, reading | |
 | 4 | The calls of the old kernel, for Forge and its programs | |
 | 5 | The card, writing | |
@@ -45,4 +45,4 @@ pascalos/
 
 ## Trying it
 
-`make build/os/step0.pgz build/os/step1.pgz`, put them on the card, and start them like any program. Only switching off ends them. `make test-card` tries everything on a K2 in an emulator.
+`make build/os/step0.pgz build/os/step1.pgz build/os/step2.pgz`, put them on the card, and start them like any program. Only switching off ends them. `make test-card` tries everything on a K2 in an emulator.

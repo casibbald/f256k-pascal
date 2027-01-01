@@ -13,7 +13,7 @@ Addresses are those of I/O page 0. "Model" means: we read how the device is spok
 | Changing from one program to another | the tables at `$0000-$000F` | none, our own | all of it, about 100 lines | 1 |
 | Interrupts | `$D660-$D66D` | the list of bits | the door: save, call Pascal, restore, `rti`. `interrupt` procedures do that already | 1 |
 | Optical keyboard | `$DDC0`, `$DDC1` | k2lib, `k2_input.c` | none | 2 |
-| Mechanical keyboard | the two VIAs, `$DC00` and `$DB00` | the K2's documentation | none expected | 2 |
+| **Mechanical keyboard**, which the family's K2 has: first | the two VIAs, `$DC00` and `$DB00` | the K2's documentation | none expected | 2 |
 | PS/2 keyboard and mouse | `$D640-$D644` | k2lib, `k2_input.c`; the emulator's `mouse.md` | none | 2 |
 | Mouse pointer | `$D6E0-$D6E5` | k2lib, `k2_mouse.c` | none | 2 |
 | Joysticks | `$DC00`, `$DC01` | k2lib | none | 2 |
