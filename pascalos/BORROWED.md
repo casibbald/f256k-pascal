@@ -11,7 +11,8 @@ PascalOS is to be free for everybody, under the Apache License 2.0 like the rest
 | some of its files without a header, such as `interrupt_def.asm` | not clear | Treated like the rest: no |
 | [FAT32 library](https://github.com/commanderx16/x16-rom) by Frank van den Hoef and Michael Steil | BSD, two clauses, by the README in the kernel's copy | Possible. From the original, not from the kernel's copy, which may have changes under GPL. That the original says the same is to be looked up first |
 | [k2lib](https://github.com/cmassat/k2lib) by Bill Massat | MIT | Possible, file by file. Not `src/fat/sdcard.asm` before it is compared with the kernel's |
-| DiscoBSD, 2.11BSD, OS-9 | | Ideas only |
+| [DiscoBSD](https://github.com/chettrick/discobsd), from 2.11BSD | BSD, three clauses; its files name the University of California. Some of 2.11BSD comes from AT&T, under a licence of 2002 with an extra condition or two | **Our guide.** To be read and followed freely. Before a whole file is put into Pascal, its origin is looked up, and its notice comes along |
+| OS-9 | its owner's | Ideas only |
 | [AExp-K2](https://github.com/mbrukner/AExp-K2) | GPL 3 | No source |
 | Data sheets, the wiki, the Core2x specification | | Facts: addresses, bits, times. In our own words, with a link |
 
