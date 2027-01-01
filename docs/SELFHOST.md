@@ -94,7 +94,7 @@ This was done in the simulation of the tests, with a run-time changed in two pla
 ### What is still to come
 
 1. **On a real K2.** So far nobody has tried it on one.
-2. **The table of words** (`words.bin`) still comes from a Python script, when the language gets a new word.
+2. **The table of words** (`words.bin`) still comes from a Python script, when the language gets a new word. Behind the words it has the pieces of the run-time for programs without it: after a change in `core.s` or `text.s` it has to be made anew as well.
 3. **Quicker.** What takes the time now is spread widely: entering a procedure 21 %, leaving one 9 %.
 
 ## The savings before that

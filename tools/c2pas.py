@@ -8,8 +8,8 @@ becomes a unit.  What is different there:
 import os,re,subprocess,sys,tempfile
 from pycparser import c_parser,c_ast as A
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SRC=R+'/src/compiler/'
-ORDER='scan names gen little rare tables arrays large words expr value terms logic typed wide whole headings calls own asm class func std stmt begin defines unit decl'.split()
-OUTSIDE='src_line src_include src_unit src_return src_back code_put code_get text_to_real store_in src_begin words_in words_out far_get far_put note_get note_put'.split()
+ORDER='scan names gen alone little rare tables arrays large words expr value terms logic typed wide whole headings calls own asm class func std stmt begin defines unit decl'.split()
+OUTSIDE='src_line src_include src_unit src_return src_back code_put code_get text_to_real store_in src_begin words_in words_out far_get far_put piece_get note_get note_put'.split()
 BY_HAND={'words_in','words_out','store_in'}
 FAR={('names','store_find'):{'w','p'},('headings','heading_of'):{'w'},('headings','param'):{'f'},('little','from_beginning'):{'w','p','end'},('begin','store_begin'):{'w'},('unit','to_store'):{'w','out'}}
 WORDS=set('''and array begin case const div do downto else end file for forward function goto if in inline label mod nil not of or packed procedure program record repeat set shl shr string then to type until var while

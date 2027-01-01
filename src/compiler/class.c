@@ -501,7 +501,9 @@ static void raise_(void) {
 ENTRY u8 object_job_(u8 job, u8 x, u8 y) {
 	switch (job) {
 	case 0: assembly(); break;
-	case 1: takeover_(); break;
+	case 1:
+		if (x == P_ASSERT) { assert_(); } else { takeover_(); }
+		break;
 	case 2: interrupt_begins_(); break;
 	case 3: free_object_(); break;
 	case 4: inherited_(); break;

@@ -92,9 +92,9 @@ const
   O_TEXT = 10;
   O_HWY = 12;
   O_FAR = 13;
-  P_FUNCTIONS = 64;
-  P_RESULT = 113;
-  P_AT = 116;
+  P_FUNCTIONS = 65;
+  P_RESULT = 114;
+  P_AT = 117;
   RT_FAR = $394;
   RT_FLIT = $1c34;
   RT_GCALL = $1107;

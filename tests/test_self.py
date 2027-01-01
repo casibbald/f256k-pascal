@@ -9,7 +9,8 @@ def prepare():
     for f in glob.glob(W+'/*.pas'):
         o=R+'/self/'+os.path.basename(f)
         if not os.path.exists(o) or open(o).read()!=open(f).read(): old+=1; print(o,'is not what tools/c2pas.py makes now:  make self')
-    for f in glob.glob(R+'/units/*.pas')+glob.glob(R+'/programs/*.inc')+[R+'/programs/'+n+'.pas' for n in('scanner','log','counter')]+[R+'/self/outside.pas',R+'/self/compare.pas',R+'/build/words.bin']: shutil.copy(f,W)
+    for f in glob.glob(R+'/units/*.pas')+glob.glob(R+'/programs/*.inc')+[R+'/programs/'+n+'.pas' for n in('scanner','log','counter')]+[R+'/self/outside.pas',R+'/self/compare.pas']: shutil.copy(f,W)
+    shutil.copy(R+'/build/tables.bin',W+'/words.bin')
     for d in(R+'/units/math',R+'/programs/shapes'): shutil.copytree(d,W+'/'+os.path.basename(d),dirs_exist_ok=True)
     L.pascal_files(W.encode()); return old
 word=lambda b,i: b[i]|b[i+1]<<8
@@ -36,6 +37,7 @@ def main(names):
         import free_pointers,free_classes,free_texts,free_arrays,free_long
         for m in(free_pointers,free_classes,free_texts,free_arrays,free_long):
             for k in range(6): p=m.program(k); some.append((f'{m.__name__} {k}',p[0] if isinstance(p,tuple) else p))
+        import test_bare as b; some+=[('without the run-time, '+k,b.both('',x)[1]) for k,x in b.HAND.items()]+[('without the run-time, a mistake',b.BARE+x) for x,_ in b.REFUSED]+[(f'without the run-time {k}',b.by_chance(k)[1]) for k in range(6)]
         from test_newer import CASES
         some+=[(s[:60],s if 'end.' in s else 'begin\n'+s+'\nend.') for s,_ in CASES]
     for n,s in some:

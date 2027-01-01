@@ -1,6 +1,6 @@
 """The compiler as a program for the K2 (build/pascalc.pgz, self/pascal.pas): it is started, asked for programs, and what it puts on the card is started too.
 python tests/test_maker.py [PROGRAMS]"""
-import ctypes,glob,os,re,shutil,sys,tempfile
+import ctypes,glob,os,re,shutil,subprocess,sys,tempfile
 from test_sim import Sim,lib
 import pas
 R=pas.R; AT={k:int(v,16) for k,v in re.findall(r'#define RT_(\w+) (0x\w+)',open(R+'/build/run.h').read())}; L=lib()
@@ -58,6 +58,11 @@ def main(names):
                 if names: print(f,how,os.path.getsize(made),'bytes',f'{c/1e6:.0f} million cycles')
                 if left: print('left on the card:',left)
                 if not ok: print(f,how,'wrote',repr(got[-200:]),'\n  wanted',repr(want[-200:]))
+        shutil.copy(R+'/pascalos/steps/step0.pas',card+'/games'); s=open(card+'/games/step0.pas').read(); open(card+'/games/high.pas','w').write(s.replace('$2000,$3FFF','$E000,$FF00'))      # without the run-time: the same file as tools/pack_self.py makes
+        for f,e in(('step0','pgz'),('high','bin')):
+            n+=1; out,_=start(tool,f'/games/{f}\rn\r\r',card); subprocess.run([sys.executable,R+'/tools/pack_self.py',card+'/want.'+e,f'{card}/games/{f}.pas'],check=True,stdout=subprocess.DEVNULL); made=f'{card}/games/{f}.{e}'
+            ok=os.path.exists(made) and open(made,'rb').read()==open(card+'/want.'+e,'rb').read(); bad+=not ok
+            if not ok: print(f,'without the run-time:',out[-300:])
         open(card+'/games/wrong.pas','w').write('program Wrong;\nbegin\n  writeln(hallo)\nend.\n'); out,_=start(tool,'/games/nothing\r/games/wrong\rn\r\r',card); n+=1
         ok='It is not on the card' in out and 'Line 3: I do not know this word' in out and '  writeln(hallo)\n          ^\n' in out; bad+=not ok
         if not ok: print(out)

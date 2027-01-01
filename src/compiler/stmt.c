@@ -7,6 +7,9 @@ u16 exits;                              /* the jumps of exit, which wait for the
 u8 open_labels;
 
 static void tick(void) {                /* each loop: now and then, was RUN/STOP pressed? */
+#ifndef PARTS
+	if (bare) { return; }
+#endif
 	b2(0xc6, RT_TICK);
 	b2(0xd0, 3);
 	jsr(RT_POLL);

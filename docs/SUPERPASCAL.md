@@ -188,6 +188,8 @@ For a kernel and for quick loops. [programs/assembler.pas](../programs/assembler
 | `procedure tick; interrupt;` | saves everything and ends with `rti`. It is not called but put into a vector: `pokew($FFFE, word(@tick))`, which needs a machine without the kernel. No `*`, `/`, `mod`, reals or files in it, and no code that lies in other blocks |
 | `takeover(p)` | from now on the kernel is out of the way for good, and `p` is called when the program ends or fails. For programs that are the system themselves |
 | `exitcode`, `erroraddr` | the number of the last mistake, and where it was |
+| `assert(condition)` | if it does not hold, the program stops there: run-time error 227 |
+| `{$BARE}` `{$CODE $2000,$9FFF}` `{$DATA ...}` `{$STACK ...}` | a program without the run-time, for a kernel: [pascalos/COMPILER.md](../pascalos/COMPILER.md). Only with `pascalc` or `tools/pack_self.py` |
 
 - `Result<T, E>` with `case`: to come, as a record with a variant part
 

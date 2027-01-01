@@ -117,6 +117,10 @@ static u8 compiled(const char* text, u16 stop, u8 block, int mode) {
 	while (unit_texts_n) { free(unit_texts[--unit_texts_n]); }
 	return e;
 }
+static const u8 bare_bin[] = {
+#include "bare.h"
+};
+u8 piece_get(u16 at) { return at < sizeof(bare_bin) ? bare_bin[at] : 0; }
 static u8 notes[16384];
 u8 note_get(u16 at) { return notes[at]; }
 void note_put(u16 at, u8 b) { notes[at] = b; }
@@ -126,11 +130,15 @@ void src_back(void) {
 	more = program_more;
 }
 void code_put(u16 at, u8 b) {
+	at = (u16) (at - code_shift);
 	if (at < RT_CODE || at >= 0xc000) { stray++; }
 	else if (far_now && at >= 0xa000) { cpu.far[far_now * 8192 + (at & 0x1fff)] = b; }
 	else { PROGRAM(at) = b; }
 }
-u8 code_get(u16 at) { return far_now && at >= 0xa000 ? cpu.far[far_now * 8192 + (at & 0x1fff)] : PROGRAM(at); }
+u8 code_get(u16 at) {
+	at = (u16) (at - code_shift);
+	return far_now && at >= 0xa000 ? cpu.far[far_now * 8192 + (at & 0x1fff)] : PROGRAM(at);
+}
 
 /* ---- decimal to real, as Turbo Pascal does it: each step cut off after 40 bits ---- */
 typedef struct { int e; uint64_t m; } real;     /* m has 40 bits, the first one set;  e = 0: zero */
@@ -356,6 +364,7 @@ struct result {
 static u8 run_time[65536], code_made[65536], far_made[64 * 8192];
 static int run_time_n;
 
+typedef uint64_t u64;
 int pascal_load(const char* path) {
 	FILE* f = fopen(path, "rb");
 	if (!f) { return 0; }
@@ -378,6 +387,15 @@ int pascal(const char* text, const char* keys, char* out, int most, uint64_t cyc
 	r->mistake_in = mistake_in;
 	if (stray) { fprintf(stderr, "code was put where none belongs\n"); abort(); }
 	if (r->error) { return 0; }
+	if (bare) {                             /* it does not run here: pascal_alone() */
+		r->size = here - bare_base;
+		memcpy(code_made, &PROGRAM(RT_CODE), (size_t) r->size);
+		r->main = code_main;
+		r->run_error = -4;
+		r->far_low = FAR_TOP;
+		memset(far_made, 0, sizeof(far_made));
+		return 1;
+	}
 	r->size = here - RT_CODE;
 	memcpy(code_made, &PROGRAM(RT_CODE), (size_t) r->size);
 	r->main = code_main;
@@ -463,6 +481,25 @@ int pascal(const char* text, const char* keys, char* out, int most, uint64_t cyc
 		}
 	}
 	return 1;
+}
+/* A program without the run-time, in a machine that has nothing else: until it stops (halt), for so many cycles.  0: it took too long;  1: it stopped;  -1: it ran wild */
+int pascal_alone(u64 cycles, u8* memory) {
+	int h;
+	memset(&cpu, 0, sizeof(cpu));
+	memset(cpu.mem, 0xaa, sizeof(cpu.mem));
+	memcpy(cpu.mem + bare_base, code_made, (size_t) (here - bare_base));
+	for (h = 0; h != 3; h++) {
+		cpu.mem[0xfffa + 2 * h] = (u8) bare_vector[h];
+		cpu.mem[0xfffb + 2 * h] = (u8) (bare_vector[h] >> 8);
+	}
+	cpu.pc = bare_vector[1];
+	cpu.hook[bare_halt()] = 1;
+	h = sim_run(&cpu, cycles);
+	memcpy(memory, cpu.mem, sizeof(cpu.mem));
+	return h;
+}
+int pascal_place(const char* text, int place) {       /* the line of the program that the place belongs to */
+	return compiled(text, (u16) place, 0, 0) == 255 ? error_line : 0;
 }
 const uint8_t* pascal_memory(void) { return cpu.far; }
 void pascal_far(u8* to, int block) { memcpy(to, far_made + block * 8192, 8192); }

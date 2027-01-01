@@ -60,6 +60,10 @@ void b1(u8 a) {
 			return;
 		}
 #endif
+#ifndef PARTS
+	} else if (bare) {
+		if (here <= (u16) (bare_limit + 1)) { return; }
+#endif
 	} else if (here < data_top) { return; }
 	err(98);
 }
@@ -257,6 +261,7 @@ void jsr(u16 to) {                      /* (a run-time error is always in a call
 #endif
 		) { err(255); }
 #ifndef PARTS
+	to = rt(to);
 	tp_uses(to);
 #endif
 	in_p1.k = 0;
@@ -857,10 +862,16 @@ u16 jump_false(void) {
 	return jump(0x90);
 }
 
+u16 data_room(void) {
+#ifndef PARTS
+	if (bare) { return bare_room(); }
+#endif
+	return (u16) (data_top - here);
+}
 u16 room_for(u16 size) {
 	u16 at;
 	if (level == 1) {
-		if (data_top - here < size) { err(98); return data_top; }
+		if (data_room() < size) { err(98); return data_top; }
 		data_top -= size;
 		return data_top;
 	}

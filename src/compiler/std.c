@@ -502,7 +502,7 @@ ENTRY void standard(u8 which) {
 		return;
 	case P_READ: read_items(0); return;
 	case P_READLN: read_items(1); return;
-	case P_HALT: b3(0x4c, RT_HALT); return;
+	case P_HALT: b3(0x4c, rt(RT_HALT)); return;
 	case P_EXIT:
 		if (tok == T_LPAR) {            /* with what the function gives back */
 			if (!in_function) { err(204); return; }
@@ -582,9 +582,10 @@ ENTRY void standard(u8 which) {
 		need(T_LPAR, 4);
 		large_words_at(JOB_PUSH, 0);
 		return;
+	case P_ASSERT:
 	case P_TAKEOVER:
 		need(T_LPAR, 4);
-		do_job(JOB_TAKEOVER);
+		object_job(JOB_TAKEOVER, which, 0);
 		close();
 		return;
 	}

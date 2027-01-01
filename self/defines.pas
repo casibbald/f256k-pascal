@@ -2,7 +2,7 @@ unit Defines;
 (* defines.c: what stands in {$...}. *)
 {$B-,R-}
 interface
-uses Kinds, Outside, Scan;
+uses Kinds, Outside, Scan, Alone;
 
 procedure defines_begin;
 procedure directive;
@@ -18,7 +18,11 @@ const
   G_UNDEF = 5;
   G_INCLUDE = 6;
   G_IF = 7;
-  G_OTHER = 8;
+  G_BARE = 8;
+  G_CODE = 9;
+  G_DATA = 10;
+  G_STACK = 11;
+  G_OTHER = 12;
   MOST_DEFINED = 128;
   t_ifdef: array[0..5] of byte = (73, 70, 68, 69, 70, 0);
   t_ifndef: array[0..6] of byte = (73, 70, 78, 68, 69, 70, 0);
@@ -28,12 +32,16 @@ const
   t_undef: array[0..5] of byte = (85, 78, 68, 69, 70, 0);
   t_include: array[0..7] of byte = (73, 78, 67, 76, 85, 68, 69, 0);
   t_if: array[0..2] of byte = (73, 70, 0);
+  t_bare: array[0..4] of byte = (66, 65, 82, 69, 0);
+  t_code: array[0..4] of byte = (67, 79, 68, 69, 0);
+  t_data: array[0..4] of byte = (68, 65, 84, 65, 0);
+  t_stack: array[0..5] of byte = (83, 84, 65, 67, 75, 0);
   always: array[0..12] of byte = (4, 70 { F }, 50 { 2 }, 53 { 5 }, 54 { 6 }, 6, 70 { F }, 50 { 2 }, 53 { 5 }, 54 { 6
       }, 75 { K }, 50 { 2 }, 0);
 var
   defined_: array[0..127] of byte;
   inside: byte;
-  directives: array[0..7] of pbyte;
+  directives: array[0..11] of pbyte;
 
 
 (* {$I name}: its lines come behind this one *)
@@ -178,9 +186,31 @@ begin
   end;
 end;
 
+{ an address in the line: $E000 }
+function place: word;
+var
+  v: word;
+  c: byte;
+begin
+  v := 0;
+  if lin[at] <> ord('$') then begin
+    err(232);
+    exit(0);
+  end;
+  inc(at);
+  while true do begin
+    c := upper(lin[at]);
+    if (c >= ord('0')) and (c <= ord('9')) then v := v shl 4 or lo(c - ord('0'))
+    else if (c >= ord('A')) and (c <= ord('F')) then v := v shl 4 or lo(c - ord('A') + 10)
+    else exit(v);
+    inc(at);
+  end;
+end;
+
 procedure by_word;
 var
   w: byte;
+  first, last: word;
 begin
   w := which_directive;
   case w of
@@ -200,6 +230,16 @@ begin
     G_UNDEF: dropped := is_defined(1);
     G_INCLUDE: include;
     G_IF: err(200);
+    G_BARE, G_CODE, G_DATA, G_STACK: begin
+      first := 0;
+      last := 0;
+      if w <> G_BARE then begin
+        first := place;
+        while (lin[at] = 32) or (lin[at] = ord(',')) do inc(at);
+        last := place;
+      end;
+      if error = 0 then bare_word(w - G_BARE, first, last);
+    end;
   end;
 end;
 
@@ -263,4 +303,8 @@ begin
   directives[5] := @t_undef[0];
   directives[6] := @t_include[0];
   directives[7] := @t_if[0];
+  directives[8] := @t_bare[0];
+  directives[9] := @t_code[0];
+  directives[10] := @t_data[0];
+  directives[11] := @t_stack[0];
 end.

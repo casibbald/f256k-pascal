@@ -96,6 +96,10 @@
 230 Not with a thing in an array that can grow. Put it in a variable first.
 229 An operator has a sign like +, one or two parameters and a result.
 219 One cannot leave a try with a finally this way.
+231 This needs the run-time, and there is none here: $BARE.
+232 $BARE and its like stand before all else; their places lie apart.
+233 An interrupt's place is $FFFA, $FFFC or $FFFE, and only with $BARE.
+234 A program without the run-time is made with pascalc, not here.
 212 This else or endif has no ifdef before it.
 210 This unit is not on the card.
 211 The word interface or implementation belongs here.
@@ -116,6 +120,7 @@
 150 this method is abstract: only classes that descend from it have it.
 151 this object is not of that class.
 152 there is no more room in the large heap.
+227 what assert says there is not so.
 255 the memory is full. Does a procedure call itself for ever?
 0 something went wrong.
 --

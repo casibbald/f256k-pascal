@@ -2,7 +2,7 @@
 
 A small operating system for the Foenix F256K2, in our own Pascal, that follows early BSD. It takes the place of the kernel the K2 comes with, opens all 2 MB of its fast memory, and runs several programs at once.
 
-**Nothing of it is built yet.** These pages say what it is to be:
+**Nothing of the kernel is built yet**, but the compiler can make one now. These pages say what it is to be:
 
 | | |
 | --- | --- |
@@ -11,15 +11,15 @@ A small operating system for the Foenix F256K2, in our own Pascal, that follows 
 | [PRD.md](PRD.md) | what it must do, how it is built, in which steps, and what is open |
 | [DEVICES.md](DEVICES.md) | keyboard, mouse, card and the rest: where each driver comes from, and how much of it is assembly |
 | [BORROWED.md](BORROWED.md) | what may be taken from others, how it comes in, and how they are named |
-| [COMPILER.md](COMPILER.md) | what our Pascal has to learn first |
+| [COMPILER.md](COMPILER.md) | what our Pascal had to learn first, and how a program without the run-time is written |
 
 ## Where it stands
 
 | Step | | |
 | --- | --- | --- |
 | | Requirements and principles collected | done; what is open does not hold up the start |
-| 0 | The compiler: programs without the run-time | next |
-| 1 | Two programs take turns, by the clock | |
+| 0 | The compiler: programs without the run-time | done in the emulator; to be tried on a real K2 |
+| 1 | Two programs take turns, by the clock | next |
 | 2 | Memory, `fork`, pipes, signals, keyboard, mouse, timer | |
 | 3 | The card, reading | |
 | 4 | The calls of the old kernel, for Forge and its programs | |
@@ -35,7 +35,8 @@ pascalos/
   devices/       one unit for each device
   third_party/   what comes from others, each with its licence
   NOTICE         who they are; goes out with the finished kernel, too
+  steps/         what shows that a step is done: there is step 0
   tests/         small programs for each step, also for the real K2
 ```
 
-Only the pages exist. A folder comes with its first file.
+Only the pages and `steps/` exist. A folder comes with its first file.

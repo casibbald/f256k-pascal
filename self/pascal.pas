@@ -3,7 +3,7 @@ program Pascal;
   make build/pascalc.pgz }
 {$B-,R-}
 uses
-  Kinds, Outside, Scan, Names, Gen, Little, Rare, Tables, Arrays, Large, Words, Expr, Values, Terms, Logic, Typed,
+  Kinds, Outside, Scan, Names, Gen, Alone, Little, Rare, Tables, Arrays, Large, Words, Expr, Values, Terms, Logic, Typed,
   Wide, Whole, Headings, Calls, Own, Asm65, Classes, Func, Std, Stmt, Begins, Defines, Units, Decl;      { each only needs those before it, so no text waits for another one }
 
 const
@@ -79,6 +79,13 @@ begin
       write(': ');
       told(e);
       if mistake_in = 0 then shown(mistake_line, mistake_col);
+      continue
+    end;
+    if bare <> 0 then begin                     { from $C000 on the K2's own kernel is in the way, so it cannot start that }
+      if bare_base >= $c000 then out := copy(out, 1, pos('.', out)) + 'bin';
+      alone_out(out);
+      writeln(out, ': ', here - bare_base, ' bytes without the run-time, from ', bare_base, ' on.');
+      if file_wrong <> 0 then writeln('The card did not take it: is there room, and is the name right?');
       continue
     end;
     program_out(out);

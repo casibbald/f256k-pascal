@@ -332,7 +332,7 @@ ENTRY void assembly(void) {
 #define ZP_ROOM         256             /* with that stack */
 ENTRY void interrupt_begins_(void) {
 	u16 room, inner, to;
-	if (data_top - here < ZP_ROOM + 256) { err(98); return; }
+	if (data_room() < ZP_ROOM + 256) { err(98); return; }
 	data_top -= ZP_ROOM;                    /* (among the global variables) */
 	room = data_top;
 	b1(0x48);
@@ -369,6 +369,7 @@ ENTRY void interrupt_begins_(void) {
 ENTRY void takeover_(void) {
 	struct sym* s;
 	u16 v;
+	lacks();
 	if (tok != T_ID) { err(41); return; }
 	s = known();
 	if (!s) { return; }
@@ -389,4 +390,15 @@ ENTRY void takeover_(void) {
 	ax_const(0xfe80);
 	b3(0x8d, RT_P_EXIT + 3);
 	b3(0x8e, RT_P_EXIT + 4);
+}
+ENTRY void assert_(void) {              /* assert(condition): if it does not hold, the program stops here */
+	u16 no, yes;
+	condition();
+	if (error) { return; }
+	no = jump_false();
+	yes = jump(0);
+	land(no, here);
+	b2(0xa9, 227);
+	jsr(RT_RTERROR);
+	land(yes, here);
 }

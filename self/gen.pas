@@ -60,6 +60,7 @@ procedure pair(l: popnd; zp: byte);
 procedure variable_to(zp: byte; l: popnd);
 procedure store(l: popnd);
 function jump_false: word;
+function data_room: word;
 function room_for(size: word): word;
 procedure hidden(v: popnd; t: byte);
 
@@ -185,6 +186,8 @@ begin
       tight_over := 1;
       exit;
     end;
+  end else if bare <> 0 then begin
+    if here <= word(bare_limit + 1) then exit;
   end else if here < data_top then exit;
   err(98);
 end;
@@ -496,6 +499,7 @@ end;
 procedure jsr(to_: word);
 begin
   if (here = stop_at) and (far_now = stop_block) and (tp_away = 0) then err(255);
+  to_ := go_rt(to_);
   tp_uses(to_);
   in_p1.k := 0;
   b3($20, to_);
@@ -1223,12 +1227,18 @@ begin
   Result := jump($90);
 end;
 
+function data_room: word;
+begin
+  if bare <> 0 then exit(go_bare_room());
+  Result := data_top - here;
+end;
+
 function room_for(size: word): word;
 var
   at: word;
 begin
   if level = 1 then begin
-    if data_top - here < size then begin
+    if data_room < size then begin
       err(98);
       exit(data_top);
     end;

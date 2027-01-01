@@ -28,7 +28,7 @@ const
   FIXED = 15;
   K_INT = 1;
   K_ENUM = 4;
-  MOST_TYPES = 170;
+  MOST_TYPES = 200;
   POOL_BYTES = 8192;
   S_CONST = 1;
   S_PROP = 8;

@@ -160,6 +160,7 @@ static u8 type_spec(void) {
 		}
 		if (s->kind == S_WORD && word == W_CLASS) { 
 			job_sym = own;
+			lacks();
 			return do_job(JOB_CLASS_TYPE);
 		 }
 		break;
@@ -613,12 +614,24 @@ static void method_heading(u8 owner) {  /* in a record: its body comes later */
 	open_forwards++;
 }
 
+#ifndef PARTS
+static u8 is_failed(void) {             /* the name in hand: failed */
+	static const u8 letters_[] = { 'F', 'A', 'I', 'L', 'E', 'D' };
+	u8 i;
+	if (tname_len != 6) { return 0; }
+	for (i = 0; i != 6; i++) {
+		if (tname[i] != letters_[i]) { return 0; }
+	}
+	return 1;
+}
+#endif
 static void procedure(struct sym* outer, u8 is_function) {
 	struct sym* self;
 	struct sym* p;
 	struct sym* q;
 #ifndef PARTS
 	u16 start;
+	u8 vector = 0, fails;
 #endif
 	u16 mark, outer_locals = local_n, outer_exits = exits, outer_first = first_value, outer_last = last_value;
 	struct sym* outer_function = in_function;
@@ -631,6 +644,9 @@ static void procedure(struct sym* outer, u8 is_function) {
 		}
 	}
 	next();
+#ifndef PARTS
+	fails = bare && level == 1 && is_failed();
+#endif
 	own_heading = is_function == 2;
 	if (own_heading) {
 		if (own_begins()) { self = job_sym; } else { self = 0; }
@@ -713,6 +729,13 @@ static void procedure(struct sym* outer, u8 is_function) {
 		if (self->n || self->type || level != 2) { err(216); return; }
 		self->slot = SLOT_INTERRUPT;
 		next();
+#ifndef PARTS
+		if (bare && tok == T_INT) {     /* interrupt $FFFE: and there its address goes */
+			vector = (u8) ((u8) ((u8) tval - 0xf8) >> 1);
+			if ((u16) tval < 0xfffa || ((u8) tval & 1) || vector > 3) { err(233); return; }
+			next();
+		}
+#endif
 		need(T_SEMI, 1);
 	}
 	types_before = type_n;
@@ -737,6 +760,10 @@ static void procedure(struct sym* outer, u8 is_function) {
 			} else {
 				k = tp_new();
 				tp_cur = tp_last();
+			}
+			if (fails) {                    /* (the pieces in front of the program call it) */
+				if (self->n != 2 || self->type) { err(216); return; }
+				k = 1;
 			}
 			if (!k && !self->slot) { tp_away = 1; }
 		}
@@ -770,6 +797,11 @@ static void procedure(struct sym* outer, u8 is_function) {
 		block(self);
 		if (k) { go_near(); }
 #ifndef PARTS
+		if (fails) { bare_failed = self->val; }
+		if (vector) {
+			bare_vector[vector - 1] = self->val;
+			bare_vectors = 1;
+		}
 		if (level == 2 && tp_away) {
 			tp_away = 0;
 			if (!error) { here = start; }
@@ -870,7 +902,7 @@ static void block(struct sym* self) {
 	if (open_labels) { err(40); return; }
 	chain_here(exits);
 	if (!self) {
-		b3(0x4c, RT_HALT);
+		b3(0x4c, rt(RT_HALT));
 		if (large_used) { table_job_at(JOB_PROGRAM_ENDS, 0); }
 		return;
 	}
@@ -918,7 +950,14 @@ u8 compile(u16 first, u16 stop) {
 	do_statements_begin();
 	expr_begin();
 	scan_begin();
+#ifndef PARTS
+	bare_begin();
+#endif
 	next();
+#ifndef PARTS
+	bare_pieces();
+	if (error) { return error; }
+#endif
 	if (word == W_UNIT) {
 		do_unit_alone();
 		if (error) { return error; }
@@ -947,6 +986,9 @@ u8 compile(u16 first, u16 stop) {
 	if (word == W_USES) { do_uses(); }
 	block(0);
 	if (!error && tok != T_DOT) { err(10); }
+#ifndef PARTS
+	bare_ends();
+#endif
 	return error;
 }
 
@@ -963,6 +1005,11 @@ static u8 compile_tight(u16 first) {
 		if (tight == 1 && !far_over) { far_sizes_begin(); }
 		src_begin();
 		e = compile(first, 0);
+		if (bare) {
+			if (e) { return e; }
+			if (bare_done()) { return 0; }
+			continue;
+		}
 		if (!e && !far_over && !far_mode && unit_n && (u16) (data_top - here) <= 1024) { e = 98; }
 		if (!e && !far_over && far_mode && !(far_mode & 16) && (u16) (data_top - here) < 12288) { e = 98; }      /* rather more room for the stack */
 		if (e) {
@@ -984,7 +1031,8 @@ ENTRY u8 compile_all(u16 first, u16 stop, u8 block_, u8 mode) {
 	u8 e;
 #ifndef PARTS
 	tight = 0;
-	if (tight_wanted) {
+	if (mode == 255) { bare = 0; }
+	if (tight_wanted || bare) {
 		if (mode == 255) { return compile_tight(first); }
 		tight = TIGHT_AGAIN;
 	}
@@ -999,6 +1047,9 @@ ENTRY u8 compile_all(u16 first, u16 stop, u8 block_, u8 mode) {
 	for (;;) {
 		src_begin();
 		e = compile(first, stop);
+#ifndef PARTS
+		if (bare && (!e || e == 98)) { return compile_tight(first); }
+#endif
 		if (!unit_n || (e && e != 98)) { return e; }
 		if (!e) {
 			if (far_mode || (u16) (data_top - here) > 1024) { return 0; }

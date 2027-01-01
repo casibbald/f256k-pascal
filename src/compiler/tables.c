@@ -186,11 +186,14 @@ static void hand_over(void) {            /* it was put there just now: not that 
 	u8 n = in_ax();
 	u16 to = n == 1 ? RT_PUSH1 : RT_PUSH2;
 	if (!n || error) { return; }
+	to = rt(to);
 	if (code_get((u16) (here - 3)) != 0x20 || code_get((u16) (here - 2)) != (u8) to || code_get((u16) (here - 1)) != (u8) (to >> 8)) {
 		if (!far_over) { err(99); }     /* (when the block was full just now, this code is for nobody) */
 		return;
 	}
 	here -= 3;
+	rt_not(n == 1 ? RT_PUSH1 : RT_PUSH2);
+	rt_not(n == 1 ? RT_PUSH1 : RT_PUSH2);   /* (looking for it was no call, too) */
 }
 static void en_all(u16 locals) {
 	if (en_hand) { jsr(en_hand == 1 ? RT_PUSH1 : RT_PUSH2); }
@@ -250,14 +253,14 @@ static void lg_left(struct sym* self, u8 k) {   /* k: K_STRING: it gives one of 
 		b1(0x60);
 		if (!error) {
 			code_put(en_at, 0x20);
-			patch((u16) (en_at + 1), RT_ENTERZ);
+			patch((u16) (en_at + 1), rt(RT_ENTERZ));
 			code_put((u16) (en_at + 3), 0x80);
 			code_put((u16) (en_at + 4), 0);
 		}
 		return;
 	} else {
 		ldy(p);
-		b3(0x4c, k ? RT_LEAVE2 : RT_LEAVEP);
+		b3(0x4c, rt(k ? RT_LEAVE2 : RT_LEAVEP));
 	}
 	at = (u16) (en_at + en_n);
 	if (en_n == 8) {

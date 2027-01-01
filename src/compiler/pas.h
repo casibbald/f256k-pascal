@@ -198,6 +198,20 @@ void src_back(void);                            /* again those of the program, b
 void code_put(u16 at, u8 b);
 u8 code_get(u16 at);
 #ifndef PARTS
+/* programs without the run-time: alone.c */
+u16 rt(u16 to);
+void rt_not(u16 to);
+void lacks(void);
+void bare_word(u8 which, u16 from, u16 to);
+void bare_begin(void);
+void bare_pieces(void);
+void bare_ends(void);
+u16 bare_halt(void);
+u8 bare_done(void);
+u16 bare_room(void);
+extern u8 bare, bare_vectors;
+extern u16 bare_base, bare_limit, bare_failed, bare_vector[], code_shift;
+u8 piece_get(u16 at);                   /* what tools/make_bare.py made: alone.c */
 u8 note_get(u16 at);                    /* 16 KB for what is remembered from one time to the next, when a program is made tight: gen.c */
 void note_put(u16 at, u8 b);
 #endif

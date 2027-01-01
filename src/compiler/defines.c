@@ -1,5 +1,6 @@
 /* defines.c: what stands in {$...}. */
 #include "scan.h"
+#include "gen.h"
 
 static void include(void) {             /* {$I name}: its lines come behind this one */
 	u8 n = 0;
@@ -26,8 +27,8 @@ static void include(void) {             /* {$I name}: its lines come behind this
 #define MOST_DEFINED    128
 static char defined_[MOST_DEFINED];
 static u8 inside;                       /* so many {$IFDEF} are open around this place */
-static const char* const directives[] = { "IFDEF", "IFNDEF", "ELSE", "ENDIF", "DEFINE", "UNDEF", "INCLUDE", "IF" };
-enum { G_IFDEF, G_IFNDEF, G_ELSE, G_ENDIF, G_DEFINE, G_UNDEF, G_INCLUDE, G_IF, G_OTHER };
+static const char* const directives[] = { "IFDEF", "IFNDEF", "ELSE", "ENDIF", "DEFINE", "UNDEF", "INCLUDE", "IF", "BARE", "CODE", "DATA", "STACK" };
+enum { G_IFDEF, G_IFNDEF, G_ELSE, G_ENDIF, G_DEFINE, G_UNDEF, G_INCLUDE, G_IF, G_BARE, G_CODE, G_DATA, G_STACK, G_OTHER };
 
 static u8 begins(const char* w, u8 from) {      /* does this word stand in the line there? */
 	u8 i = 0;
@@ -105,8 +106,28 @@ static void skip(u8 may_else) {
 		}
 	}
 }
+#ifndef PARTS
+static u16 place(void) {                /* an address in the line: $E000 */
+	u16 v = 0;
+	char c;
+	if (lin[at] != '$') { err(232); return 0; }
+	at++;
+	for (;;) {
+		c = upper(lin[at]);
+		if (c >= '0' && c <= '9') {
+			v = (u16) (v << 4 | (u8) (c - '0'));
+		} else if (c >= 'A' && c <= 'F') {
+			v = (u16) (v << 4 | (u8) (c - 'A' + 10));
+		} else { return v; }
+		at++;
+	}
+}
+#endif
 static void by_word(void) {
 	u8 w = which_directive();
+#ifndef PARTS
+	u16 first, last;
+#endif
 	switch (w) {
 	case G_IFDEF:
 	case G_IFNDEF:
@@ -122,6 +143,23 @@ static void by_word(void) {
 	case G_UNDEF: is_defined(1); break;
 	case G_INCLUDE: include(); break;
 	case G_IF: err(200); break;
+	case G_BARE:
+	case G_CODE:
+	case G_DATA:
+	case G_STACK:
+#ifdef PARTS
+		err(234);
+#else
+		first = 0;
+		last = 0;
+		if (w != G_BARE) {
+			first = place();
+			while (lin[at] == ' ' || lin[at] == ',') { at++; }
+			last = place();
+		}
+		if (!error) { bare_word((u8) (w - G_BARE), first, last); }
+#endif
+		break;
 	}
 }
 static const u8 always[] = { 4, 'F', '2', '5', '6', 6, 'F', '2', '5', '6', 'K', '2', 0 };

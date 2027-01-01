@@ -7,8 +7,8 @@ IN_TIME  = perl -e 'alarm 120; exec @ARGV'
 K2C      = $(IN_TIME) $(OSCAR64) -tm=f256k -n -Os -i=src/k2 -i=build
 CARD    := build/card/Applications/Programming/Pascal
 WARN    := -std=gnu99 -Wall -Wextra -Werror
-CORE    := $(addprefix src/compiler/,scan.c names.c gen.c expr.c decl.c stmt.c std.c func.c unit.c rare.c logic.c calls.c value.c wide.c whole.c defines.c typed.c asm.c class.c own.c large.c tables.c words.c arrays.c little.c terms.c begin.c headings.c)
-HEADERS := $(wildcard src/compiler/*.h) tests/sim65.h build/run.h build/words.h
+CORE    := $(addprefix src/compiler/,scan.c names.c gen.c expr.c decl.c stmt.c std.c func.c unit.c rare.c logic.c calls.c value.c wide.c whole.c defines.c typed.c asm.c class.c own.c large.c tables.c words.c arrays.c little.c terms.c begin.c headings.c alone.c)
+HEADERS := $(wildcard src/compiler/*.h) tests/sim65.h build/run.h build/words.h build/bare.h
 RUN     := $(addprefix src/run/,core.s k2.s files.s text.s objects.s real.s far.s farfiles.s consts.s gfx.s long.s heap.s)
 CARDED  := $(wildcard programs/*.pas programs/*.inc programs/*.bin programs/*/*.pas units/*.pas units/*/*.pas)
 HOST    := tests/host.c tests/sim65.c $(CORE)
@@ -39,6 +39,13 @@ build/run.h: $(RUN) tools/asm65.py | .venv
 	@mkdir -p build
 	$(PYTHON) tools/asm65.py -o build/run.bin -H $@ $(RUN)
 
+# the pieces of it for programs that do without, and the table that the compiler in Pascal reads: the words, and from 2304 on the pieces
+build/bare.h: $(RUN) src/run/bare.s src/compiler/alone.c tools/make_bare.py tools/asm65.py | .venv
+	@mkdir -p build
+	$(PYTHON) tools/make_bare.py build/bare.bin $@
+build/tables.bin: build/words.bin build/bare.h
+	(cat build/words.bin; head -c 2304 /dev/zero) | head -c 2304 > $@; cat build/bare.bin >> $@
+
 build/pascal: $(HOST) $(HEADERS)
 	$(HOSTCC) $(WARN) -g -O1 -fsanitize=address,undefined -Isrc/compiler -Ibuild -o $@ $(HOST)
 build/pascal.so: $(HOST) $(HEADERS)
@@ -66,7 +73,7 @@ build/pascal.k2: build/compiler.pgz build/run.h build/words.bin src/k2/session.s
 programs/catch.bin: programs/catch.txt tools/make_sprites.py
 	$(PYTHON) tools/make_sprites.py $< $@
 # the compiler in its own language, as a program for the K2
-build/pascalc.pgz: build/pascal.so build/words.bin $(wildcard self/*.pas) src/k2/messages.txt tools/pack_self.py tools/pack.py
+build/pascalc.pgz: build/pascal.so build/tables.bin $(wildcard self/*.pas) src/k2/messages.txt tools/pack_self.py tools/pack.py
 	$(PYTHON) tools/pack_self.py $@
 # the shell, with Git
 build/psh.pgz: build/pascal.so $(wildcard shell/*.pas) $(wildcard units/*.pas) tools/pack_self.py
@@ -75,7 +82,8 @@ build/psh.pgz: build/pascal.so $(wildcard shell/*.pas) $(wildcard units/*.pas) t
 SELFCARD := build/selfcard/Projects/Pascal
 build/selfcard: build/pascalc.pgz
 	rm -rf $@; mkdir -p $(SELFCARD)
-	cp self/*.pas src/run/*.s build/words.bin $(SELFCARD)/
+	cp self/*.pas $(RUN) $(SELFCARD)/
+	cp build/tables.bin $(SELFCARD)/words.bin
 	printf '%s.s\n' $(basename $(notdir $(RUN))) > $(SELFCARD)/run.lst
 	ls self | grep -v 'assembler\|places\|compare' > $(SELFCARD)/units.lst
 	printf 'run run.bin\n52 words.bin\n8 sentences.bin\n' > $(SELFCARD)/pascal.with
@@ -89,7 +97,10 @@ build/card.done: build/pascal.pgz build/pascal.k2 build/pascalc.pgz build/psh.pg
 	touch $@
 build/start.pgz: tests/start.c | $(OSCAR64)
 	$(K2C) -i=$(F256LIB) -o=$@ $<
-build/card.img: build/pascal.pgz build/pascalc.pgz build/psh.pgz build/start.pgz tests/card.py $(CARDED)
+# PascalOS, step by step
+build/%.pgz: pascalos/steps/%.pas build/pascal.so tools/pack_self.py
+	$(PYTHON) tools/pack_self.py $@ $<
+build/card.img: build/step0.pgz build/taken.pgz build/pascal.pgz build/pascalc.pgz build/psh.pgz build/start.pgz tests/card.py $(CARDED)
 	$(PYTHON) tests/card.py build/pascal.pgz $@
 
 test: build/pascal build/pascal.so build/pascal.k2 build/compiler.pgz build/words.bin build/pascalc.pgz
@@ -102,6 +113,7 @@ test: build/pascal build/pascal.so build/pascal.k2 build/compiler.pgz build/word
 	$(PYTHON) tests/test_units.py
 	$(PYTHON) tests/test_newer.py
 	$(PYTHON) tests/test_asm.py
+	$(PYTHON) tests/test_bare.py
 	$(PYTHON) tests/test_texts.py
 	$(PYTHON) tests/test_growing.py
 	$(PYTHON) tests/test_unicode.py

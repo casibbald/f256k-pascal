@@ -89,7 +89,20 @@ One tree with `/`. Beside what Forge has on the card there are
 | `/etc` | `rc` is done at the start; `profile` by the shell |
 | `/tmp` | emptied at the start |
 
-The card stays FAT32, so that a Mac reads it. BSD's own file system would bring rights, links and a better order on the disk, but no other computer in the house could read it.
+### Which file system
+
+**DiscoBSD uses the one of 2.11BSD**, the old Unix file system from before the Berkeley Fast File System:
+
+| | |
+| --- | --- |
+| On the card | partitions of their own: type `b7` for files, `b8` for what is put aside (swap). Its example has 200 MB, 2 MB and 200 MB |
+| A block | 1 KB |
+| A file | an i-node of 64 bytes: owner, rights, times, links, four direct blocks and three indirect ones |
+| A folder | names of up to 63 letters, each with the number of its i-node |
+| What is free | a list of blocks, 200 at a time, one leading to the next. After a sudden end `fsck` has to look through everything |
+| Its size in the kernel | 5,400 lines of C, with what goes before it (`ufs_*.c`, `vfs_*.c`) |
+
+A Mac or a PC does not read it. So **our card stays FAT32**, and rights and links are not kept. The calls do not show which one it is, so a second partition in BSD's way can come later, for those who want the real thing.
 
 Drivers stand in two tables in the kernel, as in BSD: devices that give and take single characters, and those with blocks. Each has `open`, `close`, `read`, `write`, `ioctl`, the second kind `strategy` in place of read and write.
 

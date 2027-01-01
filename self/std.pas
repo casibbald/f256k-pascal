@@ -2,7 +2,7 @@ unit Std;
 { std.c: the built-in procedures. }
 {$B-,R-}
 interface
-uses Kinds, Scan, Names, Gen, Little, Arrays, Large, Words, Expr, Logic, Wide, Classes;
+uses Kinds, Scan, Names, Gen, Alone, Little, Arrays, Large, Words, Expr, Logic, Wide, Classes;
 
 procedure text_with_values;
 procedure standard(which: byte);
@@ -99,8 +99,9 @@ const
   P_TAKEOVER = 61;
   P_SETLENGTH = 62;
   P_PUSH = 63;
-  P_FUNCTIONS = 64;
-  P_NOTYET = 117;
+  P_ASSERT = 64;
+  P_FUNCTIONS = 65;
+  P_NOTYET = 118;
   RT_DISPOSE = $b07;
   RT_FASSIGN = $ebb;
   RT_FBLREAD = $1094;
@@ -869,7 +870,7 @@ begin
       exit;
     end;
     P_HALT: begin
-      b3($4c, RT_HALT);
+      b3($4c, rt(RT_HALT));
       exit;
     end;
     P_EXIT: begin
@@ -986,9 +987,9 @@ begin
       dropped := large_words_at(JOB_PUSH, 0);
       exit;
     end;
-    P_TAKEOVER: begin
+    P_ASSERT, P_TAKEOVER: begin
       need(T_LPAR, 4);
-      dropped := object_job(JOB_TAKEOVER, 0, 0);
+      dropped := object_job(JOB_TAKEOVER, which, 0);
       close_;
       exit;
     end;

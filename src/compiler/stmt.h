@@ -13,5 +13,6 @@ void statements_begin(void);
 void text_with_values(void);
 void assembly(void);                    /* these three: asm.c */
 void takeover_(void);
+void assert_(void);
 void interrupt_begins_(void);
 #endif

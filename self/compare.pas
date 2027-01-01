@@ -3,7 +3,7 @@ program Compare;
   When the first line it is given is "tight", it takes more time for smaller code }
 {$B-,R-}
 uses
-  Kinds, Outside, Scan, Names, Gen, Little, Rare, Tables, Arrays, Large, Words, Expr, Values, Terms, Logic, Typed,
+  Kinds, Outside, Scan, Names, Gen, Alone, Little, Rare, Tables, Arrays, Large, Words, Expr, Values, Terms, Logic, Typed,
   Wide, Whole, Headings, Calls, Own, Asm65, Classes, Func, Std, Stmt, Begins, Defines, Units, Decl;      { each only needs those before it, so no text waits for another one }
 var
   e: byte;
@@ -23,9 +23,9 @@ begin
   file_name('out.bin');
   file_new;
   file_put(e); putw(error_line); putw(mistake_line); file_put(mistake_col); putw(mistake_in);
-  putw(code_main); putw(here); putw(data_top); file_put(far_mode); file_put(far_low); file_put(far_pic);
+  putw(code_main); putw(here - code_shift); putw(data_top); file_put(far_mode); file_put(far_low); file_put(far_pic);
   if e = 0 then begin
-    a := RT_CODE;
+    a := RT_CODE + code_shift;
     while a <> here do begin file_put(code_get(a)); a := a + 1 end
   end;
   file_done;

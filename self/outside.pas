@@ -19,6 +19,7 @@ procedure src_begin;
 procedure code_put(at: word; b: byte);
 function code_get(at: word): byte;
 function text_to_real(letters: pbyte; r: pbyte): byte;
+function piece_get(at: word): byte;              { the pieces of the run-time for programs without it: behind the words }
 function note_get(at: word): byte;               { what is remembered from one time to the next: gen.c }
 procedure note_put(at: word; b: byte);
 function block_get(block: byte; at: word): byte;
@@ -28,6 +29,7 @@ procedure file_new;                             { a file with that name, to be w
 procedure file_put(b: byte);
 procedure file_done;
 function loaded(const name: string): byte;       { the program's text;  0: it is not there }
+procedure alone_out(const name: string);        { the same for a program without the run-time;  name ends with .pgz, or .bin for the plain bytes }
 procedure program_out(const name: string);      { what was compiled and all that it needs, as the K2's own loader wants it }
 
 var
@@ -111,6 +113,8 @@ function far_get(a: word): byte;
 begin far_get := block_get(store_at[hi(a) shr 5], a) end;
 procedure far_put(a: word; b: byte);
 begin block_put(store_at[hi(a) shr 5], a, b) end;
+function piece_get(at: word): byte;
+begin piece_get := far_get(18688 + at) end;
 function note_get(at: word): byte;
 begin note_get := block_get(9 + byte(at shr 13), at) end;
 procedure note_put(at: word; b: byte);
@@ -336,9 +340,9 @@ begin
   end else block_for := near_out[hi(at) shr 5 - 1]
 end;
 procedure code_put(at: word; b: byte);
-begin block_put(block_for(at), at, b) end;
+begin at := at - code_shift; block_put(block_for(at), at, b) end;
 function code_get(at: word): byte;
-begin code_get := block_get(block_for(at), at) end;
+begin at := at - code_shift; code_get := block_get(block_for(at), at) end;
 
 function text_to_real(letters: pbyte; r: pbyte): byte;
 var s: string; v: real; i, code: integer; from: pbyte;
@@ -478,6 +482,33 @@ begin
   other_open;
   while long <> 0 do begin file_put(other_byte); dec(long) end;
   other_close
+end;
+{ one that has no run-time: its bytes, the vectors, and where it begins.  tools/pack_self.py does the same }
+procedure alone_out(const name: string);
+var a: word; i: byte;
+begin
+  file_name(name);
+  file_new;
+  file_wrong := failed;
+  if failed <> 0 then exit;
+  if pos('.bin', name) = 0 then begin
+    file_put(ord('Z'));
+    three(bare_base, 0);
+    three(here - bare_base, 0)
+  end;
+  a := bare_base;
+  while a <> here do begin file_put(code_get(a)); inc(a) end;
+  if pos('.bin', name) = 0 then begin
+    if bare_vectors <> 0 then begin
+      three($fffa, 0);
+      three(6, 0);
+      for i := 0 to 2 do begin file_put(lo(bare_vector[i])); file_put(hi(bare_vector[i])) end
+    end;
+    three(bare_base, 0);
+    three(0, 0)
+  end;
+  file_done;
+  file_wrong := file_wrong or failed
 end;
 procedure program_out(const name: string);
 var

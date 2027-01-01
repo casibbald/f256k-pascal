@@ -198,7 +198,7 @@ The PRD has a thousandth of a second as the point where we stop and think again.
 3. **Failure** gets requirements of its own: W1, W2, W3, W4, G6.
 4. **The run-time is shared** by all programs (L2).
 5. **Times** to reach (section 5).
-6. `INTERVENTIONS.md` begins with step 0 (P13).
+6. `INTERVENTIONS.md` begins with the first thing that had to be done by hand (P13). In step 0 there was none.
 
 They are R12 to R17 there. R18, and changes in R3, R4 and R8, come from following BSD.
 
@@ -215,4 +215,4 @@ They are R12 to R17 there. R18, and changes in R3, R4 and R8, come from followin
 | Q7 | What becomes of the PascalOS repository | it stays as the archive of the older design, with a line that points here |
 | Q8 | May the clock end a turn, as in BSD? The older papers were against it | yes, if step 1 shows that it works well |
 
-Nothing here stands in the way of step 0. Q8 is answered by step 1, the others can wait until step 2.
+Nothing here stands in the way of step 1. Q8 is answered by step 1, the others can wait until step 2.

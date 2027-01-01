@@ -45,7 +45,7 @@ const
   O_FAR = 13;
   P_BREAK = 57;
   P_CONTINUE = 58;
-  P_LENGTH = 77;
+  P_LENGTH = 78;
   RT_ADDHW = $7af;
   RT_COUNT = $95a;
   RT_DEC1 = $98e;
@@ -134,6 +134,7 @@ var
 { each loop: now and then, was RUN/STOP pressed? }
 procedure tick;
 begin
+  if bare <> 0 then exit;
   b2($c6, RT_TICK);
   b2($d0, 3);
   jsr(RT_POLL);

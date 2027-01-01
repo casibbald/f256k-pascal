@@ -123,6 +123,7 @@ type
   fsym_b = function(a: byte): psym;
   f_opnd = procedure(a: popnd);
   fb_b_b = function(a: byte; b: byte): byte;
+  fw_ = function: word;
   f_b_opnd = procedure(a: byte; b: popnd);
   f_sym = procedure(a: psym);
   f_ = procedure;
@@ -138,6 +139,7 @@ type
   f_opnd_b = procedure(a: popnd; b: byte);
   f_heading = procedure(a: pheading);
   fw_b_b = function(a: byte; b: byte): word;
+  fw_w = function(a: word): word;
   fw_b = function(a: byte): word;
 const   { of the run-time: outside.pas needs them }
   RT_CODE = $2000;
@@ -197,6 +199,13 @@ var
   near_here: word;
   stop_block: byte;
   text_high: byte;
+  bare: byte;
+  bare_vectors: byte;
+  bare_base: word;
+  bare_limit: word;
+  bare_failed: word;
+  bare_vector: array[0..2] of word;
+  code_shift: word;
   job_sym: psym;
   class_waits: byte;
   job_l: popnd;
@@ -213,7 +222,7 @@ var
   opt_io: byte;
   opt_short: byte;
   deep: byte;
-  types: array[0..169] of typ;
+  types: array[0..199] of typ;
   type_n: byte;
   level: byte;
   names_first: word;
@@ -286,6 +295,7 @@ var
   go_a_variable: fsym_b;
   go_again: f_opnd;
   go_array_job_at: fb_b_b;
+  go_bare_room: fw_;
   go_binary: f_b_opnd;
   go_by_order: f_b;
   go_call: f_sym;
@@ -330,6 +340,7 @@ var
   go_place_of: fw_b_b;
   go_plain: fb_b;
   go_property: f_sym;
+  go_rt: fw_w;
   go_same_heading: fb_b_b;
   go_set_of: f_;
   go_statement: f_;

@@ -3,7 +3,7 @@ unit Tables;
   Every procedure's variables of this kind, and records and arrays with such in them, are noted here, and at its end a table of them is made: what its beginning empties and its end lets go. }
 {$B-,R-}
 interface
-uses Kinds, Outside, Scan, Names, Gen;
+uses Kinds, Outside, Scan, Names, Gen, Alone;
 
 function table_job_at(job: byte; x: byte): byte;
 procedure absolute_(t: byte);
@@ -326,12 +326,13 @@ procedure hand_over;
 var
   n: byte;
   to_: word;
-  v1_: integer;
+  v1_, v2_, v3_: integer;
 begin
   n := in_ax;
   if n = 1 then v1_ := RT_PUSH1 else v1_ := RT_PUSH2;
   to_ := v1_;
   if (n = 0) or (error <> 0) then exit;
+  to_ := rt(to_);
   if (code_get(here - 3) <> $20) or (code_get(here - 2) <> lo(to_)) or (code_get(here - 1) <> lo(to_ shr 8)) then begin
     if far_over = 0 then begin
       err(99);  { (when the block was full just now, this code is for nobody) }
@@ -339,6 +340,10 @@ begin
     exit;
   end;
   dec(here, 3);
+  if n = 1 then v2_ := RT_PUSH1 else v2_ := RT_PUSH2;
+  rt_not(v2_);
+  if n = 1 then v3_ := RT_PUSH1 else v3_ := RT_PUSH2;  { (looking for it was no call, too) }
+  rt_not(v3_);
 end;
 
 procedure en_all(locals: word);
@@ -424,7 +429,7 @@ begin
     b1($60);
     if error = 0 then begin
       code_put(en_at, $20);
-      patch(en_at + 1, RT_ENTERZ);
+      patch(en_at + 1, rt(RT_ENTERZ));
       code_put(en_at + 3, $80);
       code_put(en_at + 4, 0);
     end;
@@ -432,7 +437,7 @@ begin
   end else begin
     ldy(p);
     if k <> 0 then v2_ := RT_LEAVE2 else v2_ := RT_LEAVEP;
-    b3($4c, v2_);
+    b3($4c, rt(v2_));
   end;
   at := en_at + en_n;
   if en_n = 8 then patch(at - 2, locals)

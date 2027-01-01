@@ -2,8 +2,8 @@ unit Decl;
 { decl.c: constants, types, variables, procedures, and the program as a whole. }
 {$B-,R-}
 interface
-uses Kinds, Outside, Scan, Names, Gen, Little, Tables, Expr, Values, Terms, Logic, Typed, Calls, Own, Classes, Stmt,
-    Begins, Units;
+uses Kinds, Outside, Scan, Names, Gen, Alone, Little, Tables, Expr, Values, Terms, Logic, Typed, Calls, Own, Classes,
+    Stmt, Begins, Units;
 
 function class_fields(owner: byte; at: word): word;
 procedure declare_here;
@@ -120,6 +120,7 @@ const
   W_PROPERTY = 16;
   W_PRIVATE = 17;
   W_PUBLIC = 19;
+  letters_: array[0..5] of byte = (70 { F }, 65 { A }, 73 { I }, 76 { L }, 69 { E }, 68 { D });
 var
   pending: byte;
   naming: psym;
@@ -307,6 +308,7 @@ begin
       end;
       if (s^.kind = S_WORD) and (word_is = W_CLASS) then begin
         job_sym := own;
+        lacks;
         exit(object_job(JOB_CLASS_TYPE, 0, 0));
       end;
     end;
@@ -863,12 +865,27 @@ begin
   inc(open_forwards);
 end;
 
+{ the name in hand: failed }
+function is_failed: byte;
+var
+  i: byte;
+begin
+  if tname_len <> 6 then exit(0);
+  i := 0;
+  while i <> 6 do begin
+    if tname[i] <> letters_[i] then exit(0);
+    inc(i);
+  end;
+  Result := 1;
+end;
+
 procedure procedure_(outer: psym; is_function: byte);
 var
   self_, p, q, outer_function, outer_method: psym;
   start, mark_, outer_locals, outer_exits, outer_first, outer_last: word;
-  types_before, n, outer_labels, outer_forwards, keep, k, owner, outer_self, outer_lev: byte;
+  vector, fails, types_before, n, outer_labels, outer_forwards, keep, k, owner, outer_self, outer_lev: byte;
 begin
+  vector := 0;
   outer_locals := local_n;
   outer_exits := exits;
   outer_first := first_value;
@@ -883,6 +900,7 @@ begin
   if outer <> nil then if outer^.flag and F_PLACED = 0 then stub(outer);  { its own body comes later: until then a
       jump stands for it }
   next;
+  fails := ord((bare <> 0) and (level = 1) and (is_failed <> 0));
   own_heading := ord(is_function = 2);
   if own_heading <> 0 then begin
     if own_begins <> 0 then self_ := job_sym
@@ -984,6 +1002,14 @@ begin
     end;
     self_^.slot := SLOT_INTERRUPT;
     next;
+    if (bare <> 0) and (tok = T_INT) then begin  { interrupt $FFFE: and there its address goes }
+      vector := lo(lo(tval) - $f8) shr 1;
+      if (word(tval) < 65530) or (lo(tval) and 1 <> 0) or (vector > 3) then begin
+        err(233);
+        exit;
+      end;
+      next;
+    end;
     need(T_SEMI, 1);
   end;
   types_before := type_n;
@@ -1006,6 +1032,13 @@ begin
       end else begin
         k := tp_new;
         tp_cur := tp_last;
+      end;
+      if fails <> 0 then begin  { (the pieces in front of the program call it) }
+        if (self_^.n <> 2) or (self_^.typ <> 0) then begin
+          err(216);
+          exit;
+        end;
+        k := 1;
       end;
       if (k = 0) and (self_^.slot = 0) then tp_away := 1;
     end;
@@ -1036,6 +1069,11 @@ begin
     if k <> 0 then k := go_far(self_);
     block(self_);
     if k <> 0 then go_near();
+    if fails <> 0 then bare_failed := self_^.val_;
+    if vector <> 0 then begin
+      bare_vector[vector - 1] := self_^.val_;
+      bare_vectors := 1;
+    end;
     if (level = 2) and (tp_away <> 0) then begin
       tp_away := 0;
       if error = 0 then here := start;
@@ -1162,7 +1200,7 @@ begin
   end;
   chain_here(exits);
   if self_ = nil then begin
-    b3($4c, RT_HALT);
+    b3($4c, rt(RT_HALT));
     if large_used <> 0 then dropped := table_job_at(JOB_PROGRAM_ENDS, 0);
     exit;
   end;
@@ -1211,7 +1249,10 @@ begin
   statements_begin;
   expr_begin;
   scan_begin;
+  bare_begin;
   next;
+  bare_pieces;
+  if error <> 0 then exit(error);
   if word_is = W_UNIT then begin
     unit_alone;
     if error <> 0 then exit(error);
@@ -1240,6 +1281,7 @@ begin
   if word_is = W_USES then uses_;
   block(nil);
   if (error = 0) and (tok <> T_DOT) then err(10);
+  bare_ends;
   Result := error;
 end;
 
@@ -1260,6 +1302,11 @@ begin
     if (tight = 1) and (far_over = 0) then far_sizes_begin;
     src_begin;
     e := compile(first, 0);
+    if bare <> 0 then begin
+      if e <> 0 then exit(e);
+      if bare_done <> 0 then exit(0);
+      continue;
+    end;
     if (e = 0) and (far_over = 0) and (far_mode = 0) and (unit_n <> 0) and (word(data_top - here) <= 1024) then e := 98;
     if (e = 0) and (far_over = 0) and (far_mode <> 0) and (far_mode and 16 = 0) and (word(data_top
         - here) < 12288) then begin
@@ -1283,7 +1330,8 @@ var
   e: byte;
 begin
   tight := 0;
-  if tight_wanted <> 0 then begin
+  if mode = 255 then bare := 0;
+  if (tight_wanted <> 0) or (bare <> 0) then begin
     if mode = 255 then exit(compile_tight(first));
     tight := TIGHT_AGAIN;
   end;
@@ -1297,6 +1345,7 @@ begin
   while true do begin
     src_begin;
     e := compile(first, stop);
+    if (bare <> 0) and ((e = 0) or (e = 98)) then exit(compile_tight(first));
     if (unit_n = 0) or (e <> 0) and (e <> 98) then exit(e);
     if e = 0 then begin
       if (far_mode <> 0) or (word(data_top - here) > 1024) then exit(0);

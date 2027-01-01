@@ -18,7 +18,7 @@ const
   O_CONST = 0;
   O_ADR = 3;
   O_STK = 7;
-  P_PI = 95;
+  P_PI = 96;
   RT_MUL = $5eb;
   RT_R = $28;
   RT_SETADD = $1793;

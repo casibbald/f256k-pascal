@@ -3,11 +3,12 @@ unit Asm65;
   without the K2's kernel. }
 {$B-,R-}
 interface
-uses Kinds, Outside, Scan, Names, Gen, Expr;
+uses Kinds, Outside, Scan, Names, Gen, Alone, Expr;
 
 procedure assembly;
 procedure interrupt_begins_;
 procedure takeover_;
+procedure assert_;
 
 implementation
 
@@ -32,6 +33,7 @@ const
   RT_HEAP = $52;
   RT_P_EXIT = $c71;
   RT_P_POLL = $d95;
+  RT_RTERROR = $2fd;
   RT_SP = $10;
   RT_TICK = $56;
   S_CONST = 1;
@@ -467,7 +469,7 @@ procedure interrupt_begins_;
 var
   room, inner, to_: word;
 begin
-  if data_top - here < ZP_ROOM + 256 then begin
+  if data_room < ZP_ROOM + 256 then begin
     err(98);
     exit;
   end;
@@ -509,6 +511,7 @@ var
   s: psym;
   v: word;
 begin
+  lacks;
   if tok <> T_ID then begin
     err(41);
     exit;
@@ -534,6 +537,21 @@ begin
   ax_const(65152);
   b3($8d, RT_P_EXIT + 3);
   b3($8e, RT_P_EXIT + 4);
+end;
+
+{ assert(condition): if it does not hold, the program stops here }
+procedure assert_;
+var
+  no, yes: word;
+begin
+  condition;
+  if error <> 0 then exit;
+  no := jump_false;
+  yes := jump(0);
+  land(no, here);
+  b2($a9, 227);
+  jsr(RT_RTERROR);
+  land(yes, here);
 end;
 
 end.

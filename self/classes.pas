@@ -21,6 +21,7 @@ const
   O_ADR = 3;
   O_IDX = 4;
   O_AX = 5;
+  P_ASSERT = 64;
   PROP_GETS = 1;
   PROP_SETS = 2;
   PROP_NO_READ = 4;
@@ -721,7 +722,10 @@ function object_job(job: byte; x: byte; y: byte): byte;
 begin
   case job of
     0: assembly;
-    1: takeover_;
+    1: begin
+      if x = P_ASSERT then assert_
+      else takeover_;
+    end;
     2: interrupt_begins_;
     3: free_object_;
     4: inherited_;

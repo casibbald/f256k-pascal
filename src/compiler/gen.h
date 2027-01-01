@@ -16,6 +16,9 @@ void patch(u16 at, u16 to);             /* the address at at */
 u16 label(void);                        /* here: and one may come here from elsewhere, or memory was changed; so nothing is known about what is where */
 u16 jump(u8 when);                      /* a jump whose goal is not known yet; when: the branch on which it is made, 0: always.  For land() */
 #ifdef PARTS
+#define rt(to) (to)
+#define rt_not(to)
+#define lacks()
 #define jump_long jump
 #define land patch
 #define ldy(n) b2(0xa0, n)
@@ -43,6 +46,7 @@ void tp_uses(u16 to);
 void land(u16 at, u16 to);              /* the jump that jump() made goes to to */
 void chained(u16 at, u16 to);           /* it belongs to a list, and to is the next one there */
 #endif
+u16 data_room(void);                    /* so much is left for global variables */
 u16 next_in(u16 at);
 void chain(u8 when, u16* list);         /* one more jump, of a list that all go to the same place */
 void chain_here(u16 list);

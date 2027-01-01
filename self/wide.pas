@@ -32,11 +32,11 @@ const
   O_AX = 5;
   O_FAC = 6;
   O_STK = 7;
-  P_ABS = 64;
-  P_ORD = 82;
-  P_ROUND = 86;
-  P_SQR = 89;
-  P_TRUNC = 93;
+  P_ABS = 65;
+  P_ORD = 83;
+  P_ROUND = 87;
+  P_SQR = 90;
+  P_TRUNC = 94;
   RT_APOP = $1c21;
   RT_FADD = $1cea;
   RT_FAR = $394;

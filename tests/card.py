@@ -17,6 +17,9 @@ if os.path.exists(s):
     put('/P/h.pgz',open(s,'rb').read()); put('/P/t.sh',b'mkdir /w; cd /w; git init; git config user.name Ana; git config user.email a@b\nfor i in 1 2; do echo "line $i" >> a.txt; git add .; git commit -m "Number $i"; done\ngit log --oneline | wc -l\necho more >> a.txt; git status; git diff; cat a.txt | grep 2\nls -l; cp /P/h.pgz big; ls -l big; cat a.txt a.txt > twice; wc twice; rm -r .git; date\n')
 s=os.path.join(os.path.dirname(os.path.abspath(pgz)),'start.pgz')
 if os.path.exists(s): put('/P/s.pgz',open(s,'rb').read())
+for n in('step0','taken'):
+    s=os.path.join(os.path.dirname(os.path.abspath(pgz)),n+'.pgz')
+    if os.path.exists(s): put(f'/P/{n}.pgz',open(s,'rb').read())
 for p in sorted(glob.glob(here+'/*.pas')+glob.glob(here+'/*.inc')+glob.glob(here+'/*.bin')): put('/Applications/Programming/Pascal/Examples/'+os.path.basename(p),open(p,'rb').read())
 for top,to in ((here+'/shapes','Examples/shapes'),(here+'/../units','Units')):
     for d,_,files in sorted(os.walk(top)):

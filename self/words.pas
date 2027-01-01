@@ -44,10 +44,10 @@ const
   O_AX = 5;
   O_HW = 11;
   O_FAR = 13;
-  P_COPY = 68;
-  P_LENGTH = 77;
-  P_POS = 83;
-  P_HIGH = 108;
+  P_COPY = 69;
+  P_LENGTH = 78;
+  P_POS = 84;
+  P_HIGH = 109;
   RT_H_ALEN = $38;
   RT_H_APP = $36;
   RT_H_ASET = $3a;
