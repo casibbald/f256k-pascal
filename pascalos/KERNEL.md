@@ -29,7 +29,7 @@ All but the door lies in the kernel's own memory, from `$2000` on. There it has 
 
 On Core2x all but the first block of each lies behind the first 512 KB.
 
-`build/os/step2.pgz` starts `births`. It starts 1000 programs one after the other, every fourth of which becomes another one; then so many at once that there is no more room; then some that make a mistake, leave children behind, or ask for a program that is not there. After each it looks whether every block has come back.
+`build/os/step2.pgz` starts `births`. It starts 200 programs one after the other, every fourth of which becomes another one; then so many at once that there is no more room; then some that make a mistake, leave children behind, or ask for a program that is not there. After each it looks whether every block has come back.
 
 `build/os/talk.pgz` looks at pipes, signals and `select`, eleven things in all. `build/os/typing.pgz` wants a person: RUN/STOP ends an endless loop; a second program catches it and says so, until the key is held for a second; then it writes what is typed.
 
@@ -45,7 +45,7 @@ On Core2x all but the first block of each lies behind the first 512 KB.
 
 The open question was whether each program should have a table of its own. It should not: writing the table takes about 6 of the 32 microseconds of a change, and there are only four of them.
 
-The first block of a program, with its stack, lies in the first 512 KB, as the kernel looks into it. So there are two lists of free blocks, one below 512 KB and one above; taking and giving back is a few instructions, without a search. The DMA copies whole blocks, for `fork`. Smaller pieces the processor copies: with Core2x by the 65816's long addresses, which reach all memory; with the first core through the two windows, for there long addresses stay within 64 KB.
+The first block of a program, with its stack, lies in the first 512 KB, as the kernel looks into it. So there are two lists of free blocks, one below 512 KB and one above; taking and giving back is a few instructions, without a search. The processor copies, whole blocks for `fork` as well: with Core2x by the 65816's long addresses, which reach all memory; with the first core through the two windows, for there long addresses stay within 64 KB.
 
 Where a program has no memory it sees its own first block once more. What it spoils there is its own.
 
@@ -96,6 +96,8 @@ Each program has sixteen numbers, 0 to 15. `fork` gives the child the same ones,
 
 It can also write. That is not used before step 5, when it has been tried on many cards that do not matter.
 
+**On a real K2** with the first core, 1 January 2027: 2021 files in 112 folders of a card of 32 GB were seen in 1259 pictures, 200 KB read and right, and a program started from there. 128 KB took 103 pictures.
+
 `tests/test_files.py` makes cards by chance, of 34 to 200 MB, with long names, folders in folders and files that lie in pieces. A program under PascalOS reads all of it, and every name, length and sum must be right.
 
 | 128 KB from the card | PascalOS | The old kernel |
@@ -138,7 +140,7 @@ The 32 µs are more than wanted. Most of it is Pascal looking for the right call
 
 Two programs that send two bytes to and fro through two pipes, 500 times, need 127 pictures with Core2x: 2 ms for each change, with four calls in it that copy something.
 
-A thousand times `fork`, `quit` and `wait` took 285 pictures, 4.7 ms each, with programs of 32 KB. **That is too good:** in the emulator the DMA needs no time, and on the K2 it is said to run only between two pictures. To be measured there; `births` shows it. If it is slow, the processor copies instead, which is about 5 ms for each block.
+200 times `fork`, `quit` and `wait` take 738 pictures on a real K2 with the first core, 60 ms each, with programs of 40 KB: 12 ms for each block. With Core2x, in the emulator, 570. Until 1 January 2027 the DMA copied them, and in the emulator that was all right. A real K2 put two wrong bytes into the blocks, 1 KB behind their beginning, and the new program ran into nonsense. So the DMA is not used any more. What a shell does most is `fork` and at once `execve`: BSD has `vfork` for that, which copies nothing.
 
 When the clock breaks in, about 90 cycles are added for what has to be kept: 7 µs, counted from the instructions and not measured.
 
@@ -160,8 +162,10 @@ So the clock ends a turn. That answers question Q8 of [REQUIREMENTS.md](REQUIREM
 
 1. **Can what was written to `$DE00-$DE07` be read again?** The kernel relies on it, and it is so in the emulator. `watch` tries it and says yes or NO. If not, a turn must not end within a multiplication, and the compiler has to help.
 2. Do the four quarters of the 2 MB lie behind one another? If not, the second `sums` does not come up.
-3. The times, above all of `fork`.
+3. The times. Of `fork` they are known, see above.
 4. The mechanical keyboard: where each key lies is from MAME and k2lib.
+
+Seen there on 1 January 2027, with the first core: step 0, all of `births`, all of `talk`, and step 3. [tools/on_k2.py](../tools/on_k2.py) starts a program over the USB cable, and reads what `print` wrote.
 
 ## How it starts
 

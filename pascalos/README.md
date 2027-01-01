@@ -22,7 +22,7 @@ A small operating system for the Foenix F256K2, in our own Pascal, that follows 
 | 0 | The compiler: programs without the run-time | done in the emulator; to be tried on a real K2 |
 | 1 | Programs take turns, by the clock | done in the emulator, on both cores; to be tried on a real K2 |
 | 2 | Memory, `fork`, pipes, signals, keyboard, mouse, timer | nearly done: memory, programs, signals, pipes, `select` and the keyboard are there. Open: mouse, joystick, timer |
-| 3 | The card, reading | done in the emulator, with the FAT32 library of van den Hoef and Steil |
+| 3 | The card, reading | done, in the emulator and on a K2 with the first core, with the FAT32 library of van den Hoef and Steil |
 | 4 | The calls of the old kernel, for Forge and its programs | |
 | 5 | The card, writing | |
 | 6 | Pictures, sprites and sound, handed from one program to another | |

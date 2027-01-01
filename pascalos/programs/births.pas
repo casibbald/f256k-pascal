@@ -1,7 +1,7 @@
 {$BARE}
 {$CODE $2000,$5FFF} {$DATA $6000,$6FFF} {$STACK $7000,$7FFF}
 program Births;
-{ Starts and ends programs, a thousand of them, and looks whether everything comes back and is as in BSD }
+{ Starts and ends programs, 200 of them, and looks whether everything comes back and is as in BSD }
 uses Os;
 var
   row, i, n, line: integer;
@@ -31,7 +31,7 @@ begin
 
   n := 0;
   until_then := ticks;
-  for i := 1 to 1000 do begin
+  for i := 1 to 200 do begin
     child := fork;
     if child = 0 then begin
       if i mod 4 = 0 then execute('brief', i and 63);
@@ -44,7 +44,7 @@ begin
   show(row, 54, ticks - until_then);
   say(row, 48, 'took:');
   say(row, 60, 'pictures');
-  result('1000, one after the other', n = 0);
+  result('200, one after the other', n = 0);
   result('every block came back', blocks = before);
 
   own := 1;

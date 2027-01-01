@@ -27,7 +27,6 @@ var
   next: array[0..255] of byte;          { the block that is free behind this one, 0: none }
   low, high: byte;                      { the first free ones }
   core: byte absolute $D6A7;
-  dma: array[0..15] of byte absolute $DF00;
 
 procedure look_at(block: byte);
 begin
@@ -35,23 +34,89 @@ begin
   poke($000D, block);
   control := 1
 end;
-procedure address(at, block: byte);
+{ If they are among the first 64, both are seen in windows, and the processor copies: 9 cycles for a byte, so 6 ms with Core2x and 12 with the first core.
+  Not by the DMA.  A real K2 (not the emulator) put two wrong bytes into most blocks, 1 KB behind their beginning: seen on 1 January 2027 with one that was asked
+  all the time whether it is done.  And it works only between two pictures, so it is not faster }
+procedure copy_far(from, into: word; from_block, into_block: byte; count: word); forward;
+procedure copy_block(from, into: byte);
 begin
-  dma[at] := 0;
-  dma[at + 1] := block shl 5;
-  dma[at + 2] := block shr 3
-end;
-procedure copy_block(from, into: byte);         { by the DMA }
-begin
-  dma[0] := 1;
-  address(4, from);
-  address(8, into);
-  dma[12] := 0;
-  dma[13] := $20;
-  dma[14] := 0;
-  dma[0] := $81;
-  while peek($DF01) and $80 <> 0 do;
-  dma[0] := 0
+  if from or into > 63 then begin copy_far(0, 0, from, into, $2000); exit end;  { the windows do not reach those.  11 ms }
+  control := $91;
+  poke($000C, from);
+  poke($000D, into);
+  control := 1;
+  asm
+    ldx #0
+@byte:
+    lda $8000,x
+    sta $A000,x
+    lda $8100,x
+    sta $A100,x
+    lda $8200,x
+    sta $A200,x
+    lda $8300,x
+    sta $A300,x
+    lda $8400,x
+    sta $A400,x
+    lda $8500,x
+    sta $A500,x
+    lda $8600,x
+    sta $A600,x
+    lda $8700,x
+    sta $A700,x
+    lda $8800,x
+    sta $A800,x
+    lda $8900,x
+    sta $A900,x
+    lda $8A00,x
+    sta $AA00,x
+    lda $8B00,x
+    sta $AB00,x
+    lda $8C00,x
+    sta $AC00,x
+    lda $8D00,x
+    sta $AD00,x
+    lda $8E00,x
+    sta $AE00,x
+    lda $8F00,x
+    sta $AF00,x
+    lda $9000,x
+    sta $B000,x
+    lda $9100,x
+    sta $B100,x
+    lda $9200,x
+    sta $B200,x
+    lda $9300,x
+    sta $B300,x
+    lda $9400,x
+    sta $B400,x
+    lda $9500,x
+    sta $B500,x
+    lda $9600,x
+    sta $B600,x
+    lda $9700,x
+    sta $B700,x
+    lda $9800,x
+    sta $B800,x
+    lda $9900,x
+    sta $B900,x
+    lda $9A00,x
+    sta $BA00,x
+    lda $9B00,x
+    sta $BB00,x
+    lda $9C00,x
+    sta $BC00,x
+    lda $9D00,x
+    sta $BD00,x
+    lda $9E00,x
+    sta $BE00,x
+    lda $9F00,x
+    sta $BF00,x
+    inx
+    beq @done
+    jmp @byte
+@done:
+  end
 end;
 { By the processor.  Neither the one nor the other may cross the end of a block.
   With Core2x: its long addresses, of 24 bits, reach all memory while bit 3 of $0000 is set.  With the first core they stay within 64 KB, and there are only 64

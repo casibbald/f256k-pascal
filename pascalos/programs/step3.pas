@@ -35,7 +35,8 @@ begin
   close(f)
 end;
 begin
-  print('PascalOS, step 3: the card'); new_line; new_line;
+  print('PascalOS, step 3: the card'); new_line;
+  print_number(blocks); print(' blocks of 8 KB are free'); new_line;
   path := '/';
   from := ticks;
   walk;

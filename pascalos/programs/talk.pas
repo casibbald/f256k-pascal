@@ -85,6 +85,7 @@ begin
 
   { a handler, and one that is ignored }
   times := 0;
+  n := signal(s_term, word(@caught));   { before the other one is there: it may be its turn at once }
   child := getpid;
   if fork = 0 then begin
     n := kill(child, s_term);
@@ -92,7 +93,6 @@ begin
     n := kill(child, s_term);
     quit(0)
   end;
-  n := signal(s_term, word(@caught));
   repeat n := wait(how) until n <> $FFFF;
   result('a procedure for TERM, twice', (times = 2) and (how = 0));
   n := signal(s_term, 0);
