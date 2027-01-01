@@ -45,4 +45,4 @@ pascalos/
 
 ## Trying it
 
-`make os` puts six programs into `build/os`: `step0`, `step1`, `step2`, `talk`, `typing` and `reading`, and the file `big`, which `reading` wants to find in the card's first folder. Put them on the card, and start them like any program. Only switching off ends them. `make test-card` tries everything on a K2 in an emulator.
+`make os` puts six programs into `build/os`: `step0`, `step1`, `step2`, `step3`, `talk` and `typing`, and two files that `step3` needs: `big` and `hello`. On the card they go into a folder `PascalOS`. They only read the card. Put them on the card, and start them like any program. Only switching off ends them. `make test-card` tries everything on a K2 in an emulator.

@@ -102,8 +102,7 @@ CA65 ?=
 pascalos/devices/fat32.s: $(wildcard pascalos/third_party/fat32/*) pascalos/devices/fat32_ours.s tools/from_ca65.py
 	$(PYTHON) tools/from_ca65.py $@ $(CA65)
 .PHONY: os
-os: build/os/step0.pgz build/os/step1.pgz build/os/step2.pgz build/os/talk.pgz build/os/typing.pgz build/os/reading.pgz
-	head -c 200000 /dev/urandom > build/os/big
+os: build/os/step0.pgz build/os/step1.pgz build/os/step2.pgz build/os/talk.pgz build/os/typing.pgz build/os/step3.pgz build/os/hello build/os/big
 OS      := pascalos/programs
 KERNEL  := $(wildcard pascalos/kernel/*.pas) pascalos/devices/fat32.s $(OS)/os.pas $(OS)/idle.pas $(OS)/init.pas build/pascal.so tools/make_os.py
 build/os/%.pgz: pascalos/steps/%.pas build/pascal.so tools/pack_self.py
@@ -118,9 +117,15 @@ build/os/step2.pgz: $(OS)/births.pas $(OS)/brief.pas $(KERNEL)
 build/os/talk.pgz: $(OS)/talk.pas $(KERNEL)
 	@mkdir -p build/os
 	$(PYTHON) tools/make_os.py $@ $(OS)/talk.pas
-build/os/reading.pgz: $(OS)/reading.pas $(KERNEL)
+build/os/step3.pgz: $(OS)/step3.pas $(KERNEL)
 	@mkdir -p build/os
-	$(PYTHON) tools/make_os.py $@ $(OS)/reading.pas
+	$(PYTHON) tools/make_os.py $@ $(OS)/step3.pas
+build/os/hello: $(OS)/hello.pas $(OS)/os.pas tools/make_program.py
+	@mkdir -p build/os
+	$(PYTHON) tools/make_program.py $@ $(OS)/hello.pas
+build/os/big: tools/make_program.py
+	@mkdir -p build/os
+	$(PYTHON) -c "open('$@','wb').write(bytes((i%4096+(i%4096>>8)*7+(i>>12)*13)&255 for i in range(204800)))"
 build/os/typing.pgz: $(OS)/typing.pas $(KERNEL)
 	@mkdir -p build/os
 	$(PYTHON) tools/make_os.py $@ $(OS)/typing.pas
