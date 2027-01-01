@@ -1,6 +1,6 @@
 """PascalOS and the programs it starts with, as one file for the K2:   python tools/make_os.py [-d NAME]... OUT.pgz PROGRAM.pas... [: PROGRAM.pas...]
 
-The kernel waits in block 40; kernel/loader.pas copies it into block 7, which it never leaves.  Behind it lie the programs, as they were compiled: idle, init, and the given
+The kernel's door waits in block 40; kernel/loader.pas copies it into block 7. The rest of the kernel goes straight to the blocks from 1 on.  Behind it lie the programs, as they were compiled: idle, init, and the given
 ones, which init starts.  Same programs are there once for each time.  What kernel/kernel.pas calls "image" says where they lie.  Those behind : are not started, they only lie there for execute.
 -d NAME: as if {$DEFINE NAME} stood before the kernel."""
 import ctypes,os,re,shutil,sys,tempfile
@@ -19,7 +19,8 @@ def main(a):
     defines=[]
     while a[0]=='-d': defines.append(a[1]); a=a[2:]
     out,*programs=a; three=lambda v: v.to_bytes(3,'little'); block=KERNEL//8192+1; told=[]; table=b''; parts=[]
-    at,k=made(R+'/pascalos/kernel/kernel.pas',defines); assert at==0xE000; parts.append((KERNEL,k)); told=[f'kernel {len(k)}']
+    at,k=made(R+'/pascalos/kernel/door.pas',defines); assert at==0xE000; parts.append((KERNEL,k)); told=[f'door {len(k)}']
+    at,k=made(R+'/pascalos/kernel/kernel.pas',defines); assert at==0x2000; parts.append((at,k)); told.append(f'kernel {len(k)}')
     k=programs.index(':') if ':' in programs else len(programs); starts=k+2; programs=programs[:k]+programs[k+1:]
     programs=[R+'/pascalos/programs/idle.pas',R+'/pascalos/programs/init.pas']+programs; assert len(programs)<=16
     for p in programs:

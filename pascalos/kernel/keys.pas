@@ -1,0 +1,169 @@
+unit Keys;
+{ The keyboard that is built in, when it is the mechanical one, and one at the PS/2 socket.  Both are asked once for each picture.
+
+  The mechanical one is a grid: eight lines that the second VIA switches on one at a time, and nine at which one sees what is pressed there.  Which key lies where is
+  the same as in k2lib and in MAME's F256K }
+{$R-}
+interface
+uses Shared, Programs;
+var keys_n: byte;                       { letters that wait }
+procedure keys_begin;
+procedure keys_picture;
+function next_key: byte;
+
+implementation
+const
+  columns = $DB00;  rows = $DB01;       { of the second VIA, and which way each of its lines goes }
+  columns_way = $DB02;  rows_way = $DB03;
+  ninth = $DC00;                        { bit 7, of the first VIA }
+  ps2_in = $D642;  ps2_state = $D644;
+  most_keys = 32;
+  k_left_shift = 15;  k_right_shift = 52;  k_caps = 43;  k_control = 58;  k_stop = 63;  k_down = 64;  k_right = 65;
+  { line by line.  Arrows are 2, 6, 16 and 14, as with the kernel before;  F1 to F8 from 129 on }
+  plain: array[0..65] of char = (
+    #8, #13, #2, #135, #129, #131, #133, #16,
+    '3', 'w', 'a', '4', 'z', 's', 'e', #0,
+    '5', 'r', 'd', '6', 'c', 'f', 't', 'x',
+    '7', 'y', 'g', '8', 'b', 'h', 'u', 'v',
+    '9', 'i', 'j', '0', 'm', 'k', 'o', 'n',
+    '-', 'p', 'l', #0, '.', ';', '[', ',',
+    '=', ']', '''', #1, #0, #0, #9, '/',
+    '1', #8, #0, '2', ' ', #0, 'q', #3,
+    #14, #6);
+  shifted: array[0..65] of char = (
+    #127, #13, #2, #136, #130, #132, #134, #16,
+    '#', 'W', 'A', '$', 'Z', 'S', 'E', #0,
+    '%', 'R', 'D', '^', 'C', 'F', 'T', 'X',
+    '&', 'Y', 'G', '*', 'B', 'H', 'U', 'V',
+    '(', 'I', 'J', ')', 'M', 'K', 'O', 'N',
+    '_', 'P', 'L', #0, '>', ':', '{', '<',
+    '+', '}', '"', #5, #0, #0, #9, '?',
+    '!', #8, #0, '@', ' ', #0, 'Q', #27,
+    #14, #6);
+  { the numbers of a PS/2 keyboard, and which key of ours that is.  255: none }
+  ps2: array[0..127] of byte = (
+    255, 255, 255, 6, 5, 4, 255, 255,
+    255, 255, 255, 255, 255, 54, 255, 255,
+    255, 53, 15, 255, 58, 62, 56, 255,
+    255, 255, 12, 13, 10, 9, 59, 255,
+    255, 20, 23, 18, 14, 11, 8, 255,
+    255, 60, 31, 21, 22, 17, 16, 255,
+    255, 39, 28, 29, 26, 25, 19, 255,
+    255, 255, 36, 34, 30, 24, 27, 255,
+    255, 47, 37, 33, 38, 35, 32, 255,
+    255, 44, 55, 42, 45, 41, 40, 255,
+    255, 255, 50, 255, 46, 48, 255, 255,
+    43, 52, 1, 49, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 57, 255,
+    255, 255, 255, 2, 51, 255, 255, 255,
+    255, 0, 64, 255, 65, 7, 63, 255,
+    255, 255, 255, 255, 255, 255, 255, 255);
+var
+  queue: array[0..31] of byte;
+  first: byte;
+  before: array[0..8] of byte;          { what was pressed in each line, and in the ninth column }
+  built_in: boolean;
+  shift, control_, caps: boolean;
+  held, since, stop_for: byte;          { the key that repeats, 255: none;  for so many pictures;  and RUN/STOP }
+  letting_go: boolean;                  { PS/2: the next number is of a key that is let go }
+
+procedure put(c: byte);
+begin
+  if keys_n = most_keys then exit;
+  queue[(first + keys_n) and (most_keys - 1)] := c;
+  inc(keys_n);
+  wake(for_key)
+end;
+function next_key: byte;
+begin
+  next_key := queue[first];
+  first := (first + 1) and (most_keys - 1);
+  dec(keys_n)
+end;
+procedure letter(key: byte);
+var c: byte;
+begin
+  if shift then c := ord(shifted[key]) else c := ord(plain[key]);
+  if caps and not shift and (c >= 97) and (c <= 122) then c := c - 32;
+  if control_ and (c >= 64) and (c < 128) then c := c and 31;
+  if c <> 0 then put(c)
+end;
+procedure changed(key: byte; down: boolean);
+begin
+  if (key = k_left_shift) or (key = k_right_shift) then shift := down
+  else if key = k_control then control_ := down
+  else if key = k_caps then begin if down then caps := not caps end
+  else if (key = k_stop) and not (shift and down) then begin
+    if down then begin post(front, s_int); stop_for := 1 end else stop_for := 0
+  end else if down then begin
+    letter(key);
+    held := key;
+    since := 0
+  end else if key = held then held := 255
+end;
+
+procedure keys_begin;
+begin
+  poke(rows_way, 255);
+  poke(columns_way, 0);
+  poke($DC02, peek($DC02) and $7F);
+  poke(rows, 255);
+  held := 255;
+  built_in := (peek(columns) = 255) and (peek(ninth) > 127)     { with no line on nothing can be pressed.  Else there is no such keyboard }
+end;
+procedure grid;
+var line, now, other, one, i: byte; ninths: byte;
+begin
+  ninths := 0;
+  one := 1;
+  for line := 0 to 7 do begin
+    poke(rows, not one);
+    now := not peek(columns);
+    if (line = 0) or (line = 6) then if peek(ninth) < 128 then ninths := ninths or one;
+    other := now xor before[line];
+    if other <> 0 then begin
+      before[line] := now;
+      for i := 0 to 7 do begin
+        if other and 1 <> 0 then changed(line * 8 + i, now and 1 <> 0);
+        other := other shr 1;
+        now := now shr 1
+      end
+    end;
+    one := one shl 1
+  end;
+  poke(rows, 255);
+  other := ninths xor before[8];
+  before[8] := ninths;
+  if other and 1 <> 0 then changed(k_down, ninths and 1 <> 0);
+  if other and 64 <> 0 then changed(k_right, ninths and 64 <> 0)
+end;
+procedure socket;
+var n, c: byte;
+begin
+  n := 0;
+  while (peek(ps2_state) and 1 = 0) and (n < 16) do begin
+    c := peek(ps2_in);
+    inc(n);
+    if c = $F0 then letting_go := true
+    else if c < 128 then begin          { ($E0 stands before some: those have numbers of their own here as well) }
+      if ps2[c] <> 255 then if letting_go or (ps2[c] <> held) then changed(ps2[c], not letting_go);
+      letting_go := false
+    end
+  end
+end;
+procedure keys_picture;
+begin
+  if built_in then grid;
+{$IFNDEF GRID_ONLY}                      { (for the tests: the emulator gives the same keys to both) }
+  socket;
+{$ENDIF}
+  if held <> 255 then begin
+    inc(since);
+    if since = 34 then begin letter(held); since := 30 end      { after half a second, and then fifteen times a second }
+  end;
+  if stop_for <> 0 then begin
+    if stop_for < 255 then inc(stop_for);
+    if stop_for = 60 then post(front, s_kill)
+  end
+end;
+end.

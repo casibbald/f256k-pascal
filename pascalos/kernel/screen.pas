@@ -1,0 +1,43 @@
+unit Screen;
+{ Letters on the screen, for what programs write.  For now only in the lower third, and the same for all }
+{$R-}
+interface
+uses Shared;
+procedure clear;
+procedure put_letter(c: byte);          { 13 and 10: a new line;  8: one back }
+implementation
+const top = 20; bottom = 29;
+var row, column: byte;
+
+procedure clear;
+var i: word;
+begin
+  poke($0001, 2);
+  for i := $C000 to $D2BF do poke(i, 32);
+  poke($0001, 0);
+  row := top;
+  column := 0
+end;
+procedure put_letter(c: byte);
+var at: word;
+begin
+  at := $C000 + row * 80 + column;
+  if c = 8 then begin if column <> 0 then dec(column); exit end;
+  if c = 13 then begin column := 0; exit end;
+  if c = 10 then begin column := 0; inc(row) end
+  else begin
+    poke($0001, 2);
+    poke(at, c);
+    poke($0001, 0);
+    inc(column);
+    if column = 80 then begin column := 0; inc(row) end
+  end;
+  if row > bottom then begin
+    row := bottom;
+    poke($0001, 2);
+    for at := $C000 + top * 80 to $C000 + bottom * 80 - 1 do poke(at, peek(at + 80));
+    for at := $C000 + bottom * 80 to $C000 + bottom * 80 + 79 do poke(at, 32);
+    poke($0001, 0)
+  end
+end;
+end.

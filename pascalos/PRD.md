@@ -1,6 +1,6 @@
 # PascalOS for the F256K2: product requirements
 
-**Status:** 1 January 2027. The kernel has begun: programs take turns by the clock, see [KERNEL.md](KERNEL.md). What it waited for is there: the compiler compiles itself, and there is a [shell with Git](../docs/SHELL.md). Steps 0 and 1 of section 8 are done, but for the try on a real K2. Of step 2 memory and programs are there. It stays in this repository, in this folder; the detailed specifications of [PascalOS](https://github.com/superpascal/PascalOS) are taken over from there piece by piece, as far as they fit a K2.
+**Status:** 1 January 2027. The kernel has begun: programs take turns by the clock, see [KERNEL.md](KERNEL.md). What it waited for is there: the compiler compiles itself, and there is a [shell with Git](../docs/SHELL.md). Steps 0 and 1 of section 8 are done, but for the try on a real K2. Of step 2 memory, programs, signals, pipes and the keyboard are there. It stays in this repository, in this folder; the detailed specifications of [PascalOS](https://github.com/superpascal/PascalOS) are taken over from there piece by piece, as far as they fit a K2.
 
 **In one sentence:** a small operating system for the Foenix F256K2, written in our own Pascal and compiled on the K2 itself, that takes the place of the kernel the machine comes with, opens all 2 MB of its fast memory, and runs several programs at once.
 

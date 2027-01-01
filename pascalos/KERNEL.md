@@ -1,6 +1,18 @@
 # The kernel, as it is
 
-**Step 2, first part, 1 January 2027:** memory, and programs that start and end. [kernel/kernel.pas](kernel/kernel.pas): 5.2 KB. Everything that is assembly stands in one procedure, `doors`, about 200 instructions; the rest is Pascal.
+**Step 2, 1 January 2027:** memory, programs that start and end, signals, pipes, `select`, and the keyboard. 15 KB:
+
+| | |
+| --- | --- |
+| [kernel/door.pas](kernel/door.pas) | 1 KB at `$E000`, in the block that everybody sees: the way in and out, and who is next. Nearly all the assembly, about 230 instructions |
+| [kernel/kernel.pas](kernel/kernel.pas) | what a call does: `work`; and what each picture brings: `picture` |
+| [kernel/memory.pas](kernel/memory.pas) | blocks: given out, taken back, copied |
+| [kernel/programs.pas](kernel/programs.pas) | who there is, who waits for what, signals |
+| [kernel/files.pas](kernel/files.pas) | the numbers that programs read from and write to; pipes; `select` |
+| [kernel/keys.pas](kernel/keys.pas), [kernel/screen.pas](kernel/screen.pas) | the keyboards; letters on the screen |
+| [kernel/shared.pas](kernel/shared.pas) | what the door and the rest both know, each at a fixed place |
+
+All but the door lies in the kernel's own memory, from `$2000` on. There it has 24 KB, and more in blocks that take turns when that is needed.
 
 ## What one sees
 
@@ -18,19 +30,21 @@ On Core2x all but the first block of each lies behind the first 512 KB.
 
 `build/os/step2.pgz` starts `births`. It starts 1000 programs one after the other, every fourth of which becomes another one; then so many at once that there is no more room; then some that make a mistake, leave children behind, or ask for a program that is not there. After each it looks whether every block has come back.
 
+`build/os/talk.pgz` looks at pipes, signals and `select`, eleven things in all. `build/os/typing.pgz` wants a person: RUN/STOP ends an endless loop; a second program catches it and says so, until the key is held for a second; then it writes what is typed.
+
 ## Memory
 
 | | Programs | Kernel |
 | --- | --- | --- |
 | Table of the MMU | **0**, written anew at each change of program. It is the only one that reaches all 2 MB | **1**. It changes only for the window |
 | `$0000-$1FFF` | its own zero page and stack | its own |
-| `$2000-$BFFF` | the program | `$A000`: a window, through which it sees any block of the first 512 KB |
+| `$2000-$BFFF` | the program | its code; from `$8000` on two windows, through which it sees any blocks of the first 512 KB |
 | `$C000-$DFFF` | registers, or the letters of the screen: what `$0001` says | registers |
 | `$E000-$FFFF` | the kernel: the same block for all, with its variables | |
 
 The open question was whether each program should have a table of its own. It should not: writing the table takes about 6 of the 32 microseconds of a change, and there are only four of them.
 
-The first block of a program, with its stack, lies in the first 512 KB, as the kernel looks into it. So there are two lists of free blocks, one below 512 KB and one above; taking and giving back is a few instructions, without a search. The DMA copies between blocks.
+The first block of a program, with its stack, lies in the first 512 KB, as the kernel looks into it. So there are two lists of free blocks, one below 512 KB and one above; taking and giving back is a few instructions, without a search. The DMA copies whole blocks, for `fork`. Smaller pieces the processor copies: with Core2x by the 65816's long addresses, which reach all memory; with the first core through the two windows, for there long addresses stay within 64 KB.
 
 Where a program has no memory it sees its own first block once more. What it spoils there is its own.
 
@@ -49,6 +63,32 @@ Sixteen programs at most. Two are always there: **`idle`** runs when nobody else
 
 A mistake in a program, such as an index that is too large, ends this program, with the number of the mistake. The unit `Os` does that.
 
+## Signals
+
+`INT` 2, `KILL` 9, `PIPE` 13, `ALRM` 14, `TERM` 15 and `CHLD` 20, with BSD's numbers. What happens:
+
+| | |
+| --- | --- |
+| Nothing was said | the program ends, and `wait` tells 128 and the number. `CHLD` does nothing |
+| `signal(s_int, 1)` | nothing |
+| `signal(s_int, word(@p))` | `p` is called, wherever the program is just then, and afterwards it goes on there. `p` is an `interrupt` procedure, for it may come in the middle of anything, also of a multiplication |
+
+While `p` runs, no other signal is delivered but `KILL`. If the program was waiting in a call, this call comes back with `$FFFF`, and nothing was done: BSD's `EINTR`. After `execve` nothing has been said, after `fork` the same as before. `init` and `idle` cannot be ended.
+
+**RUN/STOP** sends `INT` to the program in front, and `KILL` when it is held for a second. `to_front` says who that is; when it ends, it is the one that started it.
+
+## Reading and writing
+
+Each program has sixteen numbers, 0 to 15. `fork` gives the child the same ones, `execve` leaves them, `dup2` makes one lead where another one does: all that a shell needs for `a | b > c`. 0 is the keys, 1 and 2 the screen. Files on the card come in step 3.
+
+- **A pipe** holds 4096 bytes. What is not longer than that gets into it in one piece. Who reads gets what is there, and 0 when nobody can write any more. Who writes where nobody reads gets `PIPE`.
+- **`select`** waits until one of several numbers has something to read, or for a time. `sleep` is made from it.
+- **Keys** come one by one, as they are typed, without being shown. BSD's other way, whole lines that can be corrected, is still to come.
+
+## The keyboard
+
+Both are asked once for each picture: the mechanical one that is built in, and one at the PS/2 socket. The mechanical one is a grid of 8 by 9 at the second VIA, `$DB00`; the kernel looks first whether it is there. The letters are those of the keys, with shift, control and caps lock; a key that is held repeats after half a second. Arrows are 2, 6, 16 and 14, as with the old kernel, F1 to F8 are 129 to 136.
+
 ## In and out
 
 There are two ways in, and for each of them something different lies on the program's stack while others run:
@@ -60,8 +100,8 @@ There are two ways in, and for each of them something different lies on the prog
 
 Who is next is found at the door, without the kernel's own memory and stack, and so are the answers to `getpid` and `ticks`. For all other calls these are put in place, and Pascal goes on: `work`. On the way out, table 0 is written only if it is another program's turn.
 
-- **Nobody interrupts the kernel.** For now interrupts are off while it works, which is never long. From step 2 on they come through, but only put something into a queue.
-- **The clock** is the beginning of a picture, 60 or 70 times a second. After two of them a turn is over. Who gives its turn away leaves a whole turn to the next one.
+- **No other program interrupts the kernel.** Interrupts come while it works, but only leave a note, and it looks after that when it is done.
+- **The clock** is the beginning of a picture, 60 or 70 times a second. Each time the kernel looks at the keys, and at who wanted to be woken; that takes about one hundredth of the time. After two of them a turn is over. Who gives its turn away leaves a whole turn to the next one.
 - **A program that waits:** its call is made once more when it is woken. So the kernel needs only one stack, not one for each program as in BSD, and a program sees no difference.
 
 ## How long it takes
@@ -70,13 +110,15 @@ Who is next is found at the door, without the kernel's own memory and stack, and
 
 | | Goal (R16) | Core2x | The first core |
 | --- | --- | --- | --- |
-| Changing to another program, by a call | 50 µs | 32 µs | 64 µs |
+| Changing to another program, by a call | 50 µs | 33 µs | 66 µs |
 | A quick call: `getpid`, `ticks` | 20 µs | 6 µs | 11 µs |
-| A call into the kernel that changes nothing | 20 µs | **29 µs** | 58 µs |
+| A call into the kernel that changes nothing | 20 µs | **32 µs** | 65 µs |
 
-The 29 µs are more than wanted. Most of it is Pascal looking for the right call one after the other; a table would do it. That waits until all calls are there.
+The 32 µs are more than wanted. Most of it is Pascal looking for the right call one after the other; a table would do it. That waits until all calls are there.
 
-A thousand times `fork`, `quit` and `wait` took 222 pictures, 3.7 ms each, with programs of 32 KB. **That is too good:** in the emulator the DMA needs no time, and on the K2 it is said to run only between two pictures. To be measured there; `births` shows it. If it is slow, the processor copies instead, which is about 5 ms for each block.
+Two programs that send two bytes to and fro through two pipes, 500 times, need 127 pictures with Core2x: 2 ms for each change, with four calls in it that copy something.
+
+A thousand times `fork`, `quit` and `wait` took 285 pictures, 4.7 ms each, with programs of 32 KB. **That is too good:** in the emulator the DMA needs no time, and on the K2 it is said to run only between two pictures. To be measured there; `births` shows it. If it is slow, the processor copies instead, which is about 5 ms for each block.
 
 When the clock breaks in, about 90 cycles are added for what has to be kept: 7 µs, counted from the instructions and not measured.
 
@@ -99,10 +141,11 @@ So the clock ends a turn. That answers question Q8 of [REQUIREMENTS.md](REQUIREM
 1. **Can what was written to `$DE00-$DE07` be read again?** The kernel relies on it, and it is so in the emulator. `watch` tries it and says yes or NO. If not, a turn must not end within a multiplication, and the compiler has to help.
 2. Do the four quarters of the 2 MB lie behind one another? If not, the second `sums` does not come up.
 3. The times, above all of `fork`.
+4. The mechanical keyboard: where each key lies is from MAME and k2lib.
 
 ## How it starts
 
-The old kernel uses block 7 while it reads the card. So [kernel/loader.pas](kernel/loader.pas) is started first, with our kernel waiting in block 40. It switches interrupts off, copies the kernel to its place and goes there. [tools/make_os.py](../tools/make_os.py) puts kernel, loader and programs into one file.
+The old kernel uses block 7 while it reads the card. So [kernel/loader.pas](kernel/loader.pas) is started first, with our door waiting in block 40. It switches interrupts off, copies it to its place and goes there. [tools/make_os.py](../tools/make_os.py) puts door, kernel, loader and programs into one file.
 
 A program for it says `{$BARE}` and begins at `$2000`:
 
@@ -117,6 +160,6 @@ It has no screen of its own yet: all write into the same one.
 
 ## What is missing
 
-- **Of step 2:** keys, mouse and timer; signals, `kill` and pipes; interrupts that come through while the kernel works; and a page that says so when the kernel itself fails.
-- **Room.** 5.2 of the 6 KB for code are used. What is not needed at the door moves into other blocks of the kernel's own memory before more is added.
+- **Of step 2:** mouse, joystick and a finer timer; lines that can be corrected; a page that says so when the kernel itself fails; putting a program aside and going on with it (`TSTP`, `CONT`).
 - Programs that use the floating point unit of Core2x, or the adder at `$DE08`, must not be interrupted: that is not kept yet.
+- The pipes are slower than they need be: each call copies its arguments with the routine that is made for large pieces.

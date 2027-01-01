@@ -27,7 +27,7 @@ Addresses are those of I/O page 0. "Model" means: we read how the device is spok
 | Serial line | | | | after version 1 |
 | Network | | | | after version 1 |
 
-To be looked up before its driver is written: the address of the second VIA, and which interrupt the optical keyboard raises.
+The mechanical keyboard's driver is there: [kernel/keys.pas](kernel/keys.pas). It is at the second VIA, at `$DB00`. To be looked up before its driver is written: which interrupt the optical keyboard raises.
 
 ## Keys, mouse and joystick
 
@@ -66,6 +66,6 @@ k2lib has FAT32, too, under MIT. Its `sdcard.asm` names files of the GPL kernel 
 
 ## How a driver is tried
 
-- **In the emulator:** PS/2 keyboard and mouse and the card can be played back from files. It knows no optical keyboard.
+- **In the emulator:** PS/2 keyboard and mouse and the card can be played back from files. It knows no optical keyboard. With `--compat mame` it has the mechanical one.
 - **On the K2:** `tests/` gets one small program for each device that shows what it sees, for a person to press keys at. It writes what it saw onto the card, so that nobody has to read it out.
 - **Done** means: the same test passes on both, and Forge's programs notice no difference.

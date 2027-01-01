@@ -1,8 +1,8 @@
 {$BARE}
-{$CODE $2000,$21FF} {$DATA $2200,$22FF} {$STACK $2400,$27FF}
+{$CODE $A000,$A1FF} {$DATA $A200,$A2FF} {$STACK $A400,$A7FF}
 program Loader;
-{ What the K2's present kernel starts.  Block 7 is in its use while it reads the card, so our kernel was put into block 40.  When nobody can interrupt any more,
-  this copies it to its place and goes there }
+{ What the K2's present kernel starts.  Block 7 is in its use while it reads the card, so our door was put into block 40.  When nobody can interrupt any more, this
+  copies it to its place and goes there.  The rest of the kernel lies at its place already, in the blocks from 1 on }
 begin
   asm
     sei
@@ -19,14 +19,11 @@ begin
     lda #7
     sta $000F
     lda #40
-    sta $000D
-    lda $80
-    sta $0000
-    stz $0001
+    sta $000C
     ldx #$20
     ldy #0
 @copy:
-    lda $A000,y
+    lda $8000,y
     sta $E000,y
     iny
     bne @copy
@@ -34,6 +31,10 @@ begin
     inc @copy + 5
     dex
     bne @copy
+    lda #4
+    sta $000C
+    lda $80
+    sta $0000
     jmp $E000
   end
 end.
