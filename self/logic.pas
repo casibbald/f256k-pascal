@@ -39,12 +39,12 @@ const
   O_COND = 8;
   O_LIST = 9;
   O_TEXT = 10;
-  RT_DIV = $67a;
+  RT_DIV = $67e;
   RT_R = $28;
-  RT_SCHR1 = $15d1;
-  RT_SETDIF = $1858;
-  RT_SETINT = $184b;
-  RT_SETUNI = $183e;
+  RT_SCHR1 = $15d5;
+  RT_SETDIF = $185c;
+  RT_SETINT = $184f;
+  RT_SETUNI = $1842;
   T_PLUS = 5;
   T_MINUS = 6;
   T_STAR = 7;

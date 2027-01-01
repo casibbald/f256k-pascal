@@ -29,10 +29,10 @@ const
   O_STK = 7;
   O_LIST = 9;
   O_HW = 11;
-  RT_FPUSH = $1c06;
-  RT_LPUSH = $830;
-  RT_PUSH1 = $8c7;
-  RT_PUSH2 = $8d0;
+  RT_FPUSH = $1c0a;
+  RT_LPUSH = $834;
+  RT_PUSH1 = $8cb;
+  RT_PUSH2 = $8d4;
   S_VAR = 3;
   S_REF = 4;
   S_CVAL = 5;

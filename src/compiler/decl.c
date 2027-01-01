@@ -964,6 +964,7 @@ static u8 compile_tight(u16 first) {
 		src_begin();
 		e = compile(first, 0);
 		if (!e && !far_over && !far_mode && unit_n && (u16) (data_top - here) <= 1024) { e = 98; }
+		if (!e && !far_over && far_mode && !(far_mode & 16) && (u16) (data_top - here) < 12288) { e = 98; }      /* rather more room for the stack */
 		if (e) {
 			if (e != 98 || !unit_n) { return e; }
 			if (pictures && far_pic && !(far_mode & 8)) {

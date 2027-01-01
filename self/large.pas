@@ -63,10 +63,10 @@ const
   RT_H_WNEXT = $2e;
   RT_L = $2a;
   RT_OUTSTR = $58;
-  RT_PUSH2 = $8d0;
+  RT_PUSH2 = $8d4;
   RT_R = $28;
   RT_SP = $10;
-  RT_STRBUF = $18d5;
+  RT_STRBUF = $18d9;
   RT_T = $4a;
   T_PLUS = 5;
   T_EQ = 9;

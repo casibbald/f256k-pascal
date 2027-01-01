@@ -36,7 +36,7 @@ const
   O_IDX = 4;
   O_AX = 5;
   O_FAR = 13;
-  RT_DISPOSE = $b03;
+  RT_DISPOSE = $b07;
   RT_H_AT = $3e;
   RT_H_BACK = $5a;
   RT_H_GET = $46;

@@ -47,9 +47,9 @@ const
   O_GLOB = 1;
   O_LOC = 2;
   O_TEXT = 10;
-  RT_FARCALL = $3e5;
-  RT_HALT = $2f1;
-  RT_RTERROR = $2f9;
+  RT_FARCALL = $3e9;
+  RT_HALT = $2f5;
+  RT_RTERROR = $2fd;
   S_CONST = 1;
   S_TYPE = 2;
   S_VAR = 3;
@@ -1261,6 +1261,10 @@ begin
     src_begin;
     e := compile(first, 0);
     if (e = 0) and (far_over = 0) and (far_mode = 0) and (unit_n <> 0) and (word(data_top - here) <= 1024) then e := 98;
+    if (e = 0) and (far_over = 0) and (far_mode <> 0) and (far_mode and 16 = 0) and (word(data_top
+        - here) < 12288) then begin
+      e := 98;  { rather more room for the stack }
+    end;
     if e <> 0 then begin
       if (e <> 98) or (unit_n = 0) then exit(e);
       if (pictures <> 0) and (far_pic <> 0) and (far_mode and 8 = 0) then far_mode := far_mode or 8

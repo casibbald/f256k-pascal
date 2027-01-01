@@ -68,6 +68,9 @@ programs/catch.bin: programs/catch.txt tools/make_sprites.py
 # the compiler in its own language, as a program for the K2
 build/pascalc.pgz: build/pascal.so build/words.bin $(wildcard self/*.pas) src/k2/messages.txt tools/pack_self.py tools/pack.py
 	$(PYTHON) tools/pack_self.py $@
+# the shell, with Git
+build/psh.pgz: build/pascal.so $(wildcard shell/*.pas) $(wildcard units/*.pas) tools/pack_self.py
+	$(PYTHON) tools/pack_self.py $@ shell/psh.pas
 # all that the K2 needs to make that itself: docs/SELFHOST.md
 SELFCARD := build/selfcard/Projects/Pascal
 build/selfcard: build/pascalc.pgz
@@ -77,16 +80,16 @@ build/selfcard: build/pascalc.pgz
 	ls self | grep -v 'assembler\|places\|compare' > $(SELFCARD)/units.lst
 	printf 'run run.bin\n52 words.bin\n8 sentences.bin\n' > $(SELFCARD)/pascal.with
 	$(PYTHON) tools/pack_self.py --sentences $(SELFCARD)/sentences.bin
-build/card.done: build/pascal.pgz build/pascal.k2 build/pascalc.pgz $(CARDED)
+build/card.done: build/pascal.pgz build/pascal.k2 build/pascalc.pgz build/psh.pgz $(CARDED)
 	@mkdir -p $(CARD)/Examples $(CARD)/Units
-	cp build/pascal.pgz build/pascal.k2 build/pascalc.pgz $(CARD)/
+	cp build/pascal.pgz build/pascal.k2 build/pascalc.pgz build/psh.pgz $(CARD)/
 	cp programs/*.pas programs/*.inc programs/*.bin $(CARD)/Examples/
 	cp -R programs/shapes $(CARD)/Examples/
 	cp -R units/. $(CARD)/Units/
 	touch $@
 build/start.pgz: tests/start.c | $(OSCAR64)
 	$(K2C) -i=$(F256LIB) -o=$@ $<
-build/card.img: build/pascal.pgz build/pascalc.pgz build/start.pgz tests/card.py $(CARDED)
+build/card.img: build/pascal.pgz build/pascalc.pgz build/psh.pgz build/start.pgz tests/card.py $(CARDED)
 	$(PYTHON) tests/card.py build/pascal.pgz $@
 
 test: build/pascal build/pascal.so build/pascal.k2 build/compiler.pgz build/words.bin build/pascalc.pgz
@@ -109,6 +112,8 @@ test: build/pascal build/pascal.so build/pascal.k2 build/compiler.pgz build/word
 	$(PYTHON) tests/test_self.py
 	$(PYTHON) tests/test_maker.py
 	$(PYTHON) tests/test_assembler.py
+	$(PYTHON) tests/test_git.py
+	$(PYTHON) tests/test_shell.py
 	$(PYTHON) tests/test_gfx.py 60
 	$(PYTHON) tests/test_k2.py
 	$(PYTHON) tests/stack.py

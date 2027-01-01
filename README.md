@@ -13,6 +13,7 @@ A small Pascal for the F256K2, in the spirit of Turbo Pascal 3.0: write a progra
 - The K2's own: colours, windows, a picture of 320 by 240 dots, sprites, sound, joystick. [docs/K2.md](docs/K2.md) lists it all.
 - A finished program goes onto the card as a `.pgz` of its own, which Forge starts like any other.
 - `pascalc.pgz` on the card is the same compiler, written in this Pascal and compiled by itself. It makes programs about 11 % smaller: [docs/SELFHOST.md](docs/SELFHOST.md).
+- `psh.pgz` is a shell like `sh`, with Git in it, in this Pascal as well: [docs/SHELL.md](docs/SHELL.md).
 - It stops at the first mistake, shows the line, and says in a plain sentence what is wrong. An array index that is too large is noticed too.
 - RUN/STOP stops a program, also one that never ends.
 

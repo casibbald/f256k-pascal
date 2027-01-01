@@ -66,6 +66,18 @@ And with arrays that can grow:
 
 It is there, and compiles itself: [SELFHOST.md](SELFHOST.md). With 137 KB it does not fit beside a large program in the Editor, so it is a program of its own, `pascalc.pgz`. What is still to come stands there too.
 
+## With the kernel of November 2025
+
+- [ ] `reset` of a file that is not there costs one of the kernel's 15 places for open files, until the K2 is switched off ([why](SHELL.md#the-kernel-and-opening-what-is-not-there)). The run-time should look into the folder first, as the unit `Folders` does. With a newer kernel in the flash it does not matter
+
+## The shell and Git
+
+- [x] A shell, and Git without a network: [SHELL.md](SHELL.md)
+- [ ] `push` and `pull` through the device with WiFi
+- [ ] Read packs; write smaller objects
+- [ ] Merge
+- [ ] Come back to the shell after `run`: PascalOS
+
 ## What more memory does not change
 
 - The processor still sees 64 KB at once, unless a program uses long addresses. Code and variables that are used all the time stay in the 40 KB.

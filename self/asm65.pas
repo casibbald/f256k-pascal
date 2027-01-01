@@ -30,8 +30,8 @@ const
   OPS_N = 83;
   REL = 12;
   RT_HEAP = $52;
-  RT_P_EXIT = $c6d;
-  RT_P_POLL = $d91;
+  RT_P_EXIT = $c71;
+  RT_P_POLL = $d95;
   RT_SP = $10;
   RT_TICK = $56;
   S_CONST = 1;

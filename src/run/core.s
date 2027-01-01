@@ -66,6 +66,8 @@ rt_far_pic:     .byte 0         ; and in so many from 16 on
 
 ; and where the compiler in its own language finds the files of the run-time that it runs on, which may be another one than that which it makes programs for
         .word p_fopen,STRBUF,STREAM
+; for the unit Folders: where names without a / in front are, and what is 5 when the program was started from the card
+        .word FOLDER,k_home
 
 run:    ldx #$F7
         txs

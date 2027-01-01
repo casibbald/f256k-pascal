@@ -141,13 +141,13 @@ type
   fw_b = function(a: byte): word;
 const   { of the run-time: outside.pas needs them }
   RT_CODE = $2000;
-  RT_STRBUF = $18d5;
+  RT_STRBUF = $18d9;
   RT_FARS = $37;
-  RT_P_FOPEN = $e14;
-  RT_P_FREAD = $e17;
-  RT_P_FWRITE = $e1a;
-  RT_P_FCLOSE = $e1d;
-  RT_P_FDELETE = $e20;
+  RT_P_FOPEN = $e18;
+  RT_P_FREAD = $e1b;
+  RT_P_FWRITE = $e1e;
+  RT_P_FCLOSE = $e21;
+  RT_P_FDELETE = $e24;
   RT_STREAM = $3a9e;
   RT_FOLDER = $2ae1;
   RT_G_BLOCK = $36;
@@ -157,8 +157,8 @@ const   { of the run-time: outside.pas needs them }
   RT_GFX_END = $3849;
   RT_LONG_END = $3fa3;
   RT_HEAP_END = $3f2d;
-  RT_LOW_END = $1fec;
-  RT_BOOT = $2de;
+  RT_LOW_END = $1ff0;
+  RT_BOOT = $2e2;
 var
   found: opnd;
   tok: byte;

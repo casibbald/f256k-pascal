@@ -27,9 +27,9 @@ const
   O_CONST = 0;
   O_FAC = 6;
   O_STK = 7;
-  RT_FPUSH = $1c06;
-  RT_LPUSH = $830;
-  RT_RANGE = $7cb;
+  RT_FPUSH = $1c0a;
+  RT_LPUSH = $834;
+  RT_RANGE = $7cf;
   S_KEY = 0;
   S_CONST = 1;
   S_TYPE = 2;

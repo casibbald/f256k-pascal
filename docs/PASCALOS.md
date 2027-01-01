@@ -137,7 +137,7 @@ Each ends with something one can watch. All of it is tried in the emulator first
 | | | Seen |
 | --- | --- | --- |
 | 1 | **Two programs.** A kernel of a few hundred lines, loaded like any program, that changes between two counters | both count. How long a change takes is measured, also with the tables in table 0 |
-| 2 | **Memory and keys.** All 2 MB given out and taken back; keyboard and timer by interrupts | R2; a small shell: `mem`, `ps`, `kill` |
+| 2 | **Memory and keys.** All 2 MB given out and taken back; keyboard and timer by interrupts | R2; `mem`, `ps` and `kill` in [the shell](SHELL.md), which there is since January 2027 |
 | 3 | **The card, reading.** SPI and FAT32 in Pascal, the inner loop in assembly | programs start from the card; at least half as fast as today |
 | 4 | **The old calls.** What Forge uses of the present kernel | Forge comes up, and starts Paint |
 | 5 | **The card, writing** | R6, first on images of a card, checked by another computer's tools, long before a real one |

@@ -100,7 +100,7 @@ The last three columns are cycles, without fetching the numbers; a K2 has 6.29 m
 
 ### 4. Units: done
 
-`unit`, `interface`, `implementation`, `uses`, and at the end a part that runs before the program (`begin` or `initialization`). [programs/use_units.pas](../programs/use_units.pas) has three small ones of its own, and [units/](../units) are for everybody: `Crt`, `StrUtils` and `Math.Numbers`.
+`unit`, `interface`, `implementation`, `uses`, and at the end a part that runs before the program (`begin` or `initialization`). [programs/use_units.pas](../programs/use_units.pas) has three small ones of its own, and [units/](../units) are for everybody: `Crt`, `StrUtils`, `Math.Numbers`, `Utf8`, `Folders`, `Streams` and `Sha1`.
 
 | | |
 | --- | --- |

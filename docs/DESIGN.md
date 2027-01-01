@@ -155,6 +155,7 @@ A small array (up to 128 whole numbers, or 256 letters) is reached by the 65C02'
 - `test_asm.py`: every instruction of `asm ... end` against the run-time's assembler.
 - `test_tight.py`: programs compiled several times, to be small, beside the same compiled once.
 - `test_self.py`, `test_maker.py`: the compiler in its own language, beside the one in C, and as a program for the K2.
+- `test_git.py`: Git in Pascal and the real one in turn on one folder. `test_shell.py`: scripts, beside this computer's `sh`.
 - `test_assembler.py`: the assembler in Pascal, beside `tools/asm65.py`.
 - `speed.py`: how long the code of some programs is, and how many cycles they take.
 - `free_chance.py`: programs by chance with what Turbo Pascal 3 has not, beside Free Pascal, if `fpc` is there.

@@ -19,11 +19,11 @@ const
   O_ADR = 3;
   O_STK = 7;
   P_PI = 95;
-  RT_MUL = $5e7;
+  RT_MUL = $5eb;
   RT_R = $28;
-  RT_SETADD = $178f;
-  RT_SETNEW = $1764;
-  RT_SETRANGE = $17a6;
+  RT_SETADD = $1793;
+  RT_SETNEW = $1768;
+  RT_SETRANGE = $17aa;
   S_CONST = 1;
   S_STD = 10;
   T_ID = 1;

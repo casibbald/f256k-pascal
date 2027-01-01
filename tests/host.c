@@ -2,6 +2,10 @@
  *     build/pascal PROGRAM.pas [KEYS]          runs it; the keys come from the second argument, or from what is typed
  *     build/pascal -s PROGRAM.pas              how large it is
  * tests/pas.py uses the same as a library. */
+#define _DEFAULT_SOURCE
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -195,24 +199,129 @@ u8 text_to_real(const u8* text, u8* to) {
 
 /* ---- files: in the folder FILES, or in this one ---- */
 static void path_of(char* to, const uint8_t* name) {    /* no way out of the folder */
-	char s[260];
+	char s[340];
 	memcpy(s, name + 1, name[0]);
 	s[name[0]] = 0;
+	if (s[0] != '/') {                      /* the folder that the run-time has, which a program may have changed */
+		const uint8_t* f = &cpu.far[RT_FARS * 8192 + RT_FOLDER - 0x2000];
+		memmove(s + f[0], s, strlen(s) + 1);
+		memcpy(s, f + 1, f[0]);
+	}
 	snprintf(to, 600, "%s/%s", files, strstr(s, "..") ? "" : s);
 }
 static FILE* streams[4];                /* several may be open at a time; the run-time has the number of the one it means */
 #define STREAM_ cpu.far[RT_FARS * 8192 + RT_STREAM - 0x2000]
+/* What the units Folders and Streams ask of the kernel: folders, files and the clock.  One answer waits at a time */
+static DIR* lists[4];                   /* and folders that are being read */
+static FILE* opened[8];
+static char folder_read[4][600];
+static uint32_t pieces;
+int spoilt;                             /* how often something was opened that is not there: that kernel does not take it well */
+static uint8_t event[8], event_name[256], waits, gone;
+static void answers(uint8_t type, int length) {
+	memset(event, 0, sizeof(event));
+	event[0] = type;
+	event[5] = (uint8_t) length;
+	waits = 1;
+}
+static int of_kernel(const struct dirent* e) { return e->d_type == DT_REG || e->d_type == DT_DIR; }
+static uint8_t* seen(uint16_t at) { return at < 0x2000 ? &cpu.mem[at] : &cpu.far[cpu.mem[8 + (at >> 13)] * 8192 + (at & 0x1fff)]; }
+static void kernel_hook(int call) {
+	int i;
+	uint16_t ptr = (uint16_t) (cpu.mem[0xfb] | cpu.mem[0xfc] << 8);
+	char a[600], name[260];
+	struct dirent* e;
+	DIR* listed;
+	int bad = 0;
+	for (i = 0; i != cpu.mem[0xfd]; i++) { name[i] = (char) *seen((uint16_t) (ptr + i)); }
+	name[i] = 0;
+	snprintf(a, sizeof(a), "%s/%s", files, name);
+	switch (call) {
+	case 0x00:
+		bad = !waits;
+		if (waits) { memcpy(&cpu.mem[cpu.mem[0xf0] | cpu.mem[0xf1] << 8], event, sizeof(event)); }
+		gone = !waits;                  /* asking again gives up what came with the last event */
+		waits = 0;
+		break;
+	case 0x04: for (i = 0; i != cpu.mem[0xfd] && !gone; i++) { *seen((uint16_t) (ptr + i)) = event_name[i]; }
+		break;
+	case 0x08: for (i = 0; i != 3 && !gone; i++) { *seen((uint16_t) (ptr + i)) = (uint8_t) (pieces >> 8 * i); }
+		break;
+	case 0x0c: break;
+	case 0x5c: {
+		struct stat what;
+		int there = stat(a, &what) == 0;
+		for (i = 0; i != 8 && opened[i]; i++) { }
+		if (i != 8 && cpu.mem[0xf5] < 2 && !(there && S_ISDIR(what.st_mode))) { opened[i] = fopen(a, &"rb\0wb"[cpu.mem[0xf5] * 3]); }
+		answers(i != 8 && opened[i] ? 0x2a : 0x28, 0);
+		spoilt += !(i != 8 && opened[i]);
+		event[3] = (uint8_t) i;
+		break;
+	}
+	case 0x60:
+		i = (int) fread(event_name, 1, cpu.mem[0xf4], opened[cpu.mem[0xf3] & 7]);
+		answers(i ? 0x2c : 0x30, cpu.mem[0xf4]);
+		event[6] = (uint8_t) i;
+		break;
+	case 0x64:
+		i = (int) fwrite(name, 1, cpu.mem[0xfd], opened[cpu.mem[0xf3] & 7]);
+		answers(i ? 0x2e : 0x38, cpu.mem[0xfd]);
+		event[6] = (uint8_t) i;
+		break;
+	case 0x68:
+		i = cpu.mem[0xf3] & 7;
+		if (opened[i]) { fclose(opened[i]); }
+		opened[i] = 0;
+		answers(0x32, 0);
+		break;
+	case 0x78:
+		for (i = 0; i != 3 && lists[i]; i++) { }
+		lists[i] = opendir(a);
+		spoilt += !lists[i];
+		snprintf(folder_read[i], sizeof(folder_read[i]), "%s", a);
+		answers(lists[i] ? 0x3c : 0x48, 0);
+		event[3] = (uint8_t) i;
+		break;
+	case 0x7c:
+		listed = lists[cpu.mem[0xf3] & 3];
+		do { e = listed ? readdir(listed) : 0; } while (e && !of_kernel(e));
+		if (!e) { answers(0x44, 0); break; }
+		strcpy((char*) event_name, e->d_name);
+		answers(0x40, (int) strlen(e->d_name));
+		{
+			struct stat what;               /* like the kernel of November 2025: no word about folders, only how many pieces of 256 bytes, 0 for them and for empty files */
+			char b[900];
+			snprintf(b, sizeof(b), "%s/%s", folder_read[cpu.mem[0xf3] & 3], e->d_name);
+			pieces = e->d_type == DT_DIR || stat(b, &what) ? 0 : (uint32_t) ((what.st_size + 255) / 256);
+		}
+		break;
+	case 0x80:
+		i = cpu.mem[0xf3] & 3;
+		if (lists[i]) { closedir(lists[i]); }
+		lists[i] = 0;
+		answers(0x46, 0);
+		break;
+	case 0x84: answers(mkdir(a, 0777) ? 0x48 : 0x4a, 0); break;
+	case 0x88: answers(rmdir(a) ? 0x48 : 0x4c, 0); break;
+	case 0xdc:                              /* always the same moment: 1 January 2027, 12:34:56 */
+		for (i = 0; i != 8; i++) { *seen((uint16_t) (ptr + i)) = (uint8_t) "\x20\x27\x01\x01\x12\x34\x56"[i]; }
+		break;
+	}
+	cpu.p = (uint8_t) ((cpu.p & ~1) | bad);
+}
 static void file_hook(int h) {          /* as k_fopen and what follows in farfiles.s */
 	char a[600], b[600];
 	uint8_t* text = cpu.mem + RT_STRBUF;
 	int bad = 0;
 	size_t n;
+	struct stat what;
 	path_of(a, text);
 	switch (h) {
 	case 6:
 		for (h = 0; h != 3 && streams[h]; h++) { }
 		streams[h] = fopen(a, cpu.a ? "wb" : "rb");
-		bad = !streams[h];
+		bad = !streams[h] || (stat(a, &what) == 0 && S_ISDIR(what.st_mode));         /* (Linux opens folders, too) */
+		if (bad && streams[h]) { fclose(streams[h]); streams[h] = 0; }
 		STREAM_ = (uint8_t) h;
 		break;
 	case 7: cpu.a = (uint8_t) fread(text + 1, 1, 240, streams[STREAM_]); break;
@@ -316,6 +425,10 @@ int pascal(const char* text, const char* keys, char* out, int most, uint64_t cyc
 	cpu.hook[RT_P_FCLOSE] = 9;
 	cpu.hook[RT_P_FDELETE] = 10;
 	cpu.hook[RT_P_FRENAME] = 11;
+	for (h = 0; h != 0x100; h += 4) { cpu.hook[0xff00 + h] = (uint8_t) (64 + h / 4); }
+	cpu.mem[0xf0] = (uint8_t) RT_K_EVENT;
+	cpu.mem[0xf1] = (uint8_t) (RT_K_EVENT >> 8);
+	waits = 0;
 	for (;;) {
 		h = cpu.cycles < cycles ? sim_run(&cpu, cycles - cpu.cycles) : 0;
 		if (h == 0) { r->run_error = -1; break; }
@@ -336,7 +449,7 @@ int pascal(const char* text, const char* keys, char* out, int most, uint64_t cyc
 		} else if (h == 3) {
 			cpu.a = *keys != 0;
 			cpu.x = 0;
-		} else if (h > 5) { file_hook(h); }
+		} else if (h >= 64) { kernel_hook((h - 64) * 4); } else if (h > 5) { file_hook(h); }
 		cpu.pc = (uint16_t) (cpu.mem[0x100 + (uint8_t) (cpu.s + 1)] + cpu.mem[0x100 + (uint8_t) (cpu.s + 2)] * 256 + 1);
 		cpu.s = (uint8_t) (cpu.s + 2);
 	}
