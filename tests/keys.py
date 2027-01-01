@@ -11,7 +11,8 @@ def main(out,words):
         if sh: o.append(f'{t} LeftShift up'); t+=2
         t+=2
     for w in words:
-        if w in('LOAD','TOLD'): main_=[*('/- /p/p.pgz' if w=='LOAD' else '/- /p/s.pgz'),'ENTER']
+        if w in('LOAD','TOLD','MAKER'): main_=[*{'LOAD':'/- /p/p.pgz','TOLD':'/- /p/s.pgz','MAKER':'/- /p/c.pgz'}[w],'ENTER']
+        elif w[:4]=='RUN=': main_=[*('/- '+w[4:]),'ENTER']
         elif w[0]=='@' and len(w)>1: t=int(w[1:]); continue
         elif w in('UP','DOWN','LEFT','RIGHT'): main_=[w]
         elif w in('ENTER','STOP'): main_=[w]

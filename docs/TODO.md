@@ -64,7 +64,7 @@ And with arrays that can grow:
 
 ## The compiler in Pascal
 
-It is there, and compiles itself: [SELFHOST.md](SELFHOST.md). With 151 KB it does not fit beside a large program in the Editor. What is still to come stands there too.
+It is there, and compiles itself: [SELFHOST.md](SELFHOST.md). With 137 KB it does not fit beside a large program in the Editor, so it is a program of its own, `pascalc.pgz`. What is still to come stands there too.
 
 ## What more memory does not change
 

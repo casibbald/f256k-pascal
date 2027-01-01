@@ -197,5 +197,9 @@ void src_return(struct src_place* p);           /* and back: src_line gives that
 void src_back(void);                            /* again those of the program, behind the {$I name} */
 void code_put(u16 at, u8 b);
 u8 code_get(u16 at);
+#ifndef PARTS
+u8 note_get(u16 at);                    /* 16 KB for what is remembered from one time to the next, when a program is made tight: gen.c */
+void note_put(u16 at, u8 b);
+#endif
 u8 text_to_real(const u8* text, u8* to);        /* length and letters;  0: it is too large */
 #endif

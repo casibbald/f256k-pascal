@@ -85,7 +85,11 @@ A program's code begins at `$2000`, its global variables end at `$BFFF`. Between
 
 After `{$B-}`, `and` and `or` make lists of jumps: an operand of the kind `O_LIST` in `pas.h`.
 
-The 65C02's stack has only 256 bytes. When it gets full in deep recursion, `enter` puts it aside, and `leave` brings it back.
+The 65C02's stack has only 256 bytes. When it gets full in deep recursion, `enter` puts it aside. The address below what is then left leads to `broken`, which brings it back. So leaving a procedure need not ask.
+
+**Calling a procedure.** Its parameters are on the program's stack, but the last one, if it is plain, comes in A or AX, and the procedure puts it there itself. `enter2`, `enterb` and `enterw` are for the usual procedures, of level 2 and with less than 250 bytes of variables; `enter` is for all others. A procedure without parameters and variables has no place on the stack at all. An empty one takes 55 cycles to call (280 before), one with a number 176 (328), a function with a number 235 (375).
+
+**Within a block of 8 KB**, units' procedures call each other directly, and not by what stands for them in the 40 KB.
 
 A run-time error only knows an address. To find the line, the program is compiled once more, up to there.
 
@@ -149,6 +153,9 @@ A small array (up to 128 whole numbers, or 256 letters) is reached by the 65C02'
 - `free_texts.py`: the same with `ansistring`, half of them on a K2 with 2 MB; and no piece of the large heap may be lost.
 - `free_own.py`: the same with operators and with functions that give back records, arrays and sets.
 - `test_asm.py`: every instruction of `asm ... end` against the run-time's assembler.
+- `test_tight.py`: programs compiled several times, to be small, beside the same compiled once.
+- `test_self.py`, `test_maker.py`: the compiler in its own language, beside the one in C, and as a program for the K2.
+- `test_assembler.py`: the assembler in Pascal, beside `tools/asm65.py`.
 - `speed.py`: how long the code of some programs is, and how many cycles they take.
 - `free_chance.py`: programs by chance with what Turbo Pascal 3 has not, beside Free Pascal, if `fpc` is there.
 

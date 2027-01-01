@@ -407,7 +407,7 @@ static void on_classes(void) {          /* on name: class do ... */
 		}
 		do_statement();
 		away_with_it();
-		chain(&ends);
+		chain(0, &ends);
 		chain_here(no);
 		names_drop(names, 0);
 		if (tok == T_SEMI) { next(); }
@@ -449,7 +449,7 @@ static void try_block_(void) {
 			some_statements();
 			away_with_it();
 		}
-		patch(over, here);
+		land(over, here);
 	} else if (word == W_FINALLY) {
 		if (left_try) { err(219); return; }
 		set(O_CONST, TY_WORD, 0);
@@ -459,7 +459,7 @@ static void try_block_(void) {
 		over = jump(0);
 		goes_to(at_);
 		what_was_caught();
-		patch(over, here);
+		land(over, here);
 		handling = 0;
 		next();
 		some_statements();
@@ -473,7 +473,7 @@ static void try_block_(void) {
 		b2(0x05, RT_L);
 		over = jump(0xf0);
 		once_more();
-		patch(over, here);
+		land(over, here);
 	} else { err(222); return; }
 	need(T_END, 14);
 	left_try |= outer;

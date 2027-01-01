@@ -6,6 +6,7 @@
 ; upwards from the end of the program (SP).  The heap grows downwards from the global variables.
 
 SP      = $10                   ; the next free byte
+BP      = $14                   ; (of level 2)
 DISP    = $12                   ; DISP + 2 * level: where the variables of the procedure at that level are (levels 1 to 7)
 P1      = $22
 P2      = $24
@@ -35,6 +36,7 @@ FREE    = $5B                   ; pieces given back with dispose
 RES     = $5D
 SEED    = $5F                   ; four bytes
 SETP    = $63
+LINE    = $0200                 ; the line that read is at: 128 bytes
 
 CODE    = $2000                 ; compiled programs begin here
 
@@ -59,8 +61,11 @@ rt_error_block: .byte 0         ; and the block it is in, 0: not in one of these
 rt_far_low:     .byte 38        ; code of units, seen at $A000 while it runs: in the blocks from here to 37,
 rt_far_pic:     .byte 0         ; and in so many from 16 on
         .export far,iores,boot,rt_main,rt_codeend,rt_data,rt_top,rt_error_code,rt_error_io,rt_error_at,rt_error_block,rt_far_low,rt_far_pic,farcall,CODE,SP,HEAP,DISP,P1,P2,R,L,LH,T,TICK,OUTSTR,STOPPED
-        .export room,big,run,halt,poll,enter,leave,leavestr,mul,div,mod,udiv,umod,shl,shr,index,indexb,openix,addhw,err90,rterror,range,new,dispose,mark,release,memavail
-        .export random,frandom,randomize,fillchar,move,pushval,copy,negate,push1,push2,swapr,far,lld,lst,lpush,i2lpush,u2lpush,i2l,u2l,lbin,qmul,qdiv,forup,fordown,uforup,ufordown,locadr,put1,put2,putr,count,inc1,inc2,dec1,dec2
+        .export room,big,run,halt,poll,enter,leave,leavestr,enter0,enter2,enterb,enterw,enterz,leave2,leavep,mul,div,mod,udiv,umod,shl,shr,index,indexb,openix,addhw,err90,rterror,range,new,dispose,mark,release,memavail
+        .export random,frandom,randomize,fillchar,move,pushval,copy,negate,push1,push2,swapr,lld,lst,lpush,i2lpush,u2lpush,i2l,u2l,lbin,qmul,qdiv,forup,fordown,uforup,ufordown,locadr,put1,put2,putr,count,inc1,inc2,dec1,dec2
+
+; and where the compiler in its own language finds the files of the run-time that it runs on, which may be another one than that which it makes programs for
+        .word p_fopen,STRBUF,STREAM
 
 run:    ldx #$F7
         txs
@@ -85,32 +90,10 @@ run:    ldx #$F7
         sta SP
         lda rt_codeend+1
         sta SP+1
-        stz SPILL+1
-        stz OUTSTR
-        stz INPOS
-        stz INLEN
-        stz FREE
-        stz FREE+1
-        stz STOPPED
         stz deep
-        stz heap_on
-        stz notes
-        stz notes+1
-        stz rt_error_code
-        stz rt_error_io
-        stz handler
-        stz handler+1
-        lda #$35
-        sta SEED
-        sta SEED+1
-        sta SEED+2
-        sta SEED+3
-        stz iores
-        stz fopens
-        stz INF+1
-        ldy #F_BEGIN
-        jsr far
         ldy #G_BEGIN
+        jsr far
+        ldy #F_BEGIN
         jsr far
         jsr p_start
         jsr room
@@ -403,6 +386,8 @@ room:   clc
 ; ---- procedures ----
 ; What a procedure has on the stack:  its parameters, the caller's DISP entry, its variables.
 ; jsr enter   .byte its DISP entry   .word bytes of parameters   .word bytes of variables + 2
+; or, for one at level 2 whose two numbers fit:   lda #bytes of parameters   ldy #bytes of variables + 2   jsr enter2      (enter0: no parameters)
+; or, when it has neither:   jsr enterz      it leaves with an rts
 enter:  pla
         sta P1
         pla
@@ -432,36 +417,84 @@ enter:  pla
         lda SP+1
         adc (P1),y
         sta SP+1
-        bcs @full
-        adc #2
+        bcs efull2
+        lda P1
+        adc #5
+        tax
+        lda P1+1
+        adc #0
+        pha
+        phx
+enterz: clc
+        lda SP+1
+        bra entered
+; the last parameter is still in A, or in AX, and there is no room for it yet:
+enterb: sta (SP)                        ; ldx #bytes of the others   ldy #bytes of variables + 3   jsr enterb
+        stx P1
+        sty P1+1
+        ldy #1
+        lda BP
+        sta (SP),y
+        iny
+        lda BP+1
+        sta (SP),y
+        bra enterc
+enterw: sta P1                          ; sta (SP)   lda #bytes of the others   ldy #bytes of variables + 4   jsr enterw
+        sty P1+1
+        txa
+        ldy #1
+        sta (SP),y
+        iny
+        lda BP
+        sta (SP),y
+        iny
+        lda BP+1
+        sta (SP),y
+        bra enterc
+enter0: lda #0
+enter2: sta P1
+        sty P1+1
+        lda BP
+        sta (SP)
+        ldy #1
+        lda BP+1
+        sta (SP),y
+enterc: sec
+        lda SP
+        tax
+        sbc P1
+        sta BP
+        lda SP+1
+        sbc #0
+        sta BP+1
+        clc
+        txa
+        adc P1+1
+        sta SP
+        lda SP+1
+        adc #0
+        sta SP+1
+entered: adc #2                         ; is there room?
         cmp HEAP+1
-        bcs @full
+        bcs efull
         tsx
         cpx #$60
-        bcc @aside
-@go:    clc
-        lda P1
-        adc #6
-        sta P1
-        bcc @j
-        inc P1+1
-@j:     dec TICK
-        beq @poll
-        jmp (P1)
-@poll:  lda P1+1
-        pha
-        lda P1
-        pha
-        jsr poll
-        pla
+        bcc easide
+eticks: dec TICK
+        beq @p
+        rts
+@p:     jmp poll
+efull:  plx                             ; (the place is where it was called)
+        plx
+efull2: lda #$FF
+        jmp rterror
+; the 65C02's stack is nearly full: put it aside, as: pointer, where the piece before is, the bytes
+easide: pla
         sta P1
         pla
         sta P1+1
-        jmp (P1)
-@full:  lda #$FF
-        jmp rterror
-; the 65C02's stack is nearly full: put it aside, as: pointer, where the piece before is, the bytes
-@aside: txa
+        tsx
+        txa
         sta (SP)
         ldy #1
         lda SPILL
@@ -488,9 +521,20 @@ enter:  pla
         inc SP+1
 @b:     ldx #$FF
         txs
-        jmp @go
+        lda #>broken-1                  ; this procedure will leave to there
+        pha
+        lda #<broken-1
+        pha
+        lda P1+1
+        pha
+        lda P1
+        pha
+        bra eticks
 
-; and bring it back: only the procedure that put it aside comes here with an empty stack
+; and bring it back
+broken: sta RES
+        stx RES+1
+        stz P3
 back:   lda (SPILL)
         tax
         txs
@@ -511,8 +555,36 @@ back:   lda (SPILL)
         sta SPILL
         bit P3
         bmi @c2
-        jmp unwind
+        lda RES
+        ldx RES+1
+        rts
 @c2:    jmp spilled                     ; (objects.s)
+
+; ldy #bytes of parameters   jmp leave2       the quick one.  leavep: of a procedure, that gives nothing back
+leave2: sta RES
+        stx RES+1
+        lda BP
+        sta SP
+        ldx BP+1
+        stx SP+1
+        lda (SP),y
+        sta BP
+        iny
+        lda (SP),y
+        sta BP+1
+        lda RES
+        ldx RES+1
+        rts
+leavep: lda BP
+        sta SP
+        ldx BP+1
+        stx SP+1
+        lda (SP),y
+        sta BP
+        iny
+        lda (SP),y
+        sta BP+1
+        rts
 
 ; jsr leave   .byte its DISP entry   .word bytes of parameters        keeps AX and the real in hand
 leave:  sta RES
@@ -522,9 +594,6 @@ leave:  sta RES
         pla
         sta P1+1
         stz P3
-        tsx
-        inx
-        beq back
 unwind: ldy #1
         lda (P1),y
         tax
@@ -590,11 +659,7 @@ leavestr: pla
         sta P1+1
         lda #1
         sta P3
-        tsx
-        inx
-        bne @u
-        jmp back
-@u:     jmp unwind
+        bra unwind
 
 ; ---- whole numbers ----
 mul:    sta MULA                        ; AX * R
@@ -690,34 +755,46 @@ negate: eor #$FF
 shl:    ldy R+1
         bne shnone
         ldy R
-@n:     beq @done
-        asl
-        pha
-        txa
-        rol
-        tax
-        pla
+        beq @done
+        cpy #8
+        bcs @much
+        stx W
+@n:     asl
+        rol W
         dey
-        cpy #0
         bne @n
+        ldx W
 @done:  rts
+@much:  tax                             ; eight at once, and the others
+        lda #0
+        jsr sheight
+        bra shl
 shnone: lda #0                          ; 256 or more
         tax
+shdone: rts
+sheight: pha
+        tya
+        sbc #8
+        sta R
+        pla
         rts
 shr:    ldy R+1
         bne shnone
         ldy R
-@n:     beq @done
-        pha
-        txa
-        lsr
-        tax
-        pla
+        beq shdone
+        cpy #8
+        bcs @much
+        stx W
+@n:     lsr W
         ror
         dey
-        cpy #0
         bne @n
-@done:  rts
+        ldx W
+        rts
+@much:  txa
+        ldx #0
+        jsr sheight
+        bra shr
 
 ; jsr index   .word lowest   .word how many   .word size of one        AX: from an index to how far in
 index:  ply

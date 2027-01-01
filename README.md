@@ -12,6 +12,7 @@ A small Pascal for the F256K2, in the spirit of Turbo Pascal 3.0: write a progra
 - Turbo Pascal 3's language: whole numbers and reals, strings, arrays, records, sets, pointers, files, include files, procedures within procedures, recursion. Not there: `inline`, overlays, `chain`, and what calls CP/M.
 - The K2's own: colours, windows, a picture of 320 by 240 dots, sprites, sound, joystick. [docs/K2.md](docs/K2.md) lists it all.
 - A finished program goes onto the card as a `.pgz` of its own, which Forge starts like any other.
+- `pascalc.pgz` on the card is the same compiler, written in this Pascal and compiled by itself. It makes programs about 11 % smaller: [docs/SELFHOST.md](docs/SELFHOST.md).
 - It stops at the first mistake, shows the line, and says in a plain sentence what is wrong. An array index that is too large is noticed too.
 - RUN/STOP stops a program, also one that never ends.
 

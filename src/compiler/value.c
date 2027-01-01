@@ -72,6 +72,9 @@ ENTRY void a_procedure_(u8 t) {
 			lev = s->lev;
 			gives = s->type;
 			set(O_CONST, t, s->val);
+#ifndef PARTS
+			tp_uses(E.v);
+#endif
 			heading_of(&a, s);
 			heading_type(&b, t);
 			if (alike_(&a, &b)) {

@@ -137,7 +137,7 @@ static void unit_text(void) {
 		chain_here(exits);
 		exits = list;
 		open_labels = labels;
-		last_value = jump(0);
+		last_value = jump_long(0);
 	} else {
 		need(T_END, 14);
 	}

@@ -80,7 +80,7 @@ static void if_(void) {
 		end = jump(0);
 		chain_here(no);
 		statement();
-		patch(end, here);
+		land(end, here);
 	} else {
 		chain_here(no);
 	}
@@ -233,7 +233,7 @@ static void for_in(struct opnd* v, struct sym* s, u16 names) {
 	chain_here(continues);
 	tick();
 	jump_back(top);
-	patch(end, here);
+	land(end, here);
 	loop_out(&a);
 	names_drop(names, 0);
 }
@@ -402,7 +402,7 @@ first:
 		b3(0xce, h.v);
 	} else if (n == 1 && h.v < 255) {
 		n = fp_of(h.lev);
-		b2(0xa0, (u8) h.v);
+		ldy((u8) h.v);
 		b2(0xb1, (u8) n);
 		b2(0xf0, 0);
 		end = here;
@@ -416,7 +416,7 @@ first:
 	}
 	if (v.k == O_LOC && v.v < 254 && (one || !down)) {
 		n = fp_of(v.lev);
-		b2(0xa0, (u8) v.v);
+		ldy((u8) v.v);
 		b2(0xb1, (u8) n);
 		b1(down ? 0x3a : 0x1a);
 		b2(0x91, (u8) n);
@@ -433,7 +433,7 @@ first:
 	jump_back(top);
 	if (!error) { code_put((u16) (end - 1), (u8) (here - end)); }
 	label();
-	if (none) { patch(none, here); }
+	if (none) { land(none, here); }
 	loop_out(&a);
 	names_drop(names, 0);
 }
@@ -444,7 +444,7 @@ static void case_value(u8 t) {
 	if (c == TY_WORD && t != TY_WORD) { err(56); }
 }
 static void case_(void) {
-	u8 t, one, k;
+	u8 t, one, k, when;
 	u16 body, no = 0, ends = 0, lo, n;
 	next();
 	expr();
@@ -480,13 +480,13 @@ static void case_(void) {
 					b2(0xd0, 2);
 					b2(0xe0, (u8) (lo >> 8));
 				}
-				b2(0xd0, 3);
+				when = 0xf0;
 			} else if (one && lo < 256 && n < 256 && lo + n <= 256) {
 				b1(0x38);
 				b2(0xe9, (u8) lo);
 				b2(0xc9, (u8) n);
 				b2(0xa5, RT_L);
-				b2(0xb0, 3);
+				when = 0x90;
 			} else {
 				if (one) { b2(0xa2, 0); }
 				b1(0x38);
@@ -497,9 +497,9 @@ static void case_(void) {
 				b2(0xc0, (u8) n);
 				b2(0xe9, (u8) (n >> 8));
 				b2(0xa5, RT_L);
-				b2(0xb0, 3);
+				when = 0x90;
 			}
-			chain(&body);
+			chain(when, &body);
 			if (tok != T_COMMA) { break; }
 			next();
 		}
@@ -507,8 +507,8 @@ static void case_(void) {
 		need(T_COLON, 3);
 		chain_here(body);
 		if (tok != T_ELSE) { statement(); }
-		chain(&ends);
-		patch(no, here);
+		chain(0, &ends);
+		land(no, here);
 		if (tok != T_SEMI) { break; }
 		next();
 		if (tok == T_END || tok == T_ELSE || error) { break; }
@@ -571,7 +571,7 @@ static void goto_(void) {
 		b3(0x4c, s->val);
 	} else {
 		if (!s->ext) { open_labels++; }
-		chain(&s->ext);
+		chain(0, &s->ext);
 	}
 }
 static void put_label(void) {
@@ -771,7 +771,7 @@ void statement(void) {
 			if (s->val == P_BREAK || s->val == P_CONTINUE) {
 				if (!loops) { err(203); break; }
 				leave_tries((u8) (tries - loop_tries));
-				chain(s->val == P_BREAK ? &breaks : &continues);
+				chain(0, s->val == P_BREAK ? &breaks : &continues);
 				next();
 				break;
 			}

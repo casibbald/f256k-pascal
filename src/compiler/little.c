@@ -211,3 +211,19 @@ ENTRY u8 enumeration_(void) {
 	need(T_RPAR, 5);
 	return t;
 }
+
+ENTRY void one_more_or_less_(u16 v, u8 size, u8 down) {
+	label();
+	if (size == 1) {
+		b3(down ? 0xce : 0xee, v);
+	} else if (down) {
+		b3(0xad, v);
+		b2(0xd0, 3);
+		b3(0xce, v + 1);
+		b3(0xce, v);
+	} else {
+		b3(0xee, v);
+		b2(0xd0, 3);
+		b3(0xee, v + 1);
+	}
+}

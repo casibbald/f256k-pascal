@@ -26,6 +26,28 @@ isize:  .res MOSTI              ; 0 to 3: 8, 16, 24, 32 dots
 ; ---- on and off ----
 g_begin: stz on                         ; a program begins
         stz images
+        stz SPILL+1                     ; (for which there is no room in core.s)
+        stz OUTSTR
+        stz INPOS
+        stz INLEN
+        stz FREE
+        stz FREE+1
+        stz STOPPED
+        stz heap_on
+        stz notes
+        stz notes+1
+        stz rt_error_code
+        stz rt_error_io
+        stz handler
+        stz handler+1
+        lda #$35
+        sta SEED
+        sta SEED+1
+        sta SEED+2
+        sta SEED+3
+        stz iores
+        stz fopens
+        stz INF+1
         rts
 g_end:                                  ; and ends: the picture can still be seen
 g_quiet: stz IOPAGE

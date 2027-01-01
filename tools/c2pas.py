@@ -9,7 +9,7 @@ import os,re,subprocess,sys,tempfile
 from pycparser import c_parser,c_ast as A
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SRC=R+'/src/compiler/'
 ORDER='scan names gen little rare tables arrays large words expr value terms logic typed wide whole headings calls own asm class func std stmt begin defines unit decl'.split()
-OUTSIDE='src_line src_include src_unit src_return src_back code_put code_get text_to_real store_in src_begin words_in words_out far_get far_put'.split()
+OUTSIDE='src_line src_include src_unit src_return src_back code_put code_get text_to_real store_in src_begin words_in words_out far_get far_put note_get note_put'.split()
 BY_HAND={'words_in','words_out','store_in'}
 FAR={('names','store_find'):{'w','p'},('headings','heading_of'):{'w'},('headings','param'):{'f'},('little','from_beginning'):{'w','p','end'},('begin','store_begin'):{'w'},('unit','to_store'):{'w','out'}}
 WORDS=set('''and array begin case const div do downto else end file for forward function goto if in inline label mod nil not of or packed procedure program record repeat set shl shr string then to type until var while
@@ -171,7 +171,9 @@ class Fn:
                 for _,c in m.children(): look(c)
             look(n)
             if not ids: return num(v),6 if v>=0 else 4,t
-            if isinstance(n,A.Cast): return s.ex(n.expr)[0],s.ex(n.expr)[1],t
+            if isinstance(n,A.Cast):
+                if t=='u8' and not 0<=number(n.expr)<256: return f'lo({s.ex(n.expr)[0]})',6,t
+                return s.ex(n.expr)[0],s.ex(n.expr)[1],t
         if isinstance(n,A.ID):
             if n.name in s.vars: return s.names[n.name],6,s.vars[n.name]
             if n.name in W.consts:
@@ -525,7 +527,7 @@ def main(out):
         r,ps=W.funcs[f]; k='f'+(plain_type(r) if r!='void' else '')+'_'+'_'.join(plain_type(t) for _,t in ps); kinds.setdefault(k,(r,ps)); 
     for k,(r,ps) in kinds.items():
         a='; '.join(f'{chr(97+i)}: {ptype(t)}' for i,(_,t) in enumerate(ps)); L.append(f'  {k} = '+('procedure' if r=='void' else 'function')+(f'({a})' if a else '')+(f': {ptype(r)}' if r!='void' else '')+';')
-    L+=['const   { of the run-time: outside.pas and pascal.pas need them }']+[f'  RT_{x} = {num(W.consts["RT_"+x],"0x")};' for x in 'CODE STRBUF FARS P_FOPEN P_FREAD P_FWRITE P_FCLOSE'.split()]
+    L+=['const   { of the run-time: outside.pas needs them }']+[f'  RT_{x} = {num(W.consts["RT_"+x],"0x")};' for x in 'CODE STRBUF FARS P_FOPEN P_FREAD P_FWRITE P_FCLOSE P_FDELETE STREAM FOLDER G_BLOCK L_BLOCK H_BLOCK FAR_END GFX_END LONG_END HEAP_END LOW_END BOOT'.split()]
     L.append('var'); tables={t[0] for u in units for t in u.tables}
     for x,t in W.globals.items():
         if x in W.static or x in tables or x in('words','words_size') or x.startswith('RT_'): continue
@@ -545,7 +547,7 @@ def main(out):
         exp={x for x in (v[0] for v in u.tables) if x not in W.static and any(x in o.vars for o in units if o is not u)}
         cs=u.consts; 
         def tab(v): x,ty,it=v; return [f'  {name(x)}: array[0..{len(it)-1}] of {ptype(ty)} = ({", ".join(it)});']
-        def con(cs): return [f'  {name(c)} = {num(W.consts[c],"0x" if c[:3]=="RT_" else "")};' for c in sorted(cs,key=lambda c:(c.split("_")[0],W.consts[c],c))]
+        def con(cs): return [f'  {name(c)} = {num(W.consts[c],"0x" if c[:3]=="RT_" else "")};' for c in sorted(cs,key=lambda c:(c.split("_")[0],0 if c[:3]=="RT_" else W.consts[c],c))]
         if exp: L+=['const']+[l for v in u.tables if v[0] in exp for l in tab(v)]
         L+=[l for f in pub for l in f.unit.above(0)+[f.heading()]]
         L+=['','implementation','']

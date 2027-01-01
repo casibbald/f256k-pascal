@@ -85,6 +85,9 @@ static u16 one(void) {                  /* a number, a constant, where a variabl
 		if (s->kind == S_CONST) {
 			if (t == TY_REAL || t == TY_STR) { err(220); }
 		} else if (!IS_VARIABLE(s->kind) && s->kind != S_PROC) { err(220); }
+#ifndef PARTS
+		if (s->kind == S_PROC) { tp_uses(v); }
+#endif
 		next();
 		while (tok == T_DOT && cls(t) == K_RECORD) {
 			next();
@@ -371,6 +374,9 @@ ENTRY void takeover_(void) {
 	if (!s) { return; }
 	if (s->kind != S_PROC || s->n || s->type || s->lev != 1 || s->owner || from_store(s)) { err(216); return; }
 	v = s->val;
+#ifndef PARTS
+	tp_uses(v);
+#endif
 	next();
 	b1(0x78);
 	b2(0xa9, 0x60);

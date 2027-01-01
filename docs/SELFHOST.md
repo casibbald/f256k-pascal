@@ -27,24 +27,38 @@
 
 Not needed: classes, exceptions, generics, dynamic strings. One place multiplies with 32 bits, to see whether an array is too large; a division does that too.
 
-## Done: it compiles itself
+## Done: it compiles itself, and runs on the K2
 
-Since 31 December 2026. [self/](../self) has the compiler in its own Pascal: 31 files, 16,000 lines. Compiled by the C one, it gives the same bytes for all 302 programs of the test, the same mistakes in the same places too. And given its own text, it makes exactly itself. So the proof with A, B and C is there at the first step: B is A.
+Since 31 December 2026 [self/](../self) has the compiler in its own Pascal: 31 files, 16,000 lines. Compiled by the C one, it gives the same bytes for all 302 programs of the test, the same mistakes in the same places too. And given its own text, it makes exactly itself. So the proof with A, B and C is there at the first step: B is A.
 
-`python tests/test_self.py` does all that in about a minute.
+Since 1 January 2027 it is a program for the K2: `pascalc.pgz`, in the folder of Pascal on the card. It asks for a program and writes `stars.pgz` beside `stars.pas`, ready to start, with the run-time and everything else in it. In the emulator, with the K2's own kernel, that works with both cores.
 
 | | |
 | --- | --- |
-| Its code | 151 KB: 12 KB always there, the rest in 22 blocks. oscar64's, from C, is 74 KB |
-| Compiling `programs/scanner.pas`, 322 lines | 89 million cycles, 14 seconds on today's K2. The C one takes 10 million |
-| Compiling itself | 9.3 thousand million cycles: 12 minutes on a K2 with the core Core2x, 25 on one of today |
+| Its code | 137 KB: 12 KB always there, the rest in 17 blocks. oscar64's, from C, is 74 KB |
+| Compiling `programs/scanner.pas`, 322 lines | 61 million cycles, 10 seconds on today's K2, 5 with the core Core2x. The C one takes 10 million |
+| Compiling itself, small and quick | 25 thousand million cycles: 33 minutes with Core2x, 66 on a K2 of today. It reads its 15,000 lines at least three times |
+
+`python tests/test_self.py` compares the two compilers, `python tests/test_maker.py` starts `pascalc.pgz`, and then what it made.
+
+### Small and quick
+
+`pascalc` asks whether the program is to be small. Then it compiles it three times or more, and each time it knows more (`src/compiler/gen.c`, "tight code"; `compile_tight` in `decl.c`):
+
+- A jump over a few instructions takes two bytes where the quick way takes five. Whether it is a short one is only known when it is over, so each jump has a number, and a bit that says so the next time.
+- A procedure of a unit that nobody uses is left out.
+- No jump is made where nobody can come.
+- What is in Y already is not loaded again.
+- Blocks are filled as far as the sizes from the time before allow.
+
+That makes programs 11 % smaller on average. They do not get quicker by it, or hardly. `tests/test_tight.py` compares 437 programs made both ways. The compiler that is built into the Editor has no room for that and always takes the quick way.
 
 ### How it is made
 
-`src/compiler/` is C, but so plain that each line has its like in Pascal. So [tools/c2pas.py](../tools/c2pas.py) writes the Pascal: `make self`. A new thing is written once, in C, and both have it. The result is meant to be read, with the names and remarks of the original. Two files are written by hand: `outside.pas`, what the compiler needs from the machine, and `pascal.pas`, the program.
+`src/compiler/` is C, but so plain that each line has its like in Pascal. So [tools/c2pas.py](../tools/c2pas.py) writes the Pascal: `make self`. A new thing is written once, in C, and both have it. The result is meant to be read, with the names and remarks of the original. Two files are written by hand: `outside.pas`, what the compiler needs from the machine, and `pascal.pas`, the program. (`compare.pas` is the same for the tests.)
 
-- Each C file is a unit. Units cannot need each other in a circle, and these do; so 61 calls to a later unit go through a variable in the unit `Kinds`, which that unit fills.
-- Code that is done goes to files block by block, for there is no room for 22 blocks of it beside the compiler's own 22.
+- Each C file is a unit. Units cannot need each other in a circle, and these do; so 63 calls to a later unit go through a variable in the unit `Kinds`, which that unit fills.
+- Code that is done goes to files block by block, for there is no room for them beside the compiler's own 17. At the end they are put together.
 
 ### What it was good for at once
 
@@ -55,12 +69,33 @@ It found two faults that thousands of test programs had not:
 
 And it showed where code was wasted. `if a then exit` is now one jump, a comparison of a byte with 0 needs no instruction of its own, and a byte handed to a procedure takes two bytes less: about 7 KB of the compiler.
 
+### The whole way round, on the K2 alone
+
+Three more programs are needed, and all three can be compiled on the K2:
+
+1. [assembler.pas](../self/assembler.pas) makes the run-time from `src/run/*.s`: `run.bin`, and `run.h`, which says where everything is. It gives the same bytes as `tools/asm65.py`. That takes 3.6 thousand million cycles, 5 minutes with Core2x.
+2. [places.pas](../self/places.pas) puts the new places into the compiler's units.
+3. `pascalc` compiles `pascal.pas`. What comes out runs on the old run-time and makes programs for the new one. Compiled by that once more, the compiler stands on the new run-time itself.
+
+What else belongs to a program stands in a file beside it. For `pascal.pas` that is `pascal.with`:
+
+```
+run run.bin
+52 words.bin
+8 sentences.bin
+```
+
+The first line gives it another run-time than the one that is there; the first time it must not stand there, for that compiler still belongs to the old one. The others put a file into a block of 8 KB, and games can use that too: `40 music.bin`.
+
+This was done in the simulation of the tests, with a run-time changed in two places: the third compiler and the fourth are the same, byte for byte.
+
+`make build/selfcard` puts together a folder with all that is needed.
+
 ### What is still to come
 
-1. **On the K2 itself.** So far it runs in the simulation of the tests. It needs a program that starts it from the card, asks for a name, and makes a `.pgz` of the pieces.
-2. **Faster.** 42 % of its time goes into entering and leaving procedures (`enter` and `leave` in `src/run/core.s`). What helps there helps every program.
-3. **Smaller.** Now and then a block stays partly empty, and jumps over a few instructions take five bytes where two would do.
-4. **The assembler for the run-time**, 150 lines of Python, in Pascal. Only then does nothing come from another computer any more.
+1. **On a real K2.** So far nobody has tried it on one.
+2. **The table of words** (`words.bin`) still comes from a Python script, when the language gets a new word.
+3. **Quicker.** What takes the time now is spread widely: entering a procedure 21 %, leaving one 9 %.
 
 ## The savings before that
 
@@ -73,8 +108,6 @@ Savings, of which every program has something (`python tests/speed.py` measures 
 3. Done: strings are compared where they are, arrays are reached by a shorter way, and `for` between two constants knows beforehand how often.
 4. Done: with `{$B-}`, `and` and `or` stop when the answer is known. That takes no room for the left side's answer.
 5. Done: `const` parameters that are texts, arrays or records are not copied.
-
-The run-time stays as it is, 17 KB of ready machine code from 7,700 lines of assembly. To make that on the K2 too, the assembler (150 lines of Python now) has to become a Pascal program. That is a step of its own and nothing else waits for it.
 
 The C compiler stays in any case. It is how one gets the first one onto a new machine, and it is what the tests compare with.
 

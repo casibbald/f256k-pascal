@@ -29,11 +29,11 @@ const
   MOST_WAIT = 30;
   OPS_N = 83;
   REL = 12;
-  RT_SP = $10;
   RT_HEAP = $52;
+  RT_P_EXIT = $c6d;
+  RT_P_POLL = $d91;
+  RT_SP = $10;
   RT_TICK = $56;
-  RT_P_EXIT = $bfc;
-  RT_P_POLL = $d20;
   S_CONST = 1;
   S_VAR = 3;
   S_PROP = 8;
@@ -142,6 +142,7 @@ begin
     if s^.kind = S_CONST then begin
       if (t = TY_REAL) or (t = TY_STR) then err(220);
     end else if ((s^.kind < S_VAR) or (s^.kind > S_PROP)) and (s^.kind <> S_PROC) then err(220);
+    if s^.kind = S_PROC then tp_uses(v);
     next;
     while (tok = T_DOT) and (cls(t) = K_RECORD) do begin
       next;
@@ -520,6 +521,7 @@ begin
     exit;
   end;
   v := s^.val_;
+  tp_uses(v);
   next;
   b1($78);
   b2($a9, $60);

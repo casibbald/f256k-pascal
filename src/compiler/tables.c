@@ -93,7 +93,7 @@ static u16 table_of_type(u8 t) {        /* among the code, so a jump leads over 
 	at = table_begins();
 	entries(t, 0, 1, 0);
 	table_ends(at);
-	patch(over, here);
+	land(over, here);
 	i = table_next;
 	table_next++;
 	if (table_next == MOST_TABLES) { table_next = 0; }
@@ -169,9 +169,108 @@ static void leaves(struct sym* self) {  /* AX is what a function gives back;  it
 		big(RT_H_LEAVE);
 	}
 }
-static void lg_ended(struct sym* self, u16 size_at) {
+/* ---- the beginning and the end of a procedure ----
+ * How many bytes its variables need is known only at its end: hidden ones may be made until then.  en_n: how long the code of its beginning is. */
+static u16 en_at, en_params;
+static u8 en_n, en_hand;
+/* The last parameter, when it is plain, is given in A or AX.  p_kind, p_type: what it is;  how many bytes, 0: it is on the stack like the others */
+static u8 in_ax(void) {
+	u8 t = p_type, k = cls(t);
+	u16 size;
+	if (p_kind == S_REF || p_kind == S_CREF) { return open_array(p_type) ? 0 : 2; }
+	if (counted(p_type) || k < K_INT || (k > K_ENUM && k != K_PTR && k != K_Q8)) { return 0; }
+	size = types[t].size;
+	return (u8) size;
+}
+static void hand_over(void) {            /* it was put there just now: not that */
+	u8 n = in_ax();
+	u16 to = n == 1 ? RT_PUSH1 : RT_PUSH2;
+	if (!n || error) { return; }
+	if (code_get((u16) (here - 3)) != 0x20 || code_get((u16) (here - 2)) != (u8) to || code_get((u16) (here - 1)) != (u8) (to >> 8)) {
+		if (!far_over) { err(99); }     /* (when the block was full just now, this code is for nobody) */
+		return;
+	}
+	here -= 3;
+}
+static void en_all(u16 locals) {
+	if (en_hand) { jsr(en_hand == 1 ? RT_PUSH1 : RT_PUSH2); }
+	jsr(RT_ENTER);
+	b1(fp_of(level));
+	w2(en_params);
+	w2(locals);
+}
+static void en_away(void) {             /* the beginning goes on here, and then comes back */
+	code_put(en_at, 0x4c);
+	patch((u16) (en_at + 1), here);
+}
+static void lg_enters(struct sym* self) {
+	struct sym* s = self;
+	u8 i;
+	en_params = E.v;
+	en_hand = 0;
+	if (self->n && !self->owner) {
+		for (i = 0; i != self->n; i++) { s = follow(s); }
+		p_kind = s->kind;
+		p_type = s->type;
+		en_hand = in_ax();
+	}
+	en_at = here;
+	if (level != 2 || en_params > 250 || (u16) (local_n - en_params) > 250) {
+		en_all(0);
+		en_at = (u16) (here - 8);
+		en_hand = 0;
+	} else if (en_hand == 1) {
+		b2(0xa2, (u8) (en_params - 1));
+		b2(0xa0, 0);
+		jsr(RT_ENTERB);
+	} else if (en_hand) {
+		b2(0x92, RT_SP);
+		b2(0xa9, (u8) (en_params - 2));
+		b2(0xa0, 0);
+		jsr(RT_ENTERW);
+	} else if (en_params) {
+		b2(0xa9, (u8) en_params);
+		b2(0xa0, 0);
+		jsr(RT_ENTER2);
+	} else {
+		b2(0xa0, 0);
+		jsr(RT_ENTER0);
+	}
+	en_n = (u8) (here - en_at);
+}
+static void lg_left(struct sym* self, u8 k) {   /* k: K_STRING: it gives one of these */
+	u16 locals = local_n - en_params, at;
+	u8 p = (u8) en_params;
+	if (k == K_STRING || en_n == 8) {
+		jsr(k == K_STRING ? RT_LEAVESTR : RT_LEAVE);
+		b1(fp_of(level));
+		w2(en_params);
+		if (k == K_STRING) { w2(self->ext); }
+	} else if (!p && locals == 2) {
+		b1(0x60);
+		if (!error) {
+			code_put(en_at, 0x20);
+			patch((u16) (en_at + 1), RT_ENTERZ);
+			code_put((u16) (en_at + 3), 0x80);
+			code_put((u16) (en_at + 4), 0);
+		}
+		return;
+	} else {
+		ldy(p);
+		b3(0x4c, k ? RT_LEAVE2 : RT_LEAVEP);
+	}
+	at = (u16) (en_at + en_n);
+	if (en_n == 8) {
+		patch((u16) (at - 2), locals);
+	} else if (locals > 253) {
+		if (!error) { en_away(); }
+		en_all(locals);
+		b3(0x4c, at);
+	} else if (!error) { code_put((u16) (at - 4), (u8) locals + en_hand); }
+}
+static void lg_ended(struct sym* self) {
 	struct sym* s = follow(self);
-	u16 at, table, params;
+	u16 at, table;
 	u8 i, n = self->n, f = fp_of(level);
 	if (node && !error) {
 		table = here;
@@ -190,16 +289,11 @@ static void lg_ended(struct sym* self, u16 size_at) {
 		}
 		table_ends(at);
 		if (error) { return; }
-		code_put((u16) (size_at - 6), 0x4c);
-		patch((u16) (size_at - 5), here);
-		params = (u16) (code_get((u16) (size_at - 2)) | (u16) code_get((u16) (size_at - 1)) << 8);
-		jsr(RT_ENTER);
-		b1(f);
-		w2(params);
-		w2((u16) (local_n - params));
+		en_away();
+		en_all((u16) (local_n - en_params));
 		ax_const(table);
 		big(RT_H_ENTER);
-		b3(0x4c, (u16) (size_at + 2));
+		b3(0x4c, (u16) (en_at + en_n));
 	}
 	while (of_this()) { lg_places_n--; }
 	while (fields_n) {
@@ -251,7 +345,7 @@ static void program_ends(void) {
 static u16 last_of(u16 list) {
 	u16 to;
 	for (;;) {
-		to = (u16) (code_get(list) | (u16) code_get((u16) (list + 1)) << 8);
+		to = next_in(list);
 		if (!to) { return list; }
 		list = to;
 	}
@@ -269,11 +363,11 @@ static u8 at_once(void) {
 		list = which == P_BREAK ? &breaks : &continues;
 	} else { return 0; }
 	a = jump(E.k == O_COND ? (u8) E.v : E.tmp);
-	patch(a, *list);
+	chained(a, *list);
 	*list = a;
 	if (E.k == O_LIST) {
 		if (E.lev) {                    /* "or": those before jump there too */
-			patch(last_of(E.v), *list);
+			chained(last_of(E.v), *list);
 			*list = E.v;
 		} else { chain_here(E.v); }
 	}
@@ -291,7 +385,10 @@ ENTRY u8 table_job_at_(u8 job, u8 x) {
 	case JOB_TABLE: table_at = table_of_type(x); break;
 	case JOB_GROWS: return grows(x);
 	case JOB_LEAVES: leaves(job_sym); break;
-	case JOB_ENDED: lg_ended(job_sym, E.v); break;
+	case JOB_ENDED: lg_ended(job_sym); break;
+	case JOB_ENTERS: lg_enters(job_sym); break;
+	case JOB_LAST: hand_over(); break;
+	case JOB_LEFT: lg_left(job_sym, x); break;
 	default: program_ends();
 	}
 	return 0;

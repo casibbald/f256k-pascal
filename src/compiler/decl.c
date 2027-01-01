@@ -288,6 +288,9 @@ static u8 far_next(void) {
 	return far_low;
 }
 static void stub(struct sym* self) {    /* what stands for a procedure whose body comes later, or lies elsewhere */
+#ifndef PARTS
+	if (self->lev == 1) { tp_here(); }
+#endif
 	self->val = here;
 	self->flag |= F_PLACED | F_JUMP;
 	if (far_mode && unit_now && self->lev == 1) {
@@ -299,9 +302,33 @@ static void stub(struct sym* self) {    /* what stands for a procedure whose bod
 		b3(0x4c, 0);
 	}
 }
+static void stub_or_not(struct sym* self) {
+#ifndef PARTS
+	u8 wanted;
+	if (tight && self->lev == 1) {
+		wanted = tp_new();
+		self->ext = tp_last();
+		if (!wanted && !self->slot) {
+			self->val = here;
+			self->flag |= F_PLACED;
+			return;
+		}
+	}
+#endif
+	stub(self);
+}
+#ifndef PARTS
+static u16 tp_cur;                      /* the number of this procedure, of level 2 */
+#endif
 static u8 go_far(struct sym* self) {     /* 0: there is no block left, so it stays here */
 	u16 room = (u16) (0xc000 - far_at), wanted = (u16) (512 << (far_mode & 7));
 	u8 i;
+#ifndef PARTS
+	if (tight) {
+		wanted = far_size(tp_cur);
+		if (!wanted) { wanted = 1024; }
+	}
+#endif
 	if (!far_block || room < wanted) {
 		i = far_next();
 		if (!i) { return 0; }
@@ -312,10 +339,17 @@ static u8 go_far(struct sym* self) {     /* 0: there is no block left, so it sta
 	code_put((u16) (self->val + 3), far_block);
 	near_here = here;
 	here = far_at;
+#ifndef PARTS
+	far_fresh = far_at == 0xa000;
+	tight_over = 0;
+#endif
 	far_now = far_block;
 	return 1;
 }
 static void go_near(void) {
+#ifndef PARTS
+	if (tight) { far_was(tp_cur, tight_over ? 0x2000 : (u16) (here - far_at)); }
+#endif
 	far_at = here;
 	here = near_here;
 	far_now = 0;
@@ -437,7 +471,7 @@ static void value_begins(u8 here_) {
 	if (first_value) { patch(last_value, here); } else { first_value = here; }
 }
 static void value_ends(u8 here_) {
-	if (!here_) { last_value = jump(0); }
+	if (!here_) { last_value = jump_long(0); }
 }
 
 static u8 type_of_value(void) {         /* what a variable is that is made for E; 0: that cannot be */
@@ -460,7 +494,7 @@ static void value(struct sym* s, u8 t, u8 here_) {
 		at = here;
 		typed(t);
 		if (error) { return; }
-		if (here_) { patch(over, here); }
+		if (here_) { land(over, here); }
 		value_begins(here_);
 		set(O_GLOB, t, at);
 	} else {
@@ -573,7 +607,7 @@ static void method_heading(u8 owner) {  /* in a record: its body comes later */
 		jsr(RT_RTERROR);
 		return;
 	}
-	stub(self);
+	stub_or_not(self);
 	self->flag |= F_FORWARD;
 	if (create) { self->flag |= F_CREATE; }
 	open_forwards++;
@@ -583,6 +617,9 @@ static void procedure(struct sym* outer, u8 is_function) {
 	struct sym* self;
 	struct sym* p;
 	struct sym* q;
+#ifndef PARTS
+	u16 start;
+#endif
 	u16 mark, outer_locals = local_n, outer_exits = exits, outer_first = first_value, outer_last = last_value;
 	struct sym* outer_function = in_function;
 	u8 types_before, n, outer_labels = open_labels, outer_forwards = open_forwards, keep, k, owner = 0, outer_self = self_t, outer_lev = self_lev;
@@ -684,13 +721,26 @@ static void procedure(struct sym* outer, u8 is_function) {
 			next();
 			need(T_SEMI, 1);
 		}
-		stub(self);
+		stub_or_not(self);
 		self->flag |= F_FORWARD;
 		open_forwards++;
 		outer_forwards++;
 	} else if (tok == T_EXTERNAL || tok == T_OVERLAY) {
 		err(200);
 	} else {
+#ifndef PARTS
+		start = here;
+		if (tight && level == 2) {
+			if (self->flag & (F_JUMP | F_PLACED)) {
+				tp_cur = self->ext;
+				k = tp_is_used(tp_cur);
+			} else {
+				k = tp_new();
+				tp_cur = tp_last();
+			}
+			if (!k && !self->slot) { tp_away = 1; }
+		}
+#endif
 		local_n = (u16) (params_size + 2);
 		if (self->type) {
 			self->ext = local_n;
@@ -712,10 +762,20 @@ static void procedure(struct sym* outer, u8 is_function) {
 		}
 		deeper(5);
 		k = far_mode && unit_now && level == 2 && self->slot != SLOT_INTERRUPT;
+#ifndef PARTS
+		if (tp_away) { k = 0; }
+#endif
 		if (k && !(far_mode & 16) && (u16) (data_top - here) > 16384) { k = 0; }
 		if (k) { k = go_far(self); }
 		block(self);
 		if (k) { go_near(); }
+#ifndef PARTS
+		if (level == 2 && tp_away) {
+			tp_away = 0;
+			if (!error) { here = start; }
+			label();
+		}
+#endif
 		deep -= 5;
 		need(T_SEMI, 1);
 	}
@@ -770,8 +830,8 @@ ENTRY void declarations(struct sym* self) {
 }
 
 static void block(struct sym* self) {
-	u16 params = params_size, size_at = 0;
-	u8 f, k;
+	u16 params = params_size;
+	u8 k;
 
 	calls_begin();
 	declarations(self);
@@ -779,21 +839,26 @@ static void block(struct sym* self) {
 	calls_begin();
 	if (tok != T_BEGIN) { err(12); return; }
 	if (open_forwards) { err(73); return; }
-	f = fp_of(level);
 	if (self) {
 		if ((self->flag & F_FAR) && far_now) {
 			patch((u16) (self->val + 4), here);
 		} else if (self->flag & F_FAR) {        /* there was still room for it here */
 			code_put(self->val, 0x4c);
 			patch((u16) (self->val + 1), here);
-		} else if (self->flag & F_JUMP) { patch((u16) (self->val + 1), here); } else { self->val = here; }
+		} else if (self->flag & F_JUMP) { patch((u16) (self->val + 1), here); } else {
+			self->val = here;
+#ifndef PARTS
+			if (level == 2) { tp_here(); }
+#endif
+		}
 		self->flag |= F_PLACED | F_OPEN;
 		if (self->slot == SLOT_INTERRUPT) { do_job(JOB_INTERRUPT_BEGINS); }
-		jsr(RT_ENTER);
-		b1(f);
-		w2(params);
-		size_at = here;
-		w2(0);
+		E.v = params;
+		job_sym = self;
+		table_job_at(JOB_ENTERS, 0);
+#ifndef PARTS
+		tight_procedure();
+#endif
 	} else {
 		code_main = here;
 	}
@@ -820,13 +885,8 @@ static void block(struct sym* self) {
 	}
 	job_sym = self;
 	if (large_used) { table_job_at(JOB_LEAVES, 0); }
-	jsr(k == K_STRING ? RT_LEAVESTR : RT_LEAVE);
-	b1(f);
-	w2(params);
-	if (k == K_STRING) { w2(self->ext); }
-	patch(size_at, (u16) (local_n - params));
+	table_job_at(JOB_LEFT, k);
 	job_sym = self;
-	E.v = size_at;
 	if (large_used) { table_job_at(JOB_ENDED, 0); }
 }
 
@@ -840,6 +900,9 @@ u8 compile(u16 first, u16 stop) {
 	far_block = 0;
 #ifndef PARTS
 	if (far_more) { far_more = 39; }
+#endif
+#ifndef PARTS
+	if (tight) { tight_begins(); }
 #endif
 	pictures = 0;
 	stop_at = stop;
@@ -887,8 +950,44 @@ u8 compile(u16 first, u16 stop) {
 	return error;
 }
 
+#ifndef PARTS
+/* The same with tight code: again and again, until nothing changes any more */
+static u8 compile_tight(u16 first) {
+	u8 e, n = 0;
+	far_mode = 0;
+	tight = 0;
+	for (;;) {
+		n++;
+		if (n == 60) { return 98; }
+		if (!far_over || !tight) { tight++; }   /* (what did not fit gets more room, and the rest is as it was) */
+		if (tight == 1 && !far_over) { far_sizes_begin(); }
+		src_begin();
+		e = compile(first, 0);
+		if (!e && !far_over && !far_mode && unit_n && (u16) (data_top - here) <= 1024) { e = 98; }
+		if (e) {
+			if (e != 98 || !unit_n) { return e; }
+			if (pictures && far_pic && !(far_mode & 8)) {
+				far_mode |= 8;
+			} else if (!far_mode) {
+				far_mode = 1;
+			} else if (!(far_mode & 16)) {
+				far_mode |= 16;
+			} else { return e; }
+			tight = 0;
+			far_over = 0;
+		} else if (!far_over && tight > 2 && !tight_failed && (!tight_changed || tight_wanted == 2)) { return 0; }
+	}
+}
+#endif
 ENTRY u8 compile_all(u16 first, u16 stop, u8 block_, u8 mode) {
 	u8 e;
+#ifndef PARTS
+	tight = 0;
+	if (tight_wanted) {
+		if (mode == 255) { return compile_tight(first); }
+		tight = TIGHT_AGAIN;
+	}
+#endif
 	far_mode = mode;
 	stop_block = block_;
 	if (mode != 255) {

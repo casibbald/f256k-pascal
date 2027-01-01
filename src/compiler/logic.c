@@ -157,7 +157,7 @@ ENTRY void one_side_(struct opnd* l, u8 or_) {
 		when = (u8) E.v;
 	}
 	l->v = jump(or_ ? when : when ^ 0x20);
-	patch(l->v, list);
+	chained(l->v, list);
 	chain_here(others);
 }
 ENTRY void other_side_(struct opnd* l, u8 or_) {
@@ -191,11 +191,11 @@ ENTRY void other_side_(struct opnd* l, u8 or_) {
 		when = E.tmp;
 		n = E.v;
 		for (;;) {
-			next_ = (u16) (code_get(n) | (u16) code_get((u16) (n + 1)) << 8);
+			next_ = next_in(n);
 			if (!next_) { break; }
 			n = next_;
 		}
-		patch(n, l->v);
+		chained(n, l->v);
 		n = E.v;
 	} else {
 		as_cond();

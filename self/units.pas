@@ -207,7 +207,7 @@ begin
     chain_here(exits);
     exits := list;
     open_labels := labels;
-    last_value := jump(0);
+    last_value := jump_long(0);
   end else need(T_END, 14);
   if error <> 0 then exit;
   if tok <> T_DOT then begin

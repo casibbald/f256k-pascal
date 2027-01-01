@@ -116,6 +116,7 @@ begin
       lev := s^.lev;
       gives := s^.typ;
       set_(O_CONST, t, s^.val_);
+      tp_uses(found.v);
       go_heading_of(@a, s);
       go_heading_type(@b, t);
       if alike(@a, @b) <> 0 then begin

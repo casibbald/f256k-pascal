@@ -17,19 +17,19 @@ const
   O_LOC = 2;
   O_AX = 5;
   O_HW = 11;
-  RT_R = $28;
+  RT_ADDHW = $7ab;
+  RT_DIV = $67a;
   RT_L = $2a;
-  RT_MUL = $594;
-  RT_UDIV = $5f9;
-  RT_UMOD = $603;
-  RT_DIV = $627;
-  RT_MOD = $635;
-  RT_SHL = $651;
-  RT_SHR = $669;
-  RT_ADDHW = $73a;
-  RT_QDIV = $81e;
-  RT_QMUL = $823;
-  RT_SWAPR = $84b;
+  RT_MOD = $688;
+  RT_MUL = $5e7;
+  RT_QDIV = $88f;
+  RT_QMUL = $894;
+  RT_R = $28;
+  RT_SHL = $6a4;
+  RT_SHR = $6cf;
+  RT_SWAPR = $8bc;
+  RT_UDIV = $64c;
+  RT_UMOD = $656;
   T_PLUS = 5;
   T_MINUS = 6;
   T_STAR = 7;
@@ -63,7 +63,7 @@ end;
 
 procedure with_low(op: byte);
 begin
-  if m_k = $11 then b2($a0, m_v shr 8);
+  if m_k = $11 then ldy(m_v shr 8);
   b1(op or m_k);
   b1(m_v);
   if m_k = $d then b1(m_v shr 8);
@@ -74,7 +74,7 @@ begin
   if m_b <> 0 then b2(op or 9, 0)
   else if m_k = 9 then b2(op or 9, m_v shr 8)
   else if m_k = $11 then begin
-    b1($c8);
+    y_step($c8);
     b2(op or $11, m_v);
   end else begin
     b1(op or m_k);
@@ -122,10 +122,10 @@ begin
   if narrow <> 0 then b2($85, RT_L)
   else ax_to(RT_L);
   if (m_k = $11) and (m_b = 0) and (narrow = 0) then begin
-    b2($a0, m_v shr 8 + 1);
+    ldy(m_v shr 8 + 1);
     b2($b1, m_v);
     b1($aa);
-    b1($88);
+    y_step($88);
     b2($b1, m_v);
     m_set(5, RT_L, 0);
     exit;

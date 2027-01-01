@@ -11,7 +11,7 @@ static void m_set(u8 k, u16 v, u8 b) {
 	m_b = b;
 }
 static void with_low(u8 op) {
-	if (m_k == 0x11) { b2(0xa0, (u8) (m_v >> 8)); }
+	if (m_k == 0x11) { ldy((u8) (m_v >> 8)); }
 	b1(op | m_k);
 	b1((u8) m_v);
 	if (m_k == 0x0d) { b1((u8) (m_v >> 8)); }
@@ -22,7 +22,7 @@ static void with_high(u8 op) {
 	} else if (m_k == 9) {
 		b2(op | 9, (u8) (m_v >> 8));
 	} else if (m_k == 0x11) {
-		b1(0xc8);
+		INY;
 		b2(op | 0x11, (u8) m_v);
 	} else {
 		b1(op | m_k);
@@ -62,10 +62,10 @@ static u8 both(struct opnd* l, u8 local) {  /* local: it may be behind a frame, 
 static void turn(void) {                /* AX and the other change places */
 	if (narrow) { b2(0x85, RT_L); } else { ax_to(RT_L); }
 	if (m_k == 0x11 && !m_b && !narrow) {
-		b2(0xa0, (u8) ((m_v >> 8) + 1));
+		ldy((u8) ((m_v >> 8) + 1));
 		b2(0xb1, (u8) m_v);
 		b1(0xaa);
-		b1(0x88);
+		DEY;
 		b2(0xb1, (u8) m_v);
 		m_set(5, RT_L, 0);
 		return;

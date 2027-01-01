@@ -10,6 +10,8 @@ for d in('/P','/Applications','/Applications/Programming','/Applications/Program
 def put(to,b):
     with fs.openbin(to,'w') as o: o.write(b)
 b=open(pgz,'rb').read(); put('/P/p.pgz',b); put('/Applications/Programming/Pascal/pascal.pgz',b)
+s=os.path.join(os.path.dirname(os.path.abspath(pgz)),'pascalc.pgz')
+if os.path.exists(s): put('/P/c.pgz',open(s,'rb').read())
 s=os.path.join(os.path.dirname(os.path.abspath(pgz)),'start.pgz')
 if os.path.exists(s): put('/P/s.pgz',open(s,'rb').read())
 for p in sorted(glob.glob(here+'/*.pas')+glob.glob(here+'/*.inc')+glob.glob(here+'/*.bin')): put('/Applications/Programming/Pascal/Examples/'+os.path.basename(p),open(p,'rb').read())

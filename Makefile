@@ -65,19 +65,31 @@ build/pascal.k2: build/compiler.pgz build/run.h build/words.bin src/k2/session.s
 	$(PYTHON) tools/pack_session.py build/run.bin build/run.h build/compiler.pgz build/words.bin src/k2/session.s src/k2/messages.txt src/k2/messages_bg.txt $@
 programs/catch.bin: programs/catch.txt tools/make_sprites.py
 	$(PYTHON) tools/make_sprites.py $< $@
-build/card.done: build/pascal.pgz build/pascal.k2 $(CARDED)
+# the compiler in its own language, as a program for the K2
+build/pascalc.pgz: build/pascal.so build/words.bin $(wildcard self/*.pas) src/k2/messages.txt tools/pack_self.py tools/pack.py
+	$(PYTHON) tools/pack_self.py $@
+# all that the K2 needs to make that itself: docs/SELFHOST.md
+SELFCARD := build/selfcard/Projects/Pascal
+build/selfcard: build/pascalc.pgz
+	rm -rf $@; mkdir -p $(SELFCARD)
+	cp self/*.pas src/run/*.s build/words.bin $(SELFCARD)/
+	printf '%s.s\n' $(basename $(notdir $(RUN))) > $(SELFCARD)/run.lst
+	ls self | grep -v 'assembler\|places\|compare' > $(SELFCARD)/units.lst
+	printf 'run run.bin\n52 words.bin\n8 sentences.bin\n' > $(SELFCARD)/pascal.with
+	$(PYTHON) tools/pack_self.py --sentences $(SELFCARD)/sentences.bin
+build/card.done: build/pascal.pgz build/pascal.k2 build/pascalc.pgz $(CARDED)
 	@mkdir -p $(CARD)/Examples $(CARD)/Units
-	cp build/pascal.pgz build/pascal.k2 $(CARD)/
+	cp build/pascal.pgz build/pascal.k2 build/pascalc.pgz $(CARD)/
 	cp programs/*.pas programs/*.inc programs/*.bin $(CARD)/Examples/
 	cp -R programs/shapes $(CARD)/Examples/
 	cp -R units/. $(CARD)/Units/
 	touch $@
 build/start.pgz: tests/start.c | $(OSCAR64)
 	$(K2C) -i=$(F256LIB) -o=$@ $<
-build/card.img: build/pascal.pgz build/start.pgz tests/card.py $(CARDED)
+build/card.img: build/pascal.pgz build/pascalc.pgz build/start.pgz tests/card.py $(CARDED)
 	$(PYTHON) tests/card.py build/pascal.pgz $@
 
-test: build/pascal build/pascal.so build/pascal.k2 build/compiler.pgz build/words.bin
+test: build/pascal build/pascal.so build/pascal.k2 build/compiler.pgz build/words.bin build/pascalc.pgz
 	$(PYTHON) tests/test_sim.py
 	$(PYTHON) tests/test_real.py
 	$(PYTHON) tests/test_long.py
@@ -93,7 +105,10 @@ test: build/pascal build/pascal.so build/pascal.k2 build/compiler.pgz build/word
 	$(PYTHON) tests/test_far.py 60
 	@if command -v fpc >/dev/null; then $(PYTHON) tests/free_chance.py 0 300 && $(PYTHON) tests/free_pointers.py 0 300 && $(PYTHON) tests/free_long.py 0 300 && $(PYTHON) tests/free_methods.py 0 200 && $(PYTHON) tests/free_classes.py 0 200 && $(PYTHON) tests/free_own.py 0 200 && $(PYTHON) tests/free_texts.py 0 200 && $(PYTHON) tests/free_texts.py 200 400 unicode && $(PYTHON) tests/free_arrays.py 0 200; else echo 'No Free Pascal (fpc): free_chance.py and free_pointers.py not tried.'; fi
 	$(PYTHON) tests/test_session.py
+	$(PYTHON) tests/test_tight.py
 	$(PYTHON) tests/test_self.py
+	$(PYTHON) tests/test_maker.py
+	$(PYTHON) tests/test_assembler.py
 	$(PYTHON) tests/test_gfx.py 60
 	$(PYTHON) tests/test_k2.py
 	$(PYTHON) tests/stack.py

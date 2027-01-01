@@ -101,6 +101,9 @@ extern u16 table_at;
 #define JOB_PROGRAM_ENDS 6
 #define JOB_GROWS 7
 #define JOB_AT_ONCE 8
+#define JOB_ENTERS 9
+#define JOB_LEFT 10
+#define JOB_LAST 11
 #define JOB_INDEX 0
 #define JOB_LETTER 1
 #define JOB_FUNCTION 2
@@ -144,6 +147,7 @@ void text_(u8 inside);
 struct sym* from_beginning_(void);
 u8 pointers_fit_(u8 t);
 void names_again_(struct sym* p, u8 n);
+void one_more_or_less_(u16 v, u8 size, u8 down);
 void check_range_(u8 t);
 u8 enumeration_(void);
 void heading_of_(struct heading* h, struct sym* s);
@@ -251,6 +255,7 @@ void other_side_(struct opnd* l, u8 or_);
 #define from_beginning_ from_beginning
 #define pointers_fit_ pointers_fit
 #define names_again_ names_again
+#define one_more_or_less_ one_more_or_less
 #define check_range_ check_range
 #define enumeration_ enumeration
 #define heading_of_ heading_of

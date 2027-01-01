@@ -32,6 +32,8 @@ const
   JOB_PROGRAM_ENDS = 6;
   JOB_GROWS = 7;
   JOB_CLASS_TYPE = 8;
+  JOB_ENTERS = 9;
+  JOB_LEFT = 10;
   K_NONE = 0;
   K_INT = 1;
   K_ENUM = 4;
@@ -45,12 +47,9 @@ const
   O_GLOB = 1;
   O_LOC = 2;
   O_TEXT = 10;
-  RT_HALT = $320;
-  RT_RTERROR = $328;
-  RT_FARCALL = $414;
-  RT_ENTER = $44a;
-  RT_LEAVE = $50b;
-  RT_LEAVESTR = $580;
+  RT_FARCALL = $3e5;
+  RT_HALT = $2f1;
+  RT_RTERROR = $2f9;
   S_CONST = 1;
   S_TYPE = 2;
   S_VAR = 3;
@@ -102,6 +101,7 @@ const
   T_STRING = 67;
   T_TYPE = 70;
   T_VAR = 72;
+  TIGHT_AGAIN = 99;
   TY_INT = 1;
   TY_CHAR = 3;
   TY_REAL = 5;
@@ -125,6 +125,7 @@ var
   naming: psym;
   far_block: byte;
   far_at: word;
+  tp_cur: word;
 
 procedure method_heading(owner: byte); forward;
 function type_spec: byte; forward;
@@ -482,6 +483,7 @@ end;
 { what stands for a procedure whose body comes later, or lies elsewhere }
 procedure stub(self_: psym);
 begin
+  if self_^.lev = 1 then tp_here;
   self_^.val_ := here;
   self_^.flag := self_^.flag or (F_PLACED or F_JUMP);
   if (far_mode <> 0) and (unit_now <> 0) and (self_^.lev = 1) then begin
@@ -492,6 +494,22 @@ begin
   end else b3($4c, 0);
 end;
 
+procedure stub_or_not(self_: psym);
+var
+  wanted: byte;
+begin
+  if (tight <> 0) and (self_^.lev = 1) then begin
+    wanted := tp_new;
+    self_^.ext := tp_last;
+    if (wanted = 0) and (self_^.slot = 0) then begin
+      self_^.val_ := here;
+      self_^.flag := self_^.flag or F_PLACED;
+      exit;
+    end;
+  end;
+  stub(self_);
+end;
+
 { 0: there is no block left, so it stays here }
 function go_far(self_: psym): byte;
 var
@@ -500,6 +518,10 @@ var
 begin
   room := 49152 - far_at;
   wanted := 512 shl (far_mode and 7);
+  if tight <> 0 then begin
+    wanted := far_size(tp_cur);
+    if wanted = 0 then wanted := 1024;
+  end;
   if (far_block = 0) or (room < wanted) then begin
     i := far_next;
     if i = 0 then exit(0);
@@ -510,12 +532,20 @@ begin
   code_put(self_^.val_ + 3, far_block);
   near_here := here;
   here := far_at;
+  far_fresh := ord(far_at = 40960);
+  tight_over := 0;
   far_now := far_block;
   Result := 1;
 end;
 
 procedure go_near;
+var
+  v1_: word;
 begin
+  if tight <> 0 then begin
+    if tight_over <> 0 then v1_ := $2000 else v1_ := word(here - far_at);
+    far_was(tp_cur, v1_);
+  end;
   far_at := here;
   here := near_here;
   far_now := 0;
@@ -652,7 +682,7 @@ end;
 
 procedure value_ends(here_: byte);
 begin
-  if here_ = 0 then last_value := jump(0);
+  if here_ = 0 then last_value := jump_long(0);
 end;
 
 { what a variable is that is made for E; 0: that cannot be }
@@ -686,7 +716,7 @@ begin
     at := here;
     typed(t);
     if error <> 0 then exit;
-    if here_ <> 0 then patch(over, here);
+    if here_ <> 0 then land(over, here);
     value_begins(here_);
     set_(O_GLOB, t, at);
   end else begin
@@ -827,7 +857,7 @@ begin
     jsr(RT_RTERROR);
     exit;
   end;
-  stub(self_);
+  stub_or_not(self_);
   self_^.flag := self_^.flag or F_FORWARD;
   if create <> 0 then self_^.flag := self_^.flag or F_CREATE;
   inc(open_forwards);
@@ -836,7 +866,7 @@ end;
 procedure procedure_(outer: psym; is_function: byte);
 var
   self_, p, q, outer_function, outer_method: psym;
-  mark_, outer_locals, outer_exits, outer_first, outer_last: word;
+  start, mark_, outer_locals, outer_exits, outer_first, outer_last: word;
   types_before, n, outer_labels, outer_forwards, keep, k, owner, outer_self, outer_lev: byte;
 begin
   outer_locals := local_n;
@@ -962,12 +992,23 @@ begin
       next;
       need(T_SEMI, 1);
     end;
-    stub(self_);
+    stub_or_not(self_);
     self_^.flag := self_^.flag or F_FORWARD;
     inc(open_forwards);
     inc(outer_forwards);
   end else if (tok = T_EXTERNAL) or (tok = T_OVERLAY) then err(200)
   else begin
+    start := here;
+    if (tight <> 0) and (level = 2) then begin
+      if self_^.flag and (F_JUMP or F_PLACED) <> 0 then begin
+        tp_cur := self_^.ext;
+        k := tp_is_used(tp_cur);
+      end else begin
+        k := tp_new;
+        tp_cur := tp_last;
+      end;
+      if (k = 0) and (self_^.slot = 0) then tp_away := 1;
+    end;
     local_n := params_size + 2;
     if self_^.typ <> 0 then begin
       self_^.ext := local_n;
@@ -990,10 +1031,16 @@ begin
     end;
     deeper(5);
     k := ord((far_mode <> 0) and (unit_now <> 0) and (level = 2) and (self_^.slot <> SLOT_INTERRUPT));
+    if tp_away <> 0 then k := 0;
     if (k <> 0) and (far_mode and 16 = 0) and (word(data_top - here) > 16384) then k := 0;
     if k <> 0 then k := go_far(self_);
     block(self_);
     if k <> 0 then go_near();
+    if (level = 2) and (tp_away <> 0) then begin
+      tp_away := 0;
+      if error = 0 then here := start;
+      dropped := label_;
+    end;
     dec(deep, 5);
     need(T_SEMI, 1);
   end;
@@ -1071,12 +1118,10 @@ end;
 
 procedure block(self_: psym);
 var
-  params, size_at: word;
-  f, k: byte;
-  v1_: integer;
+  params: word;
+  k: byte;
 begin
   params := params_size;
-  size_at := 0;
   calls_begin;
   declarations(self_);
   if error <> 0 then exit;
@@ -1089,21 +1134,22 @@ begin
     err(73);
     exit;
   end;
-  f := fp_of(level);
   if self_ <> nil then begin
     if (self_^.flag and F_FAR <> 0) and (far_now <> 0) then patch(self_^.val_ + 4, here)
     else if self_^.flag and F_FAR <> 0 then begin  { there was still room for it here }
       code_put(self_^.val_, $4c);
       patch(self_^.val_ + 1, here);
     end else if self_^.flag and F_JUMP <> 0 then patch(self_^.val_ + 1, here)
-    else self_^.val_ := here;
+    else begin
+      self_^.val_ := here;
+      if level = 2 then tp_here;
+    end;
     self_^.flag := self_^.flag or (F_PLACED or F_OPEN);
     if self_^.slot = SLOT_INTERRUPT then dropped := object_job(JOB_INTERRUPT_BEGINS, 0, 0);
-    jsr(RT_ENTER);
-    b1(f);
-    w2(params);
-    size_at := here;
-    w2(0);
+    found.v := params;
+    job_sym := self_;
+    dropped := table_job_at(JOB_ENTERS, 0);
+    tight_procedure;
   end else code_main := here;
   if first_value <> 0 then begin
     b3($4c, first_value);
@@ -1122,7 +1168,7 @@ begin
   end;
   calls_begin;
   k := 0;
-  self_^.flag := self_^.flag and not F_OPEN;
+  self_^.flag := self_^.flag and lo(not F_OPEN);
   if self_^.typ <> 0 then begin
     k := cls(self_^.typ);
     set_(O_LOC, self_^.typ, self_^.ext);
@@ -1132,14 +1178,8 @@ begin
   end;
   job_sym := self_;
   if large_used <> 0 then dropped := table_job_at(JOB_LEAVES, 0);
-  if k = K_STRING then v1_ := RT_LEAVESTR else v1_ := RT_LEAVE;
-  jsr(v1_);
-  b1(f);
-  w2(params);
-  if k = K_STRING then w2(self_^.ext);
-  patch(size_at, local_n - params);
+  dropped := table_job_at(JOB_LEFT, k);
   job_sym := self_;
-  found.v := size_at;
   if large_used <> 0 then dropped := table_job_at(JOB_ENDED, 0);
 end;
 
@@ -1156,6 +1196,7 @@ begin
   far_over := 0;
   far_block := 0;
   if far_more <> 0 then far_more := 39;
+  if tight <> 0 then tight_begins;
   pictures := 0;
   stop_at := stop;
   names_begin;
@@ -1202,10 +1243,46 @@ begin
   Result := error;
 end;
 
+{ The same with tight code: again and again, until nothing changes any more }
+function compile_tight(first: word): byte;
+var
+  e, n: byte;
+begin
+  n := 0;
+  far_mode := 0;
+  tight := 0;
+  while true do begin
+    inc(n);
+    if n = 60 then exit(98);
+    if (far_over = 0) or (tight = 0) then begin
+      inc(tight);  { (what did not fit gets more room, and the rest is as it was) }
+    end;
+    if (tight = 1) and (far_over = 0) then far_sizes_begin;
+    src_begin;
+    e := compile(first, 0);
+    if (e = 0) and (far_over = 0) and (far_mode = 0) and (unit_n <> 0) and (word(data_top - here) <= 1024) then e := 98;
+    if e <> 0 then begin
+      if (e <> 98) or (unit_n = 0) then exit(e);
+      if (pictures <> 0) and (far_pic <> 0) and (far_mode and 8 = 0) then far_mode := far_mode or 8
+      else if far_mode = 0 then far_mode := 1
+      else if far_mode and 16 = 0 then far_mode := far_mode or 16
+      else exit(e);
+      tight := 0;
+      far_over := 0;
+    end else if (far_over = 0) and (tight > 2) and (tight_failed = 0) and ((tight_changed = 0) or (tight_wanted
+        = 2)) then exit(0);
+  end;
+end;
+
 function compile_all(first: word; stop: word; block_: byte; mode: byte): byte;
 var
   e: byte;
 begin
+  tight := 0;
+  if tight_wanted <> 0 then begin
+    if mode = 255 then exit(compile_tight(first));
+    tight := TIGHT_AGAIN;
+  end;
   far_mode := mode;
   stop_block := block_;
   if mode <> 255 then begin

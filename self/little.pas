@@ -12,6 +12,7 @@ procedure names_again(p: psym; n: byte);
 procedure check_range(t: byte);
 procedure aside(l: popnd);
 function enumeration: byte;
+procedure one_more_or_less(v: word; size: byte; down: byte);
 
 implementation
 
@@ -26,9 +27,9 @@ const
   O_CONST = 0;
   O_FAC = 6;
   O_STK = 7;
-  RT_RANGE = $75a;
-  RT_LPUSH = $7bf;
-  RT_FPUSH = $1c15;
+  RT_FPUSH = $1c06;
+  RT_LPUSH = $830;
+  RT_RANGE = $7cb;
   S_KEY = 0;
   S_CONST = 1;
   S_TYPE = 2;
@@ -333,7 +334,28 @@ begin
   Result := t;
 end;
 
+procedure one_more_or_less(v: word; size: byte; down: byte);
+var
+  v1_: byte;
+begin
+  dropped := label_;
+  if size = 1 then begin
+    if down <> 0 then v1_ := $ce else v1_ := $ee;
+    b3(v1_, v);
+  end else if down <> 0 then begin
+    b3($ad, v);
+    b2($d0, 3);
+    b3($ce, v + 1);
+    b3($ce, v);
+  end else begin
+    b3($ee, v);
+    b2($d0, 3);
+    b3($ee, v + 1);
+  end;
+end;
+
 begin
   go_text := text_word;
   go_from_beginning := from_beginning;
+  go_one_more_or_less := one_more_or_less;
 end.

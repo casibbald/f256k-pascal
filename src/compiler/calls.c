@@ -143,11 +143,21 @@ static void go(u16 to, u8 slot) {       /* call it.  slot: a virtual one, so the
 		b2(0xa9, (u8) (bytes + 2));
 		b2(0xa0, (u8) (2 * slot + 2));
 		jsr(RT_VCALL);
-	} else { jsr(to); }
+		return;
+	}
+#ifndef PARTS
+	tp_uses(to);
+#endif
+	if (far_now && code_get((u16) (to + 3)) == far_now && code_get(to) == 0x20 && code_get((u16) (to + 1)) == (u8) RT_FARCALL
+		&& code_get((u16) (to + 2)) == (u8) (RT_FARCALL >> 8)) {
+		slot = code_get((u16) (to + 5));        /* it lies in the same block: then there directly.  (0: its body is still to come) */
+		if (slot) { to = (u16) (code_get((u16) (to + 4)) | (u16) slot << 8); }
+	}
+	jsr(to);
 }
-static void arguments(struct heading* h) {
+static void arguments(struct heading* h, u8 owner) {
 	u16 so_far = 0;
-	u8 n = h->n;
+	u8 n = h->n, kind, t;
 	bytes = 0;
 	if (!n) {
 		no_arguments();
@@ -157,8 +167,10 @@ static void arguments(struct heading* h) {
 	for (;;) {
 		deeper(12);
 		param(h);
-		so_far += place_of(p_kind, p_type);
-		argument(p_kind, p_type);
+		kind = p_kind;
+		t = p_type;
+		so_far += place_of(kind, t);
+		argument(kind, t);
 		deep -= 12;
 		if (error) { return; }
 		n--;
@@ -167,6 +179,10 @@ static void arguments(struct heading* h) {
 	}
 	bytes = so_far;
 	need(T_RPAR, 5);
+	if (owner) { return; }          /* (methods: RT_VCALL needs A) */
+	p_kind = kind;
+	p_type = t;
+	table_job_at(JOB_LAST, 0);
 }
 /* Arrays, records and sets: AX is the address of the function's own variable.  Its place on the stack is free already, but the bytes are still there; so they
  * are copied, unless the statement ends here and takes them at once */
@@ -203,7 +219,7 @@ ENTRY void call_(struct sym* s) {
 	direct = 0;
 	if (s->slot == SLOT_INTERRUPT) { err(218); return; }
 	heading_of(&h, s);
-	arguments(&h);
+	arguments(&h, s->owner);
 	go(to, slot);
 	lent_back(lent, h.gives);
 	temps = before;
@@ -229,7 +245,7 @@ ENTRY void call_value_(void) {
 		push_ax(&l);
 		l.k = O_AX;
 	}
-	arguments(&h);
+	arguments(&h, 0);
 	if (l.k != O_GLOB) {
 		at = RT_P1;
 		pull_to(RT_P1);

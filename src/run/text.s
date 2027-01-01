@@ -1094,4 +1094,3 @@ setdrop: lda P1
         sta SP+1
         rts
 STRBUF: .res 256
-LINE:   .res 128

@@ -2,7 +2,7 @@ unit Calls;
 { calls.c: calls, and what is given with them.  Headings are in own.c. }
 {$B-,R-}
 interface
-uses Kinds, Scan, Gen, Arrays, Large, Words, Expr, Logic, Headings;
+uses Kinds, Outside, Scan, Gen, Tables, Arrays, Large, Words, Expr, Logic, Headings;
 
 procedure calls_begin;
 procedure given_back(t: byte);
@@ -17,6 +17,7 @@ const
   JOB_GIVE_BACK = 4;
   JOB_FAR_BEGIN = 6;
   JOB_OPEN = 10;
+  JOB_LAST = 11;
   JOB_GIVEN = 16;
   K_REAL = 5;
   K_STRING = 6;
@@ -37,19 +38,20 @@ const
   PROP_SETS = 2;
   PROP_NO_READ = 4;
   PROP_NO_WRITE = 8;
-  RT_P1 = $22;
-  RT_R = $28;
+  RT_COPY = $9e9;
+  RT_FARCALL = $3e5;
+  RT_FPUSH = $1c06;
   RT_L = $2a;
-  RT_RTERROR = $328;
-  RT_LPUSH = $7bf;
-  RT_PUSH1 = $856;
-  RT_PUSH2 = $85f;
-  RT_PUSHVAL = $948;
-  RT_COPY = $978;
-  RT_SPAR = $14b5;
-  RT_SETPAR = $1834;
-  RT_VCALL = $1a11;
-  RT_FPUSH = $1c15;
+  RT_LPUSH = $830;
+  RT_P1 = $22;
+  RT_PUSH1 = $8c7;
+  RT_PUSH2 = $8d0;
+  RT_PUSHVAL = $9b9;
+  RT_R = $28;
+  RT_RTERROR = $2f9;
+  RT_SETPAR = $18a5;
+  RT_SPAR = $1526;
+  RT_VCALL = $1a02;
   S_VAR = 3;
   S_REF = 4;
   S_CREF = 6;
@@ -264,13 +266,21 @@ begin
     b2($a9, bytes + 2);
     b2($a0, 2 * slot + 2);
     jsr(RT_VCALL);
-  end else jsr(to_);
+    exit;
+  end;
+  tp_uses(to_);
+  if (far_now <> 0) and (code_get(to_ + 3) = far_now) and (code_get(to_) = $20) and (code_get(to_ +
+      1) = lo(RT_FARCALL)) and (code_get(to_ + 2) = RT_FARCALL shr 8) then begin
+    slot := code_get(to_ + 5);  { it lies in the same block: then there directly.  (0: its body is still to come) }
+    if slot <> 0 then to_ := code_get(to_ + 4) or word(slot) shl 8;
+  end;
+  jsr(to_);
 end;
 
-procedure arguments(h: pheading);
+procedure arguments(h: pheading; owner: byte);
 var
   so_far: word;
-  n: byte;
+  n, kind, t: byte;
 begin
   so_far := 0;
   n := h^.n;
@@ -283,8 +293,10 @@ begin
   while true do begin
     deeper(12);
     param(h);
-    inc(so_far, place_of(p_kind, p_type));
-    argument(p_kind, p_type);
+    kind := p_kind;
+    t := p_type;
+    inc(so_far, place_of(kind, t));
+    argument(kind, t);
     dec(deep, 12);
     if error <> 0 then exit;
     dec(n);
@@ -293,6 +305,12 @@ begin
   end;
   bytes := so_far;
   need(T_RPAR, 5);
+  if owner <> 0 then begin
+    exit;  { (methods: RT_VCALL needs A) }
+  end;
+  p_kind := kind;
+  p_type := t;
+  dropped := table_job_at(JOB_LAST, 0);
 end;
 
 { Arrays, records and sets: AX is the address of the
@@ -350,7 +368,7 @@ begin
     exit;
   end;
   heading_of(@h, s);
-  arguments(@h);
+  arguments(@h, s^.owner);
   go(to_, slot);
   lent_back(lent, h.gives);
   temps := before;
@@ -383,7 +401,7 @@ begin
     push_ax(@l);
     l.k := O_AX;
   end;
-  arguments(@h);
+  arguments(@h, 0);
   if l.k <> O_GLOB then begin
     at := RT_P1;
     pull_to(RT_P1);

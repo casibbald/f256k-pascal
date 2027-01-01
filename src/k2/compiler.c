@@ -26,9 +26,6 @@
 #pragma section(func_code, 0)
 #pragma section(func_data, 0)
 #pragma region(func, 0x8000, 0x9000, , 4, {func_code, func_data})
-#pragma section(more_code, 0)           /* in the same block, behind src/run/gfx.s: it is there whenever func is */
-#pragma section(more_data, 0)
-#pragma region(more, 0x9820, 0xa000, , 4, {more_code, more_data})
 #pragma section(call_code, 0)
 #pragma section(call_data, 0)
 #pragma region(call, 0x8000, 0x9700, , 5, {call_code, call_data})       /* behind it is src/run/long.s */
@@ -53,7 +50,7 @@
 #pragma section(little_data, 0)
 #pragma section(little_bss, 0, , , bss)
 #pragma region(little, 0x8000, 0xa000, , 10, {little_code, little_data, little_bss})
-#if RT_GFX_END > 0x3820
+#if RT_GFX_END > 0x4000
 #error gfx.s is too long
 #endif
 
@@ -76,12 +73,8 @@
 #pragma data(func_data)
 #include "../compiler/func.c"
 #include "../compiler/headings.c"
-#pragma code(more_code)
-#pragma data(more_data)
-#include "../compiler/logic.c"
 #pragma code(call_code)
 #pragma data(call_data)
-#include "../compiler/calls.c"
 #include "../compiler/whole.c"
 #pragma code(wide_code)
 #pragma data(wide_data)
@@ -108,10 +101,14 @@
 #pragma bss(large_bss)
 #include "../compiler/large.c"
 #include "../compiler/arrays.c"
+#pragma bss(bss)
+#include "../compiler/logic.c"
 #pragma code(grow_code)
 #pragma data(grow_data)
 #pragma bss(grow_bss)
 #include "../compiler/words.c"
+#pragma bss(bss)
+#include "../compiler/calls.c"
 #pragma code(code)
 #pragma data(data)
 #pragma bss(bss)
@@ -131,15 +128,15 @@ __noinline void further(void) { VISIT(STD_BLOCK, further_()); }
 __noinline void set_of(void) { VISIT(STD_BLOCK, set_of_()); }
 __noinline u8 constant(void) { u8 r; VISIT(STD_BLOCK, r = constant_()); return r; }
 __noinline void index_into(i16 lo, i16 hi, u16 size, u8 element) { VISIT(STMT_BLOCK, index_into_(lo, hi, size, element)); }
-__noinline void binary(u8 op, struct opnd* l) { VISIT(FUNC_BLOCK, binary_(op, l)); }
-__noinline void conform(u8 t) { VISIT(FUNC_BLOCK, conform_(t)); }
-__noinline void one_side(struct opnd* l, u8 or_) { VISIT(FUNC_BLOCK, one_side_(l, or_)); }
-__noinline void other_side(struct opnd* l, u8 or_) { VISIT(FUNC_BLOCK, other_side_(l, or_)); }
-__noinline void call(struct sym* s) { VISIT(CALL_BLOCK, call_(s)); }
+__noinline void binary(u8 op, struct opnd* l) { VISIT(LARGE_BLOCK, binary_(op, l)); }
+__noinline void conform(u8 t) { VISIT(LARGE_BLOCK, conform_(t)); }
+__noinline void one_side(struct opnd* l, u8 or_) { VISIT(LARGE_BLOCK, one_side_(l, or_)); }
+__noinline void other_side(struct opnd* l, u8 or_) { VISIT(LARGE_BLOCK, other_side_(l, or_)); }
+__noinline void call(struct sym* s) { VISIT(GROW_BLOCK, call_(s)); }
 __noinline void parameters(struct sym* self) { VISIT(LAST_BLOCK, parameters_(self)); }
 __noinline u8 same_heading(u8 t, u8 u) { u8 r; VISIT(OBJ_BLOCK, r = same_heading_(t, u)); return r; }
 __noinline u8 heading_spec(void) { u8 r; VISIT(OBJ_BLOCK, r = heading_spec_()); return r; }
-__noinline void call_value(void) { VISIT(CALL_BLOCK, call_value_()); }
+__noinline void call_value(void) { VISIT(GROW_BLOCK, call_value_()); }
 __noinline void a_procedure(u8 t) { VISIT(OBJ_BLOCK, a_procedure_(t)); }
 __noinline void typed(u8 t) { VISIT(WIDE_BLOCK, typed_(t)); }
 __noinline u8 object_job(u8 job, u8 x, u8 y) { u8 r; VISIT(OBJ_BLOCK, r = object_job_(job, x, y)); return r; }
@@ -156,6 +153,7 @@ __noinline u8 enumeration(void) { u8 r; VISIT(LITTLE_BLOCK, r = enumeration_());
 __noinline u8 array_job_at(u8 job, u8 x) { u8 r; VISIT(LARGE_BLOCK, r = array_job_at_(job, x)); return r; }
 __noinline void check_range(u8 t) { VISIT(LITTLE_BLOCK, check_range_(t)); }
 __noinline void aside(struct opnd* l) { VISIT(LITTLE_BLOCK, aside_(l)); }
+__noinline void one_more_or_less(u16 v, u8 size, u8 down) { VISIT(LITTLE_BLOCK, one_more_or_less_(v, size, down)); }
 __noinline void names_again(struct sym* p, u8 n) { VISIT(LITTLE_BLOCK, names_again_(p, n)); }
 __noinline u8 table_job_at(u8 job, u8 x) { u8 r; VISIT(LITTLE_BLOCK, r = table_job_at_(job, x)); return r; }
 __noinline u16 class_fields(u8 owner, u16 at) { u16 r; VISIT(DECL_BLOCK, r = class_fields_(owner, at)); return r; }
@@ -163,11 +161,11 @@ __noinline void compare(u8 op, struct opnd* l) { VISIT(FUNC_BLOCK, compare_(op, 
 __noinline void own_operator(u8 op, struct opnd* l) { VISIT(LAST_BLOCK, own_operator_(op, l)); }
 __noinline u8 own_begins(void) { u8 r; VISIT(LAST_BLOCK, r = own_begins_()); return r; }
 __noinline void own_named(void) { VISIT(LAST_BLOCK, own_named_()); }
-__noinline void given_back(u8 t) { VISIT(CALL_BLOCK, given_back_(t)); }
-__noinline void property(struct sym* f) { VISIT(CALL_BLOCK, property_(f)); }
+__noinline void given_back(u8 t) { VISIT(GROW_BLOCK, given_back_(t)); }
+__noinline void property(struct sym* f) { VISIT(GROW_BLOCK, property_(f)); }
 __noinline u8 alike(struct heading* a, struct heading* b) { u8 r; VISIT(OBJ_BLOCK, r = alike_(a, b)); return r; }
 __noinline void do_statement(void) { VISIT(STMT_BLOCK, statement()); }
-__noinline void calls_begin(void) { VISIT(CALL_BLOCK, calls_begin_()); }
+__noinline void calls_begin(void) { VISIT(GROW_BLOCK, calls_begin_()); }
 __noinline void defines_begin(void) { VISIT(WIDE_BLOCK, defines_begin_()); }
 __noinline void convert(u8 t, u8 cast) { VISIT(WIDE_BLOCK, convert_(t, cast)); }
 __noinline void constant_to(u8 c, u8 t) { VISIT(WIDE_BLOCK, constant_to_(c, t)); }

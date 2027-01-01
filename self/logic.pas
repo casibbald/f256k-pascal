@@ -4,7 +4,7 @@ unit Logic;
     the K2 they lie in what src/run/gfx.s leaves free behind it. }
 {$B-,R-}
 interface
-uses Kinds, Outside, Scan, Names, Gen, Little, Large, Expr, Terms;
+uses Kinds, Scan, Names, Gen, Little, Large, Expr, Terms;
 
 procedure conform(t: byte);
 procedure binary(op: byte; l: popnd);
@@ -39,12 +39,12 @@ const
   O_COND = 8;
   O_LIST = 9;
   O_TEXT = 10;
+  RT_DIV = $67a;
   RT_R = $28;
-  RT_DIV = $627;
-  RT_SCHR1 = $1560;
-  RT_SETUNI = $17cd;
-  RT_SETINT = $17da;
-  RT_SETDIF = $17e7;
+  RT_SCHR1 = $15d1;
+  RT_SETDIF = $1858;
+  RT_SETINT = $184b;
+  RT_SETUNI = $183e;
   T_PLUS = 5;
   T_MINUS = 6;
   T_STAR = 7;
@@ -291,7 +291,7 @@ begin
   end;
   if or_ <> 0 then v1_ := when else v1_ := when xor $20;
   l^.v := jump(v1_);
-  patch(l^.v, list);
+  chained(l^.v, list);
   chain_here(others);
 end;
 
@@ -331,11 +331,11 @@ begin
     when := found.tmp;
     n := found.v;
     while true do begin
-      next_ := code_get(n) or word(code_get(n + 1)) shl 8;
+      next_ := next_in(n);
       if next_ = 0 then break;
       n := next_;
     end;
-    patch(n, l^.v);
+    chained(n, l^.v);
     n := found.v;
   end else begin
     as_cond;

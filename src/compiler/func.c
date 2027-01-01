@@ -117,6 +117,9 @@ ENTRY void function(u8 which) {
 		if (s->kind == S_PROC && !s->owner) {        /* (one that is only announced has a jump there) */
 			next();
 			set(O_CONST, TY_INT, s->val);
+#ifndef PARTS
+			tp_uses(E.v);
+#endif
 		} else {
 			a_variable(41);
 			if (E.k == O_FAR) { err(230); }

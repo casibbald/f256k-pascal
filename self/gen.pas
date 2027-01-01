@@ -9,11 +9,27 @@ procedure b1(a: byte);
 procedure b2(a: byte; b: byte);
 procedure w2(w: word);
 procedure b3(op: byte; w: word);
+procedure y_step(op: byte);
+procedure ldy(n: byte);
+procedure tight_begins;
+procedure far_sizes_begin;
+function far_size(n: word): word;
+procedure far_was(n: word; size: word);
+procedure tight_procedure;
+function tp_new: byte;
+function tp_last: word;
+procedure tp_here;
+function tp_is_used(n: word): byte;
+procedure tp_uses(to_: word);
+procedure land(at: word; to_: word);
+procedure chained(at: word; to_: word);
+function next_in(at: word): word;
 procedure jsr(to_: word);
 procedure big(what: byte);
 procedure patch(at: word; to_: word);
+function jump_long(always: byte): word;
 function jump(when: byte): word;
-procedure chain(list: pword);
+procedure chain(when: byte; list: pword);
 procedure chain_here(list: word);
 procedure chain_to(list: word; to_: word);
 procedure x_tail(from: word);
@@ -30,7 +46,6 @@ function fp_of(lev: byte): byte;
 procedure set_(k: byte; t: byte; v: word);
 procedure copy_opnd(to_: popnd; from: popnd);
 procedure add_ax(v: word);
-procedure one_more_or_less(v: word; size: byte; down: byte);
 procedure ax_const(v: word);
 procedure ax_to(zp: byte);
 procedure const_to(zp: byte; v: word);
@@ -65,6 +80,16 @@ const
   K_SET = 9;
   K_Q8 = 14;
   K_LONG = 15;
+  MOST_OPEN = 1024;
+  MOST_PROCS = 1792;
+  MOST_JUMPS = 32768;
+  N_SHORT = 0;
+  N_USED = 4096;
+  N_NOW = 4352;
+  N_PROC = 4608;
+  N_AT = 8704;
+  N_NO = 10752;
+  N_SIZE = 12800;
   O_CONST = 0;
   O_GLOB = 1;
   O_LOC = 2;
@@ -79,27 +104,29 @@ const
   O_HW = 11;
   O_HWY = 12;
   O_FAR = 13;
-  RT_SP = $10;
+  RT_BIG = $38c;
+  RT_CODE = $2000;
+  RT_COPY = $9e9;
   RT_DISP = $12;
+  RT_FLD = $1ba9;
+  RT_FST = $1bdf;
+  RT_I2L = $862;
+  RT_L = $2a;
+  RT_LH = $30;
+  RT_LITERAL = $154c;
+  RT_LLD = $812;
+  RT_LST = $821;
   RT_P1 = $22;
   RT_P2 = $24;
   RT_R = $28;
-  RT_L = $2a;
-  RT_LH = $30;
-  RT_BIG = $3bb;
-  RT_LLD = $7a1;
-  RT_LST = $7b0;
-  RT_I2L = $7f1;
-  RT_U2L = $7f4;
-  RT_COPY = $978;
-  RT_SCHR = $1483;
-  RT_SARR = $149f;
-  RT_LITERAL = $14db;
-  RT_SASG = $1547;
-  RT_SETLOAD = $1751;
-  RT_SETSTORE = $1773;
-  RT_FLD = $1bb8;
-  RT_FST = $1bee;
+  RT_SARR = $1510;
+  RT_SASG = $15b8;
+  RT_SCHR = $14f4;
+  RT_SETLOAD = $17c2;
+  RT_SETSTORE = $17e4;
+  RT_SP = $10;
+  RT_U2L = $865;
+  TIGHT_AGAIN = 99;
   TY_STR = 6;
 var
   had: opnd;
@@ -108,11 +135,20 @@ var
   had_from: word;
   step_at: word;
   step_down: byte;
+  y_from: word;
+  y_is: byte;
+  dead_at: word;
+  tj_n: word;
+  tp_n: word;
+  to_n: word;
+  to_last: word;
   through: byte;
 
 
 function label_: word;
 begin
+  dead_at := 0;
+  y_from := 0;
   had_at := 0;
   step_at := 0;
   z_at := 0;
@@ -120,8 +156,20 @@ begin
   Result := here;
 end;
 
+{ What is in Y, so that it need not be loaded again.  y_from: since there;  0: nobody knows.  Every byte that could
+  be an instruction that changes Y, or leads away from here, ends that: it may be something else, but that does no
+    harm }
+function y_ends(a: byte): byte;
+begin
+  case a of
+    $20, $4c, $60, $7a, $80, $88, $a0, $a4, $a8, $ac, $b4, $bc, $c8: exit(1);
+  end;
+  Result := 0;
+end;
+
 procedure b1(a: byte);
 begin
+  if (tight <> 0) and ((here < y_from) or (y_ends(a) <> 0)) then y_from := 0;
   if error = 0 then code_put(here, a);
   if here < x_at then begin
     x_at := 0;  { (something was taken back) }
@@ -132,6 +180,11 @@ begin
   if far_now <> 0 then begin
     if here < 49152 then exit;
     far_over := 1;
+    if (tight <> 0) and (far_fresh = 0) then begin  { go on, to see what else there is;  next time it gets a new block }
+      here := 40960;
+      tight_over := 1;
+      exit;
+    end;
   end else if here < data_top then exit;
   err(98);
 end;
@@ -154,10 +207,296 @@ begin
   w2(w);
 end;
 
+{ iny or dey }
+procedure y_step(op: byte);
+var
+  known, y: byte;
+begin
+  known := ord(y_from <> 0);
+  y := y_is;
+  b1(op);
+  if known = 0 then exit;
+  if op = $c8 then y_is := y + 1
+  else y_is := y - 1;
+  y_from := here;
+end;
+
+procedure ldy(n: byte);
+begin
+  if (y_from <> 0) and (here >= y_from) then begin
+    if y_is = n then exit;
+    if lo(y_is + 1) = n then begin
+      y_step($c8);
+      exit;
+    end;
+    if lo(n + 1) = y_is then begin
+      y_step($88);
+      exit;
+    end;
+  end;
+  b2($a0, n);
+  if tight = 0 then exit;
+  y_is := n;
+  y_from := here;
+end;
+
+function bit_get(from: word; n: word): byte;
+begin
+  Result := note_get(from + n shr 3) and lo(1 shl (n and 7));
+end;
+
+procedure bit_put(from: word; n: word; on_: byte);
+var
+  b, old: byte;
+begin
+  b := 1 shl (n and 7);
+  inc(from, n shr 3);
+  old := note_get(from);
+  if on_ <> 0 then note_put(from, old or b)
+  else note_put(from, old and lo(not b));
+end;
+
+function word_get(from: word; n: word): word;
+begin
+  inc(from, 2 * n);
+  Result := note_get(from) or word(note_get(from + 1)) shl 8;
+end;
+
+procedure word_put(from: word; n: word; w: word);
+begin
+  inc(from, 2 * n);
+  note_put(from, w);
+  note_put(from + 1, w shr 8);
+end;
+
+{ of the n in order: how many are not behind at_ }
+function behind_it(from: word; n: word; at_: word): word;
+var
+  low_, mid: word;
+begin
+  low_ := 0;
+  while low_ <> n do begin
+    mid := (low_ + n) shr 1;
+    if word_get(from, mid) <= at_ then low_ := mid + 1
+    else n := mid;
+  end;
+  Result := low_;
+end;
+
+procedure tight_begins;
+var
+  i: word;
+  v1_: byte;
+begin
+  tj_n := 0;
+  tp_n := 0;
+  to_n := 0;
+  tp_away := 0;
+  tight_failed := 0;
+  tight_changed := 0;
+  dead_at := 0;
+  y_from := 0;
+  if tight = TIGHT_AGAIN then exit;
+  if tight = 1 then begin
+    i := 0;
+    while i <> MOST_JUMPS div 8 do begin
+      note_put(N_SHORT + i, 0);
+      inc(i);
+    end;
+  end;
+  i := 0;
+  while i <> MOST_PROCS div 8 do begin
+    if tight < 5 then begin
+      if tight = 1 then v1_ := 255 else v1_ := note_get(N_NOW + i);
+      note_put(N_USED + i, v1_);
+    end;
+    note_put(N_NOW + i, 0);
+    inc(i);
+  end;
+end;
+
+procedure far_sizes_begin;
+var
+  i: word;
+begin
+  i := N_SIZE;
+  while i <> 16384 do begin
+    note_put(i, 0);
+    inc(i);
+  end;
+end;
+
+function far_size(n: word): word;
+var
+  v1_: word;
+begin
+  if n < MOST_PROCS then v1_ := word_get(N_SIZE, n) else v1_ := 0;
+  Result := v1_;
+end;
+
+procedure far_was(n: word; size: word);
+begin
+  if (n >= MOST_PROCS) or (tight = TIGHT_AGAIN) then exit;
+  if word_get(N_SIZE, n) <> size then tight_changed := 1;
+  word_put(N_SIZE, n, size);
+end;
+
+procedure tight_procedure;
+begin
+  to_n := 0;
+end;
+
+{ one more, here;  0: nobody needs it }
+function tp_new: byte;
+var
+  n: word;
+begin
+  n := tp_n;
+  if n = MOST_PROCS then exit(1);
+  word_put(N_PROC, n, here);
+  inc(tp_n);
+  Result := bit_get(N_USED, n);
+end;
+
+function tp_last: word;
+begin
+  Result := tp_n - 1;
+end;
+
+{ the last one begins only here }
+procedure tp_here;
+begin
+  if (tight <> 0) and (tp_away = 0) and (tp_n <> 0) and (tp_n < MOST_PROCS) then begin
+    word_put(N_PROC, tp_n - 1, here);  { the last one begins only here }
+  end;
+end;
+
+function tp_is_used(n: word): byte;
+begin
+  Result := ord((n >= MOST_PROCS) or (bit_get(N_USED, n) <> 0));
+end;
+
+{ the procedure at to is used, or so it seems }
+procedure tp_uses(to_: word);
+var
+  n: word;
+begin
+  if (tight = 0) or (tp_away <> 0) or (to_ < RT_CODE) then exit;
+  n := behind_it(N_PROC, tp_n, to_);  { (several may be there, when those before have no code: the last one it is) }
+  if n = 0 then exit;
+  dec(n);
+  if word_get(N_PROC, n) = to_ then bit_put(N_NOW, n, 1);
+end;
+
+function tight_jump(when: byte): word;
+var
+  op, v1_, k: byte;
+  n: word;
+begin
+  if when <> 0 then v1_ := when else v1_ := $80;
+  op := v1_;
+  k := ord((when <> 0) and (had_at = here));
+  n := tj_n;
+  if (when = 0) and (dead_at = here) then exit(0);
+  inc(tj_n);
+  if (n < MOST_JUMPS) and (bit_get(N_SHORT, n) <> 0) then begin
+    b2(op, 0);
+    to_last := here - 1;
+  end else begin
+    if when <> 0 then b2(when xor $20, 3);
+    b3($4c, 0);
+    to_last := here - 2;
+  end;
+  while (to_n <> 0) and (word_get(N_AT, to_n - 1) >= to_last) do dec(to_n);
+  if (to_n < MOST_OPEN) and (n < MOST_JUMPS) then begin
+    word_put(N_AT, to_n, to_last);
+    word_put(N_NO, to_n, n);
+    inc(to_n);
+  end;
+  if k <> 0 then had_at := here;
+  if when = 0 then dead_at := here;
+  Result := to_last;
+end;
+
+procedure tight_bit(at: word; on_: byte);
+var
+  n: word;
+begin
+  n := behind_it(N_AT, to_n, at);
+  if (n = 0) or (far_over <> 0) or (tight = TIGHT_AGAIN) then exit;
+  dec(n);
+  if word_get(N_AT, n) = at then bit_put(N_SHORT, word_get(N_NO, n), on_);
+end;
+
+{ the jump at at goes to to }
+procedure land(at: word; to_: word);
+var
+  way: word;
+begin
+  if tight = 0 then begin
+    patch(at, to_);
+    exit;
+  end;
+  if (at = 0) or (error <> 0) then exit;
+  if to_ = here then dropped := label_;
+  if code_get(at - 1) = $4c then begin
+    code_put(at, to_);
+    code_put(at + 1, to_ shr 8);
+    way := to_ - at - 2 + 128;
+    if (way < 256) and (tight < 3) then tight_bit(at, 1);
+    exit;
+  end;
+  way := to_ - at - 1 + 128;
+  if way < 256 then begin
+    code_put(at, way - 128);
+    exit;
+  end;
+  tight_bit(at, 0);
+  tight_failed := 1;
+end;
+
+{ for now it says which one is the next of its list }
+procedure chained(at: word; to_: word);
+begin
+  if tight = 0 then begin
+    patch(at, to_);
+    exit;
+  end;
+  if error <> 0 then exit;
+  if code_get(at - 1) = $4c then begin
+    code_put(at, to_);
+    code_put(at + 1, to_ shr 8);
+    exit;
+  end;
+  if to_ <> 0 then to_ := at - to_;
+  if to_ < 256 then begin
+    code_put(at, to_);
+    exit;
+  end;
+  code_put(at, 0);
+  tight_bit(at, 0);
+  tight_failed := 1;
+end;
+
+{ the next one of the list, 0: that was the last }
+function next_in(at: word): word;
+var
+  way: byte;
+  v1_: word;
+begin
+  if (tight <> 0) and (code_get(at - 1) <> $4c) then begin
+    way := code_get(at);
+    if way <> 0 then v1_ := word(at - way) else v1_ := 0;
+    exit(v1_);
+  end;
+  Result := code_get(at) or word(code_get(at + 1)) shl 8;
+end;
+
 { (a run-time error is always in a call) }
 procedure jsr(to_: word);
 begin
-  if (here = stop_at) and (far_now = stop_block) then err(255);
+  if (here = stop_at) and (far_now = stop_block) and (tp_away = 0) then err(255);
+  tp_uses(to_);
   in_p1.k := 0;
   b3($20, to_);
 end;
@@ -176,21 +515,32 @@ begin
   code_put(at + 1, to_ shr 8);
 end;
 
+function jump_long(always: byte): word;
+begin
+  b3($4c, always);
+  Result := here - 2;
+end;
+
 function jump(when: byte): word;
 var
   k: byte;
 begin
   k := ord((when <> 0) and (had_at = here));
+  if tight <> 0 then exit(tight_jump(when));
   if when <> 0 then b2(when xor $20, 3);
   b3($4c, 0);
   if k <> 0 then had_at := here;
   Result := here - 2;
 end;
 
-procedure chain(list: pword);
+procedure chain(when: byte; list: pword);
+var
+  at: word;
 begin
-  b3($4c, list^);
-  list^ := here - 2;
+  at := jump(when);
+  if at = 0 then exit;
+  chained(at, list^);
+  list^ := at;
 end;
 
 procedure chain_here(list: word);
@@ -203,8 +553,8 @@ var
   n: word;
 begin
   while (list <> 0) and (error = 0) do begin
-    n := code_get(list) or word(code_get(list + 1)) shl 8;
-    patch(list, to_);
+    n := next_in(list);
+    land(list, to_);
     list := n;
   end;
 end;
@@ -347,26 +697,6 @@ begin
   end;
 end;
 
-procedure one_more_or_less(v: word; size: byte; down: byte);
-var
-  v1_: byte;
-begin
-  dropped := label_;
-  if size = 1 then begin
-    if down <> 0 then v1_ := $ce else v1_ := $ee;
-    b3(v1_, v);
-  end else if down <> 0 then begin
-    b3($ad, v);
-    b2($d0, 3);
-    b3($ce, v + 1);
-    b3($ce, v);
-  end else begin
-    b3($ee, v);
-    b2($d0, 3);
-    b3($ee, v + 1);
-  end;
-end;
-
 procedure ax_const(v: word);
 begin
   b2($a9, v);
@@ -438,7 +768,7 @@ procedure indirect(op: byte; zp: byte; v: word);
 begin
   if v = 0 then b2(op or $12, zp)
   else begin
-    b2($a0, v);
+    ldy(v);
     b2(op or $11, zp);
   end;
 end;
@@ -555,7 +885,7 @@ begin
         ((had.tmp = size) or (size = 2) and (had.tmp = 3)) then begin
       if (size = 1) and (x_at <> here) then x_zero;
       if had.tmp = 3 then begin
-        b1($88);
+        y_step($88);
         b2($b1, fp_of(found.lev));
         had.tmp := 2;
       end;
@@ -599,11 +929,11 @@ begin
       to_p1;
     end;
     if size = 2 then begin
-      b2($a0, v + 1);
+      ldy(v + 1);
       b2($b1, zp);
       b1($aa);
       if v <> 0 then begin
-        b1($88);
+        y_step($88);
         b2($b1, zp);
       end else b2($b2, zp);
     end else begin
@@ -793,7 +1123,7 @@ begin
   if (l^.k = O_GLOB) and (found.k = O_AX) and (here = step_at) and (error = 0) and (had.k = O_GLOB) and (had.v
       = v) and (had.tmp = t^.size) then begin
     here := had_from;  { i := i + 1 }
-    one_more_or_less(v, had.tmp, step_down);
+    go_one_more_or_less(v, had.tmp, step_down);
     exit;
   end;
   if l^.k = O_HWY then begin
@@ -857,8 +1187,8 @@ begin
   end;
   indirect($80, zp, v);
   if t^.size = 2 then begin
-    if v <> 0 then b1($c8)
-    else b2($a0, 1);
+    if v <> 0 then y_step($c8)
+    else ldy(1);
     if c = 0 then b1($8a)
     else if lo(n) <> lo(n shr 8) then b2($a9, n shr 8);
     b2($91, zp);
@@ -884,7 +1214,7 @@ begin
   if found.k = O_LIST then begin
     at := jump(found.tmp xor $20);
     if found.lev <> 0 then chain_here(found.v)
-    else patch(at, found.v);
+    else chained(at, found.v);
     exit(at);
   end;
   load;

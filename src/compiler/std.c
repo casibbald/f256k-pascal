@@ -103,7 +103,7 @@ static void all_of_it(void) {           /* a text of any length, 255 letters at 
 	large_job(JOB_WRITE_ON, 0, &l);
 	file_end();
 	b3(0x4c, top);
-	patch(l.v, here);
+	land(l.v, here);
 }
 static void item(void) {
 	struct opnd l;
@@ -517,7 +517,7 @@ ENTRY void standard(u8 which) {
 			need(T_RPAR, 5);
 		}
 		leave_tries(tries);
-		chain(&exits);
+		chain(0, &exits);
 		return;
 	case P_INC:
 	case P_DEC:

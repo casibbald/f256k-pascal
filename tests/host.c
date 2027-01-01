@@ -113,6 +113,9 @@ static u8 compiled(const char* text, u16 stop, u8 block, int mode) {
 	while (unit_texts_n) { free(unit_texts[--unit_texts_n]); }
 	return e;
 }
+static u8 notes[16384];
+u8 note_get(u16 at) { return notes[at]; }
+void note_put(u16 at, u8 b) { notes[at] = b; }
 void src_back(void) {
 	text_end = program_end;
 	source = program_source;
@@ -191,13 +194,14 @@ u8 text_to_real(const u8* text, u8* to) {
 }
 
 /* ---- files: in the folder FILES, or in this one ---- */
-static FILE* open_file;
 static void path_of(char* to, const uint8_t* name) {    /* no way out of the folder */
 	char s[260];
 	memcpy(s, name + 1, name[0]);
 	s[name[0]] = 0;
 	snprintf(to, 600, "%s/%s", files, strstr(s, "..") ? "" : s);
 }
+static FILE* streams[4];                /* several may be open at a time; the run-time has the number of the one it means */
+#define STREAM_ cpu.far[RT_FARS * 8192 + RT_STREAM - 0x2000]
 static void file_hook(int h) {          /* as k_fopen and what follows in farfiles.s */
 	char a[600], b[600];
 	uint8_t* text = cpu.mem + RT_STRBUF;
@@ -206,15 +210,20 @@ static void file_hook(int h) {          /* as k_fopen and what follows in farfil
 	path_of(a, text);
 	switch (h) {
 	case 6:
-		open_file = fopen(a, cpu.a ? "wb" : "rb");
-		bad = !open_file;
+		for (h = 0; h != 3 && streams[h]; h++) { }
+		streams[h] = fopen(a, cpu.a ? "wb" : "rb");
+		bad = !streams[h];
+		STREAM_ = (uint8_t) h;
 		break;
-	case 7: cpu.a = (uint8_t) fread(text + 1, 1, 240, open_file); break;
+	case 7: cpu.a = (uint8_t) fread(text + 1, 1, 240, streams[STREAM_]); break;
 	case 8:
 		n = cpu.a;
-		bad = fwrite(text + 1, 1, n, open_file) != n;
+		bad = fwrite(text + 1, 1, n, streams[STREAM_]) != n;
 		break;
-	case 9: fclose(open_file); break;
+	case 9:
+		fclose(streams[STREAM_]);
+		streams[STREAM_] = 0;
+		break;
 	case 10: bad = remove(a) != 0; break;
 	case 11:
 		path_of(b, &cpu.far[RT_FARS * 8192 + RT_OLDNAME - 0x2000]);

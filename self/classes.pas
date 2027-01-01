@@ -25,20 +25,20 @@ const
   PROP_SETS = 2;
   PROP_NO_READ = 4;
   PROP_NO_WRITE = 8;
-  RT_R = $28;
-  RT_L = $2a;
   RT_ERROR_CODE = $288;
-  RT_RTERROR = $328;
-  RT_PUSH2 = $85f;
-  RT_NEWOBJ = $19e4;
-  RT_FREEOBJ = $1a49;
-  RT_NODESTROY = $1a83;
-  RT_ISOBJ = $1a8f;
-  RT_EXCOBJ = $1ab9;
-  RT_EXCODE = $1abb;
-  RT_TRYIN = $1abc;
-  RT_TRYOUT = $1b18;
-  RT_RAISE = $1b2f;
+  RT_EXCOBJ = $1aaa;
+  RT_EXCODE = $1aac;
+  RT_FREEOBJ = $1a3a;
+  RT_ISOBJ = $1a80;
+  RT_L = $2a;
+  RT_NEWOBJ = $19d5;
+  RT_NODESTROY = $1a74;
+  RT_PUSH2 = $8d0;
+  RT_R = $28;
+  RT_RAISE = $1b20;
+  RT_RTERROR = $2f9;
+  RT_TRYIN = $1aad;
+  RT_TRYOUT = $1b09;
   S_TYPE = 2;
   S_VAR = 3;
   S_FIELD = 7;
@@ -608,7 +608,7 @@ begin
     end;
     go_statement();
     away_with_it;
-    chain(@ends);
+    chain(0, @ends);
     chain_here(no);
     names_drop(names, 0);
     if tok = T_SEMI then next;
@@ -654,7 +654,7 @@ begin
       some_statements;
       away_with_it;
     end;
-    patch(over, here);
+    land(over, here);
   end else if word_is = W_FINALLY then begin
     if left_try <> 0 then begin
       err(219);
@@ -667,7 +667,7 @@ begin
     over := jump(0);
     goes_to(at_);
     what_was_caught;
-    patch(over, here);
+    land(over, here);
     handling := 0;
     next;
     some_statements;
@@ -681,7 +681,7 @@ begin
     b2(5, RT_L);
     over := jump($f0);
     once_more;
-    patch(over, here);
+    land(over, here);
   end else begin
     err(222);
     exit;

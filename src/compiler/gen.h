@@ -14,8 +14,37 @@ void w2(u16 w);
 void jsr(u16 to);
 void patch(u16 at, u16 to);             /* the address at at */
 u16 label(void);                        /* here: and one may come here from elsewhere, or memory was changed; so nothing is known about what is where */
-u16 jump(u8 when);                      /* a jump whose goal is not known yet; when: the branch on which it is made, 0: always.  For patch() */
-void chain(u16* list);                  /* one more jump, of a list that all go to the same place */
+u16 jump(u8 when);                      /* a jump whose goal is not known yet; when: the branch on which it is made, 0: always.  For land() */
+#ifdef PARTS
+#define jump_long jump
+#define land patch
+#define ldy(n) b2(0xa0, n)
+#define INY b1(0xc8)
+#define DEY b1(0x88)
+#define chained patch
+#else
+u16 jump_long(u8 always);                   /* the same, always; for patch(), as it is an address everywhere */
+#define TIGHT_AGAIN 99
+#define INY y_step(0xc8)
+#define DEY y_step(0x88)
+void y_step(u8 op);
+void ldy(u8 n);
+extern u8 tight_wanted, tight, tight_changed, tight_failed, tight_over, far_fresh, tp_away;
+void far_sizes_begin(void);
+u16 far_size(u16 n);
+void far_was(u16 n, u16 size);
+void tight_begins(void);
+void tight_procedure(void);
+u8 tp_new(void);
+u16 tp_last(void);
+void tp_here(void);
+u8 tp_is_used(u16 n);
+void tp_uses(u16 to);
+void land(u16 at, u16 to);              /* the jump that jump() made goes to to */
+void chained(u16 at, u16 to);           /* it belongs to a list, and to is the next one there */
+#endif
+u16 next_in(u16 at);
+void chain(u8 when, u16* list);         /* one more jump, of a list that all go to the same place */
 void chain_here(u16 list);
 extern u16 stop_at;
 

@@ -621,7 +621,7 @@ ENTRY void val_wide_(u8 tmp) {
 	target(&l);
 	set(O_FAC, v.t, 0);
 	store(&l);
-	patch(wrong, here);
+	land(wrong, here);
 }
 ENTRY void limit_(u8 t, u8 high) {      /* low and high of longint and cardinal */
 	c_lo = high ? 0xffff : 0;

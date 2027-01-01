@@ -20,10 +20,18 @@ const
   JOB_ENDED = 5;
   JOB_GROWS = 7;
   JOB_AT_ONCE = 8;
+  JOB_ENTERS = 9;
+  JOB_LEFT = 10;
+  JOB_LAST = 11;
+  K_INT = 1;
+  K_ENUM = 4;
+  K_STRING = 6;
   K_ARRAY = 7;
   K_RECORD = 8;
+  K_PTR = 10;
   K_FILE = 11;
   K_DYN = 13;
+  K_Q8 = 14;
   MOST_TABLES = 6;
   MOST_FIELDS = 32;
   MOST_PLACES = 72;
@@ -33,11 +41,23 @@ const
   P_EXIT = 9;
   P_BREAK = 57;
   P_CONTINUE = 58;
+  RT_ENTER = $41b;
+  RT_ENTER0 = $486;
+  RT_ENTER2 = $488;
+  RT_ENTERB = $45e;
+  RT_ENTERW = $471;
+  RT_ENTERZ = $459;
+  RT_H_CLASS = $26;
   RT_H_DUP = 0;
   RT_H_ENTER = $20;
   RT_H_LEAVE = $22;
-  RT_H_CLASS = $26;
-  RT_ENTER = $44a;
+  RT_LEAVE = $56a;
+  RT_LEAVE2 = $53e;
+  RT_LEAVEP = $558;
+  RT_LEAVESTR = $5db;
+  RT_PUSH1 = $8c7;
+  RT_PUSH2 = $8d0;
+  RT_SP = $10;
   S_VAR = 3;
   S_REF = 4;
   S_CREF = 6;
@@ -56,6 +76,10 @@ var
   table_next: byte;
   count: byte;
   node: word;
+  en_at: word;
+  en_params: word;
+  en_n: byte;
+  en_hand: byte;
 
 
 procedure begin_;
@@ -165,7 +189,7 @@ begin
   at := table_begins;
   entries(t, 0, 1, 0);
   table_ends(at);
-  patch(over, here);
+  land(over, here);
   i := table_next;
   inc(table_next);
   if table_next = MOST_TABLES then table_next := 0;
@@ -279,10 +303,150 @@ begin
   end;
 end;
 
-procedure lg_ended(self_: psym; size_at: word);
+{ The last parameter, when it is plain, is given in A or AX.  p_kind, p_type: what it is;  how many bytes, 0: it is
+  on the stack like the others }
+function in_ax: byte;
+var
+  t, k, v1_: byte;
+  size: word;
+begin
+  t := p_type;
+  k := cls(t);
+  if (p_kind = S_REF) or (p_kind = S_CREF) then begin
+    if go_open_array(p_type) <> 0 then v1_ := 0 else v1_ := 2;
+    exit(v1_);
+  end;
+  if (go_counted(p_type) <> 0) or (k < K_INT) or (k > K_ENUM) and (k <> K_PTR) and (k <> K_Q8) then exit(0);
+  size := types[t].size;
+  Result := size;
+end;
+
+{ it was put there just now: not that }
+procedure hand_over;
+var
+  n: byte;
+  to_: word;
+  v1_: integer;
+begin
+  n := in_ax;
+  if n = 1 then v1_ := RT_PUSH1 else v1_ := RT_PUSH2;
+  to_ := v1_;
+  if (n = 0) or (error <> 0) then exit;
+  if (code_get(here - 3) <> $20) or (code_get(here - 2) <> lo(to_)) or (code_get(here - 1) <> lo(to_ shr 8)) then begin
+    if far_over = 0 then begin
+      err(99);  { (when the block was full just now, this code is for nobody) }
+    end;
+    exit;
+  end;
+  dec(here, 3);
+end;
+
+procedure en_all(locals: word);
+var
+  v1_: integer;
+begin
+  if en_hand <> 0 then begin
+    if en_hand = 1 then v1_ := RT_PUSH1 else v1_ := RT_PUSH2;
+    jsr(v1_);
+  end;
+  jsr(RT_ENTER);
+  b1(fp_of(level));
+  w2(en_params);
+  w2(locals);
+end;
+
+{ the beginning goes on here, and then comes back }
+procedure en_away;
+begin
+  code_put(en_at, $4c);
+  patch(en_at + 1, here);
+end;
+
+procedure lg_enters(self_: psym);
 var
   s: psym;
-  at, table, params: word;
+  i: byte;
+begin
+  s := self_;
+  en_params := found.v;
+  en_hand := 0;
+  if (self_^.n <> 0) and (self_^.owner = 0) then begin
+    i := 0;
+    while i <> self_^.n do begin
+      s := follow(s);
+      inc(i);
+    end;
+    p_kind := s^.kind;
+    p_type := s^.typ;
+    en_hand := in_ax;
+  end;
+  en_at := here;
+  if (level <> 2) or (en_params > 250) or (word(local_n - en_params) > 250) then begin
+    en_all(0);
+    en_at := here - 8;
+    en_hand := 0;
+  end else if en_hand = 1 then begin
+    b2($a2, en_params - 1);
+    b2($a0, 0);
+    jsr(RT_ENTERB);
+  end else if en_hand <> 0 then begin
+    b2($92, RT_SP);
+    b2($a9, en_params - 2);
+    b2($a0, 0);
+    jsr(RT_ENTERW);
+  end else if en_params <> 0 then begin
+    b2($a9, en_params);
+    b2($a0, 0);
+    jsr(RT_ENTER2);
+  end else begin
+    b2($a0, 0);
+    jsr(RT_ENTER0);
+  end;
+  en_n := here - en_at;
+end;
+
+{ k: K_STRING: it gives one of these }
+procedure lg_left(self_: psym; k: byte);
+var
+  locals, at: word;
+  p: byte;
+  v1_, v2_: integer;
+begin
+  locals := local_n - en_params;
+  p := en_params;
+  if (k = K_STRING) or (en_n = 8) then begin
+    if k = K_STRING then v1_ := RT_LEAVESTR else v1_ := RT_LEAVE;
+    jsr(v1_);
+    b1(fp_of(level));
+    w2(en_params);
+    if k = K_STRING then w2(self_^.ext);
+  end else if (p = 0) and (locals = 2) then begin
+    b1($60);
+    if error = 0 then begin
+      code_put(en_at, $20);
+      patch(en_at + 1, RT_ENTERZ);
+      code_put(en_at + 3, $80);
+      code_put(en_at + 4, 0);
+    end;
+    exit;
+  end else begin
+    ldy(p);
+    if k <> 0 then v2_ := RT_LEAVE2 else v2_ := RT_LEAVEP;
+    b3($4c, v2_);
+  end;
+  at := en_at + en_n;
+  if en_n = 8 then patch(at - 2, locals)
+  else if locals > 253 then begin
+    if error = 0 then en_away;
+    en_all(locals);
+    b3($4c, at);
+  end else if error = 0 then code_put(at - 4, lo(locals) + en_hand);
+end;
+
+procedure lg_ended(self_: psym);
+var
+  s: psym;
+  at, table: word;
   i, n, f: byte;
 begin
   s := follow(self_);
@@ -309,16 +473,11 @@ begin
     end;
     table_ends(at);
     if error <> 0 then exit;
-    code_put(size_at - 6, $4c);
-    patch(size_at - 5, here);
-    params := code_get(size_at - 2) or word(code_get(size_at - 1)) shl 8;
-    jsr(RT_ENTER);
-    b1(f);
-    w2(params);
-    w2(local_n - params);
+    en_away;
+    en_all(local_n - en_params);
     ax_const(table);
     big(RT_H_ENTER);
-    b3($4c, size_at + 2);
+    b3($4c, en_at + en_n);
   end;
   while of_this <> 0 do dec(lg_places_n);
   while fields_n <> 0 do begin
@@ -391,7 +550,7 @@ var
   to_: word;
 begin
   while true do begin
-    to_ := code_get(list) or word(code_get(list + 1)) shl 8;
+    to_ := next_in(list);
     if to_ = 0 then exit(list);
     list := to_;
   end;
@@ -418,11 +577,11 @@ begin
   end else exit(0);
   if found.k = O_COND then v2_ := lo(found.v) else v2_ := found.tmp;
   a := jump(v2_);
-  patch(a, list^);
+  chained(a, list^);
   list^ := a;
   if found.k = O_LIST then begin
     if found.lev <> 0 then begin  { "or": those before jump there too }
-      patch(last_of(found.v), list^);
+      chained(last_of(found.v), list^);
       list^ := found.v;
     end else chain_here(found.v);
   end;
@@ -447,7 +606,10 @@ begin
     JOB_TABLE: table_at := table_of_type(x);
     JOB_GROWS: exit(grows(x));
     JOB_LEAVES: leaves(job_sym);
-    JOB_ENDED: lg_ended(job_sym, found.v);
+    JOB_ENDED: lg_ended(job_sym);
+    JOB_ENTERS: lg_enters(job_sym);
+    JOB_LAST: hand_over;
+    JOB_LEFT: lg_left(job_sym, x);
     else
       program_ends;
   end;

@@ -2,8 +2,8 @@ unit Stmt;
 { stmt.c: statements. }
 {$B-,R-}
 interface
-uses Kinds, Outside, Scan, Names, Gen, Tables, Arrays, Large, Words, Expr, Terms, Logic, Wide, Whole, Calls, Classes,
-    Std;
+uses Kinds, Outside, Scan, Names, Gen, Little, Tables, Arrays, Large, Words, Expr, Terms, Logic, Wide, Whole, Calls,
+    Classes, Std;
 
 procedure index_into(lo_: integer; hi_: integer; size: word; element: byte);
 procedure statement;
@@ -46,29 +46,29 @@ const
   P_BREAK = 57;
   P_CONTINUE = 58;
   P_LENGTH = 77;
-  RT_P2 = $24;
-  RT_R = $28;
+  RT_ADDHW = $7ab;
+  RT_COUNT = $956;
+  RT_DEC1 = $98a;
+  RT_DEC2 = $974;
+  RT_ERR90 = $2f7;
+  RT_FORDOWN = $8f4;
+  RT_FORUP = $8e3;
+  RT_INC1 = $984;
+  RT_INC2 = $964;
+  RT_INDEX = $6ee;
+  RT_INDEXB = $700;
   RT_L = $2a;
+  RT_LOCADR = $935;
+  RT_OPENIX = $76b;
+  RT_P2 = $24;
+  RT_POLL = $379;
+  RT_PUT1 = $946;
+  RT_PUT2 = $940;
+  RT_PUTR = $94b;
+  RT_R = $28;
   RT_TICK = $56;
-  RT_ERR90 = $326;
-  RT_POLL = $3a8;
-  RT_INDEX = $67d;
-  RT_INDEXB = $68f;
-  RT_OPENIX = $6fa;
-  RT_ADDHW = $73a;
-  RT_FORUP = $872;
-  RT_FORDOWN = $883;
-  RT_UFORUP = $8a0;
-  RT_UFORDOWN = $8b1;
-  RT_LOCADR = $8c4;
-  RT_PUT2 = $8cf;
-  RT_PUT1 = $8d5;
-  RT_PUTR = $8da;
-  RT_COUNT = $8e5;
-  RT_INC2 = $8f3;
-  RT_DEC2 = $903;
-  RT_INC1 = $913;
-  RT_DEC1 = $919;
+  RT_UFORDOWN = $922;
+  RT_UFORUP = $911;
   S_TYPE = 2;
   S_VAR = 3;
   S_REF = 4;
@@ -210,7 +210,7 @@ begin
     end_ := jump(0);
     chain_here(no);
     statement;
-    patch(end_, here);
+    land(end_, here);
   end else chain_here(no);
 end;
 
@@ -381,7 +381,7 @@ begin
   chain_here(continues);
   tick;
   jump_back(top);
-  patch(end_, here);
+  land(end_, here);
   loop_out(@a);
   names_drop(names, 0);
 end;
@@ -592,7 +592,7 @@ begin
     b3($ce, h.v);
   end else if (n = 1) and (h.v < 255) then begin
     n := fp_of(h.lev);
-    b2($a0, h.v);
+    ldy(h.v);
     b2($b1, n);
     b2($f0, 0);
     end_ := here;
@@ -606,7 +606,7 @@ begin
   end;
   if (v.k = O_LOC) and (v.v < 254) and ((one <> 0) or (down = 0)) then begin
     n := fp_of(v.lev);
-    b2($a0, v.v);
+    ldy(v.v);
     b2($b1, n);
     if down <> 0 then v7_ := $3a else v7_ := $1a;
     b1(v7_);
@@ -634,7 +634,7 @@ begin
   jump_back(top);
   if error = 0 then code_put(end_ - 1, here - end_);
   dropped := label_;
-  if none <> 0 then patch(none, here);
+  if none <> 0 then land(none, here);
   loop_out(@a);
   names_drop(names, 0);
 end;
@@ -650,7 +650,7 @@ end;
 
 procedure case_;
 var
-  t, one, k, v1_: byte;
+  t, one, k, when, v1_: byte;
   body, no, ends, lo_, n: word;
 begin
   no := 0;
@@ -698,13 +698,13 @@ begin
           b2($d0, 2);
           b2($e0, lo_ shr 8);
         end;
-        b2($d0, 3);
+        when := $f0;
       end else if (one <> 0) and (lo_ < 256) and (n < 256) and (lo_ + n <= 256) then begin
         b1($38);
         b2($e9, lo_);
         b2($c9, n);
         b2($a5, RT_L);
-        b2($b0, 3);
+        when := $90;
       end else begin
         if one <> 0 then b2($a2, 0);
         b1($38);
@@ -715,9 +715,9 @@ begin
         b2($c0, n);
         b2($e9, n shr 8);
         b2($a5, RT_L);
-        b2($b0, 3);
+        when := $90;
       end;
-      chain(@body);
+      chain(when, @body);
       if tok <> T_COMMA then break;
       next;
     end;
@@ -725,8 +725,8 @@ begin
     need(T_COLON, 3);
     chain_here(body);
     if tok <> T_ELSE then statement;
-    chain(@ends);
-    patch(no, here);
+    chain(0, @ends);
+    land(no, here);
     if tok <> T_SEMI then break;
     next;
     if (tok = T_END) or (tok = T_ELSE) or (error <> 0) then break;
@@ -813,7 +813,7 @@ begin
     b3($4c, s^.val_);
   end else begin
     if s^.ext = 0 then inc(open_labels);
-    chain(@s^.ext);
+    chain(0, @s^.ext);
   end;
 end;
 
@@ -1055,7 +1055,7 @@ begin
             end;
             leave_tries(tries - loop_tries);
             if s^.val_ = P_BREAK then v2_ := @breaks else v2_ := @continues;
-            chain(v2_);
+            chain(0, v2_);
             next;
             goto 902;
           end;

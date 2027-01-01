@@ -134,18 +134,31 @@ type
   fb_ = function: byte;
   f_i_i_w_b = procedure(a: integer; b: integer; c: word; d: byte);
   fb_b_b_b = function(a: byte; b: byte; c: byte): byte;
+  f_w_b_b = procedure(a: word; b: byte; c: byte);
   f_opnd_b = procedure(a: popnd; b: byte);
   f_heading = procedure(a: pheading);
   fw_b_b = function(a: byte; b: byte): word;
   fw_b = function(a: byte): word;
-const   { of the run-time: outside.pas and pascal.pas need them }
+const   { of the run-time: outside.pas needs them }
   RT_CODE = $2000;
-  RT_STRBUF = $1864;
+  RT_STRBUF = $18d5;
   RT_FARS = $37;
-  RT_P_FOPEN = $da3;
-  RT_P_FREAD = $da6;
-  RT_P_FWRITE = $da9;
-  RT_P_FCLOSE = $dac;
+  RT_P_FOPEN = $e14;
+  RT_P_FREAD = $e17;
+  RT_P_FWRITE = $e1a;
+  RT_P_FCLOSE = $e1d;
+  RT_P_FDELETE = $e20;
+  RT_STREAM = $3a9e;
+  RT_FOLDER = $2ae1;
+  RT_G_BLOCK = $36;
+  RT_L_BLOCK = $33;
+  RT_H_BLOCK = $3a;
+  RT_FAR_END = $4000;
+  RT_GFX_END = $3849;
+  RT_LONG_END = $3fa3;
+  RT_HEAP_END = $3f2d;
+  RT_LOW_END = $1fec;
+  RT_BOOT = $2de;
 var
   found: opnd;
   tok: byte;
@@ -218,6 +231,13 @@ var
   pool_top: word;
   rows: array[0..31] of word;
   known_n: byte;
+  tight_wanted: byte;
+  tight: byte;
+  tight_changed: byte;
+  tight_failed: byte;
+  tight_over: byte;
+  far_fresh: byte;
+  tp_away: byte;
   stop_at: word;
   x_at: word;
   z_at: word;
@@ -300,7 +320,9 @@ var
   go_new_text: f_;
   go_number: f_;
   go_object_job: fb_b_b_b;
+  go_one_more_or_less: f_w_b_b;
   go_one_side: f_opnd_b;
+  go_open_array: fb_b;
   go_other_side: f_opnd_b;
   go_own_operator: f_b_opnd;
   go_param: f_heading;

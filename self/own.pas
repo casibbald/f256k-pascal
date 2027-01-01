@@ -4,7 +4,7 @@ unit Own;
     1, which operator, the types of both sides, 1.  Its parameters are like const ones. }
 {$B-,R-}
 interface
-uses Kinds, Scan, Names, Gen, Expr, Logic, Headings, Calls;
+uses Kinds, Scan, Names, Gen, Tables, Expr, Logic, Headings, Calls;
 
 procedure parameters(self_: psym);
 function own_begins: byte;
@@ -15,6 +15,7 @@ implementation
 
 const
   F_FORWARD = 1;
+  JOB_LAST = 11;
   K_REAL = 5;
   K_STRING = 6;
   K_ARRAY = 7;
@@ -28,10 +29,10 @@ const
   O_STK = 7;
   O_LIST = 9;
   O_HW = 11;
-  RT_LPUSH = $7bf;
-  RT_PUSH1 = $856;
-  RT_PUSH2 = $85f;
-  RT_FPUSH = $1c15;
+  RT_FPUSH = $1c06;
+  RT_LPUSH = $830;
+  RT_PUSH1 = $8c7;
+  RT_PUSH2 = $8d0;
   S_VAR = 3;
   S_REF = 4;
   S_CVAL = 5;
@@ -336,6 +337,7 @@ begin
     again(@right);
   end;
   give(p_kind, p_type);
+  dropped := table_job_at(JOB_LAST, 0);
   if error <> 0 then exit;
   jsr(to_);
   given_back(t);

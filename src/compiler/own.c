@@ -212,6 +212,7 @@ ENTRY void own_operator_(u8 op, struct opnd* l) {
 		again(&right);
 	}
 	give(p_kind, p_type);
+	table_job_at(JOB_LAST, 0);
 	if (error) { return; }
 	jsr(to);
 	given_back(t);
