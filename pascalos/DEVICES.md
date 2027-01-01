@@ -59,7 +59,7 @@ For the third there are two ways:
 | Licence | ours | BSD with two clauses, by its README |
 | Goal R10, built on the K2 from our source | fits | fits, when our assembler reads it |
 
-**Decided on 1 January 2027: the library**, also for reading. It reads since step 3: [KERNEL.md](KERNEL.md). Before step 5 its writing is tried on a thousand random card images.
+**Decided on 1 January 2027: the library**, also for reading. It reads since step 3: [KERNEL.md](KERNEL.md). Since step 5 it also writes, tried on a thousand cards made by chance.
 
 For both it holds: first on images in the emulator, checked with `fsck.fat` and a Mac; then on a spare card; the family's card only after a backup that a script makes.
 

@@ -14,7 +14,7 @@ var
   at: word absolute $7FFE;              { where the next answer goes }
   event, two: array[0..15] of byte;
   data: array[0..255] of byte;
-  name: array[0..127] of char;
+  name, other_name: array[0..127] of char;
   a, c, x, y, stream, other: byte;
   i: integer;
   n, least_: byte;
@@ -122,6 +122,67 @@ begin
   poke($F3, stream); ask(d_read); quiet; events(1, 30);
   poke($F3, stream); ask(d_close); quiet; events(1, 30)
 end;
+{$IFDEF WRITES}
+procedure write(s: byte; n: byte; first: byte);
+var i: integer;
+begin
+  for i := 0 to 255 do data[i] := first + i * 7;
+  poke($F3, s); pokew($FB, word(@data)); poke($FD, n); ask(f_write); quiet; events(1, 30)
+end;
+procedure change(k: byte; const s: string);
+begin say(s); args(s); poke($F3, 0); poke($F4, 21); ask(k); quiet; events(1, 30) end;
+procedure rename(const s, to_: string);
+var i: byte;
+begin
+  say(s); say(to_);
+  args(s); poke($F3, 0); poke($F4, 22);
+  for i := 1 to length(to_) do other_name[i - 1] := to_[i];
+  pokew($F8, word(@other_name)); poke($FA, length(to_));
+  ask(f_rename); quiet; events(1, 30)
+end;
+procedure writes;
+begin
+  stream := open('new.txt', 1, 5); events(1, 30);
+  write(stream, 10, 1); write(stream, 200, 9); write(stream, 255, 77); write(stream, 1, 3); close(stream);
+  stream := open('new.txt', 0, 5); events(1, 30); read(stream, 255); read(stream, 255); read(stream, 255); close(stream);
+  say('again'); stream := open('NEW.txt', 1, 6); events(1, 30); write(stream, 40, 2); close(stream);
+  say('nothing in it'); stream := open('one/Nothing in it', 1, 6); events(1, 30); close(stream);
+  say('longer'); stream := open('one/long.bin', 1, 6); events(1, 30); for n := 1 to 30 do write(stream, 250, n); close(stream);
+  say('two'); stream := open('two.a', 1, 7); events(1, 30); other := open('two.b', 1, 8); events(1, 30);
+  write(stream, 100, 5); write(other, 200, 6); write(stream, 200, 7); write(other, 100, 8); close(stream); write(other, 77, 9); close(other);
+  say('not there'); n := open('no/a', 1, 9); events(1, 30);
+  { (not asked: 'one' to be written on, a folder.  The old kernel takes the folder away with all that is in it, and ours does not do that) }
+  change(d_mkdir, 'made'); change(d_mkdir, 'made'); change(d_mkdir, 'made/Inside of it'); change(d_mkdir, 'no/a');
+  stream := open('made/in.txt', 1, 7); events(1, 30); write(stream, 100, 5); close(stream);
+  change(d_rmdir, 'made'); change(d_rmdir, 'made/inside of it'); change(d_rmdir, 'no'); change(d_rmdir, 'a.txt');
+  rename('two.a', 'two.c'); rename('no.a', 'no.b'); rename('two.b', 'two.c'); rename('made/in.txt', 'A longer name.text'); rename('made/in.txt', 'made/out.txt'); rename('made', 'remade');
+  change(f_delete, 'two.b'); change(f_delete, 'two.b'); change(f_delete, 'one'); change(f_delete, 'one/two/Deep Name.txt');
+  folder(''); folder('one'); folder('made'); folder('remade')
+end;
+{$ELSE}
+procedure reads;
+begin
+  folder(''); folder('one'); folder('one/two'); folder('nothing');
+  say('files');
+  stream := open('a.txt', 0, 5); events(1, 30); read(stream, 3); read(stream, 200); read(stream, 200); read(stream, 200); close(stream);
+  say('longer');
+  stream := open('one/long.bin', 0, 6); events(1, 30);
+  for n := 1 to 3 do read(stream, 255);
+  poke($F3, stream); poke($F4, 44); poke($F5, 1); pokew($F6, 0); ask(f_seek); quiet; events(1, 30); read(stream, 100);
+  poke($F3, stream); poke($F4, 44); poke($F5, 19); pokew($F6, 0); ask(f_seek); quiet; events(1, 30);
+  for n := 1 to 5 do read(stream, 255);
+  read(stream, 128); close(stream);
+  say('two');
+  stream := open('one/long.bin', 0, 7); events(1, 30);
+  other := open('a.txt', 0, 8); events(1, 30); read(other, 4); read(stream, 100); read(other, 4); close(other); close(stream);
+  say('not there'); n := open('no.txt', 0, 11); events(1, 30);
+  n := open('one/no/a.txt', 0, 12); events(1, 30);
+  n := open('one', 0, 13); events(1, 30);
+  say('empty'); stream := open('empty.txt', 0, 14); events(1, 30); read(stream, 10); close(stream);
+  say('Name'); stream := open('ONE/Long.BIN', 0, 15); events(1, 30); read(stream, 5); close(stream);
+  say('named'); args('nobody'); ask(runnamed); quiet
+end;
+{$ENDIF}
 begin
   at := $7000;
   log_begin('m', 16); for i := 0 to 15 do put(peek(i));
@@ -143,25 +204,7 @@ begin
   poke($F3, 0); poke($F4, n + 10); poke($F5, 77); ask(settimer); quiet;
   say('timer'); least_ := 1; repeat until not next(30) or (event[4] = 77); least_ := 0; log_begin('e', 2); put(event[0]); put(event[4]); log_begin('d', 1); put(ord(byte(frames - n) in [9..13]));
   pokew($FB, word(@data)); poke($FD, 8); ask(gettime); quiet; log_begin('t', 6); for i := 0 to 5 do put(data[i]);
-  folder(''); folder('one'); folder('one/two'); folder('nothing');
-  say('files');
-  stream := open('a.txt', 0, 5); events(1, 30); read(stream, 3); read(stream, 200); read(stream, 200); read(stream, 200); close(stream);
-  say('longer');
-  stream := open('one/long.bin', 0, 6); events(1, 30);
-  for n := 1 to 3 do read(stream, 255);
-  poke($F3, stream); poke($F4, 44); poke($F5, 1); pokew($F6, 0); ask(f_seek); quiet; events(1, 30); read(stream, 100);
-  poke($F3, stream); poke($F4, 44); poke($F5, 19); pokew($F6, 0); ask(f_seek); quiet; events(1, 30);
-  for n := 1 to 5 do read(stream, 255);
-  read(stream, 128); close(stream);
-  say('two');
-  stream := open('one/long.bin', 0, 7); events(1, 30);
-  other := open('a.txt', 0, 8); events(1, 30); read(other, 4); read(stream, 100); read(other, 4); close(other); close(stream);
-  say('not there'); n := open('no.txt', 0, 11); events(1, 30);
-  n := open('one/no/a.txt', 0, 12); events(1, 30);
-  n := open('one', 0, 13); events(1, 30);
-  say('empty'); stream := open('empty.txt', 0, 14); events(1, 30); read(stream, 10); close(stream);
-  say('Name'); stream := open('ONE/Long.BIN', 0, 15); events(1, 30); read(stream, 5); close(stream);
-  say('named'); args('nobody'); ask(runnamed); quiet;
+{$IFDEF WRITES} writes {$ELSE} reads {$ENDIF};
   say('end');
   poke($7FFD, $5A);
   { and from now on the keys: raw, letter, flags;  128 in front: let go }

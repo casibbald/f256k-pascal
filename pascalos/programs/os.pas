@@ -51,7 +51,14 @@ function next_entry(number: byte; var e: entry): boolean;       { the next one o
 function stat(const name: string; var e: entry): boolean;
 function chdir(const name: string): boolean;
 function getcwd: string;
-function errno: word;                   { 2: not there, 5: the card, 8: no program, 9: no such number, 19: no card, 20: no folder, 21: a folder, 23, 24: too many }
+function create(const name: string): word;              { a new one, in place of what was there, to be written }
+function append(const name: string): word;              { to write behind what is there.  One can write or read, not both }
+function unlink(const name: string): boolean;           { takes a file off the card }
+function rename(const name, to_: string): boolean;      { to_ must not be there yet.  A file may go to another folder, a folder may not }
+function mkdir(const name: string): boolean;
+function rmdir(const name: string): boolean;            { an empty one }
+function errno: word;                   { 2: not there, 5: the card, 8: no program, 9: no such number, 19: no card, 20: no folder, 21: a folder, 23, 24: too many,
+                                          17: there already, 18: a folder stays where it is, 22: no such name is possible, or its folder is not there, 26: somebody has it open, 28: the card is full, 30: only to be read, 66: not empty }
 function name_of(var e: entry): string;
 procedure sleep(pictures: word);
 procedure print(const s: string);       { to 1 }
@@ -225,8 +232,24 @@ function dup2(number, as_: byte): word;
 begin given[0] := number; given[1] := as_; dup2 := with_given(19) end;
 function select(numbers, pictures: word): word;
 begin given[0] := numbers; given[1] := pictures; select := with_given(20) end;
-function open(const name: string): word;
-begin name_it(name); given[0] := word(@named); given[1] := 0; open := with_given(21) end;
+function open_as(const name: string; how: word): word;
+begin name_it(name); given[0] := word(@named); given[1] := how; open_as := with_given(21) end;
+function open(const name: string): word; begin open := open_as(name, 0) end;
+function create(const name: string): word; begin create := open_as(name, 1) end;
+function append(const name: string): word; begin append := open_as(name, 2) end;
+function named_call(const name: string; what: byte): boolean;
+begin name_it(name); given[0] := word(@named); named_call := with_given(what) <> $FFFF end;
+function unlink(const name: string): boolean; begin unlink := named_call(name, 28) end;
+function mkdir(const name: string): boolean; begin mkdir := named_call(name, 30) end;
+function rmdir(const name: string): boolean; begin rmdir := named_call(name, 31) end;
+function rename(const name, to_: string): boolean;
+var i: integer; other: array[0..127] of char;
+begin
+  name_it(to_);
+  for i := 0 to 127 do other[i] := named[i];
+  given[1] := word(@other);
+  rename := named_call(name, 29)
+end;
 function seek(number: byte; low, high: word; from: byte): boolean;
 begin
   given[0] := number; given[1] := low; given[2] := high; given[3] := from;

@@ -9,8 +9,9 @@ const
   code_at = 40;                         { three blocks of code: $2000 }
   library_at = 43;                      { two: the FAT32 library, seen from $8000 on while it works }
   older_at = 45;                        { one: the calls of the kernel before this one, at the same place }
-  door_waits = 46;                      { the door, until it can go to block 7 }
-  images_at = 47;                       { and from here on the programs that came with the kernel }
+  starter_at = 46;                      { one: what makes a program out of a file, there as well }
+  door_waits = 47;                      { the door, until it can go to block 7 }
+  images_at = 48;                       { and from here on the programs that came with the kernel }
   most = 16;                            { programs }
   turn = 2;                             { so many pictures long a turn is, at most }
   { state }
@@ -23,10 +24,11 @@ const
   c_exit = 3; c_fork = 4; c_wait = 5; c_exec = 6; c_blocks = 7; c_images = 8; c_getppid = 9;
   c_kill = 10; c_signal = 11; c_alarm = 12; c_front = 13;
   c_pipe = 14; c_read = 15; c_write = 16; c_close = 17; c_dup = 18; c_dup2 = 19; c_select = 20;
-  c_open = 21; c_seek = 22; c_entry = 23; c_stat = 24; c_chdir = 25; c_getcwd = 26; c_errno = 27;
+  c_open = 21; c_seek = 22; c_entry = 23; c_stat = 24; c_chdir = 25; c_getcwd = 26; c_errno = 27; c_unlink = 28; c_rename = 29; c_mkdir = 30; c_rmdir = 31;
 
   { services }
   v_from = 1; v_to = 2; v_open = 3; v_shut = 4; v_got = 5; v_next = 6; v_go_to = 7; v_free = 8; v_block = 9; v_end = 10; v_wait = 11; v_claim = 12; v_label = 13;
+  v_enough = 14; v_fresh = 15; v_make = 16; v_put = 17; v_delete = 18; v_rename = 19; v_folder = 20; v_no_folder = 21;
 
 type
   each = array[0..15] of byte;          { one for each program }
@@ -79,7 +81,12 @@ var
   older_n: byte absolute $F9AA;         { which program it is.  There is room for one at a time.  255: none }
   older_look: byte absolute $F9AB;      { 0: NextEvent has nothing to say, and nobody need look }
   older_work_at: word absolute $F9AC;   { one of those calls: its number in call_a }
-  older_start_at: word absolute $F9AE;  { what lies at path becomes the current program.  asks[0]: 0 when it is not one }
+  start_at: word absolute $F9AE;        { starter.pas: the file at path becomes the current program.  asks[0]: where the texts for it stand, a string.  It comes back with
+                                          0: it is no program;  1: it has begun;  2: it is one of ours, and lies in fresh }
+  older_new: byte absolute $F9C2;       { 1: it has just begun: nothing of the one before counts any more }
+  second_at: word absolute $F9C6;       { kernel.pas: the new name, for v_rename }
+  next_at: word absolute $F9C4;         { at the start: starter.pas has begun, older.pas is next }
+  start_wanted: byte absolute $F9C3;    { older.pas: when you are back in kernel.pas, start what lies at path }
   service_at: word absolute $F9B0;      { what older.pas needs from kernel.pas, }
   service: byte absolute $F9B2;         { one of these: }
   keys_first: byte absolute $F9B3;      { the keys that wait for it: three bytes each, and whether it was let go }

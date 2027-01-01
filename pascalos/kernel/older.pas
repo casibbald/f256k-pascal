@@ -16,7 +16,7 @@ const
   c_time = 55; c_timer = 60;
   { the events }
   e_pressed = $08; e_released = $0A;
-  e_opened = $2A; e_data = $2C; e_end = $30; e_closed = $32; e_error = $38; e_seek = $3A;
+  e_opened = $2A; e_data = $2C; e_wrote = $2E; e_renamed = $34; e_deleted = $36; e_d_made = $4A; e_d_removed = $4C; e_end = $30; e_closed = $32; e_error = $38; e_seek = $3A;
   e_d_opened = $3C; e_d_volume = $3E; e_d_file = $40; e_d_free = $42; e_d_end = $44; e_d_closed = $46; e_d_error = $48; e_expired = $52;
   nobody = 255;
   buffer = $0200;                       { kernel.pas: where got puts things }
@@ -30,15 +30,14 @@ var
   ext: array[0..3] of array[0..3] of byte;
   long_, used: array[0..3] of byte;
   mine: byte;                           { the piece of the event that the program got last }
-  what, cookie, step: array[0..7] of byte;              { of each open file.  what: 0 no, 1 a file, 2 a folder;  step: how far the folder is }
+  what, cookie, step: array[0..7] of byte;              { of each open file.  what: 0 no, 1 a file, 2 a folder, 3 a file to be written;  step: how far the folder is }
   due, units, sign: array[0..7] of byte;                { timers.  units: 255 none }
   timers: byte;
   arg: array[0..15] of byte;            { $F0 to $FF of the program }
   failed: boolean;
   a: byte;
-  extra: name_text;                     { what comes behind the program's name }
-  at, have: word;                       { the loader: where in buffer, and how much is there }
-  from_file: byte;
+  at, have: word;
+  extra: array[0..112] of byte;         { what comes behind the program's name: a string }
   out: array[0..15] of byte;
 
 procedure serve(n: byte);
@@ -175,8 +174,10 @@ var ok: boolean; n: byte;
 begin
   if (arg[3] <> 0) or (count > 28) then begin failed := true; exit end;
   ok := name_from(word_at(11), arg[13]);
-  if (folder = 0) and (arg[5] <> 0) then ok := false;   { to write: not yet }
-  if ok then begin asks[0] := folder; serve(v_open); ok := asks[0] < 8 end;
+  if ok then begin
+    if (folder = 0) and (arg[5] = 1) then begin folder := 2; serve(v_make) end
+    else begin asks[0] := folder; serve(v_open) end;
+    ok := asks[0] < 8 end;
   if not ok then begin a := first_stream + 8; event(bad, a, arg[4], arg[13], 0, nobody); exit end;
   n := lo(asks[0]);
   what[n] := folder + 1;
@@ -215,6 +216,52 @@ begin
   for i := 0 to k - 1 do pieces[p][i] := peek(buffer + i);
   long_[p] := lo(k);
   event(e_data, arg[3], cookie[n], arg[4], lo(k), p)
+end;
+procedure write_;
+var n: byte;
+begin
+  n := stream(arg[3], 3);
+  if n = nobody then exit;
+  asks[0] := n; asks[1] := arg[13];
+  from_program(word_at(11), buffer, arg[13]);
+  asks[0] := n; asks[1] := arg[13];
+  serve(v_put);
+  if asks[0] <> 0 then event(e_wrote, arg[3], cookie[n], arg[13], arg[13], nobody) else event(e_error, arg[3], cookie[n], 0, 0, nobody)
+end;
+var with_second: byte;                  { $FF: the event says how long the second name was }
+procedure change(how, good, bad: byte); { one that needs no open file }
+var i: byte;
+begin
+  asks[0] := 0;
+  if name_from(word_at(11), arg[13]) then serve(how);
+  if asks[0] = 0 then good := bad;
+  event(good, 0, arg[4], arg[13], arg[10] and with_second, nobody);
+  with_second := 0
+end;
+procedure rename;
+{ That kernel's documentation wants only a name as the new one.  But it wanted a whole path, and left out as many letters as the old folder has: so programs give a path.
+  Here both are right }
+var i, k, folder: byte; c: char;
+begin
+  folder := 0;
+  if name_from(word_at(8), arg[10]) then begin
+    k := 0; i := 0;
+    repeat c := chr(peek(path_at + k)); if c = '/' then inc(i); inc(k) until c = #0;
+    if i = 1 then if name_from(word_at(11), arg[13]) then begin         { no folder: the one where it is }
+      k := 0;
+      repeat c := chr(peek(path_at + k)); poke(second_at + k, ord(c)); inc(k); if c = '/' then folder := k until c = #0;
+      if name_from(word_at(8), arg[10]) then
+    end;
+    k := 0;
+    repeat c := chr(peek(path_at + 1 + k)); if folder + k < 127 then poke(second_at + folder + k, ord(c)); inc(k) until c = #0;
+    if folder = 0 then begin
+      k := 0;
+      repeat c := chr(peek(path_at + k)); poke(second_at + k, ord(c)); inc(k) until c = #0
+    end;
+    poke(second_at + 127, 0)
+  end;
+  with_second := 255;
+  change(v_rename, e_renamed, e_error)
 end;
 procedure seek;
 var n: byte;
@@ -275,108 +322,7 @@ begin
   event(e_d_end, arg[3], cookie[n], 0, 0, nobody)
 end;
 
-{ ---- .pgz: "Z" or "z", and then pieces: where to (3 bytes, or 4), how long, what.  A piece without length says where it begins ---- }
-function one: byte;
-begin
-  if at = have then begin
-    asks[0] := from_file; asks[1] := 512;
-    serve(v_got);
-    have := asks[0];
-    at := 0;
-    if (have = 0) or (have = $FFFF) then begin have := 0; failed := true; exit(0) end
-  end;
-  one := peek(buffer + at);
-  inc(at)
-end;
-procedure three(var low: word; var high: byte; wide: boolean);
-begin
-  low := one;
-  low := low + one shl 8;
-  high := one;
-  if wide then if one <> 0 then failed := true
-end;
 procedure leave(how: byte); begin asks[0] := how; serve(v_end) end;
-function begun: boolean;                { the file at path takes the place of the current program.  false: it is none of these }
-var kind_, high, n_high, i, k: byte; low, n_low, piece_, start: word; wide, there: boolean;
-begin
-  begun := false;
-  asks[0] := 0;
-  serve(v_open);
-  if asks[0] > 7 then exit;
-  from_file := lo(asks[0]);
-  at := 0; have := 0; failed := false;
-  kind_ := one;
-  if failed or (kind_ <> ord('Z')) and (kind_ <> ord('z')) then begin failed := false; asks[0] := from_file; serve(v_shut); exit end;
-  wide := kind_ = ord('z');
-  begun := true;
-  i := 0;
-  repeat                                { its own name stays: the program is told }
-    k := peek(path_at + i);
-    poke($0100 + i, k);                 { (the lower end of the kernel's 6502 stack, which it never reaches) }
-    i := i + 1
-  until (k = 0) or (i = 110);
-  poke($0100 + i - 1, 0);
-  serve(v_claim);                       { from here on there is no way back }
-  start := 0;
-  there := false;
-  repeat
-    three(low, high, wide);
-    three(n_low, n_high, wide);
-    if failed then there := true        { the end without a start }
-    else if (n_low or n_high) = 0 then begin start := low; there := true end
-    else while (n_low or n_high) <> 0 do begin
-      if at = have then begin i := one; if failed then begin leave(8); exit end; dec(at) end;
-      piece_ := have - at;
-      if (n_high = 0) and (n_low < piece_) then piece_ := n_low;
-      if $2000 - low and $1FFF < piece_ then piece_ := $2000 - low and $1FFF;
-      asks[0] := buffer + at;
-      asks[1] := low shr 13 + high shl 3;
-      asks[2] := low and $1FFF;
-      asks[3] := piece_;
-      if high > 7 then asks[0] := 0 else serve(v_block);
-      if asks[0] = 0 then begin leave(12); exit end;    { somebody else's memory }
-      at := at + piece_;
-      if low + piece_ < low then inc(high);
-      low := low + piece_;
-      if n_low < piece_ then dec(n_high);
-      n_low := n_low - piece_
-    end
-  until there;
-  asks[0] := from_file;
-  serve(v_shut);
-  if start = 0 then begin leave(8); exit end;
-  { table 3: the first 64 KB as they are }
-  control := $B1;
-  for i := 0 to 7 do poke(8 + i, i);
-  control := 1;
-  his[current] := $B3;
-  { at $0102 a list of what it is told, which lies from $010A on }
-  for i := 0 to 15 do out[i] := 0;
-  to_program($00F0, word(@out), 16);
-  i := 0;
-  while peek($0100 + i) <> 0 do i := i + 1;
-  i := i + 1;
-  out[0] := $0A; out[1] := 1;
-  k := 2;
-  if extra[0] <> #0 then begin out[2] := $0A + i; out[3] := 1; k := 4 end;
-  to_program($0102, word(@out), 8);
-  to_program($010A, $0100, i);
-  if k = 4 then to_program($010A + i, word(@extra), 110 - i);
-  for i := 0 to 7 do out[i] := 0;
-  out[0] := 2; out[1] := 1; out[2] := k;
-  to_program($00F8, word(@out), 3);
-  out[0] := 2; out[1] := $30; out[2] := lo(start - 1); out[3] := hi(start - 1);          { as if it had called, just before its first instruction }
-  to_program($01FC, word(@out), 4);
-  saved[current] := $FB;
-  broken[current] := 0;
-  again[current] := 0;
-  state[current] := ready;
-  first := 0; count := 0; mine := nobody; timers := 0;
-  keys_wait := 0; older_look := 0;
-  for i := 0 to 3 do used[i] := 0;
-  for i := 0 to 7 do begin what[i] := 0; units[i] := nobody end;
-  failed := false
-end;
 procedure run_named;                    { "-" and a list: itself, the program, and what the program is told.  Others were in the K2's flash }
 var i, n: byte; words: array[0..3] of word;
 begin
@@ -387,13 +333,19 @@ begin
   for i := 0 to 3 do words[i] := 0;
   if n > 8 then n := 8;
   from_program(word_at(8), word(@words), n);
-  extra[0] := #0;
-  if n > 4 then if words[2] <> 0 then from_program(words[2], word(@extra), 100);
+  extra[0] := 0;
+  if n > 4 then if words[2] <> 0 then begin
+    from_program(words[2], word(@extra[1]), 110);
+    extra[111] := 0;
+    while extra[extra[0] + 1] <> 0 do inc(extra[0])
+  end;
   from_program(words[1], word(@pieces[0]), 112);        { (the program has ended: nobody wants them any more) }
   i := 0;
   while (pieces[0][i] <> 0) and (i < 112) do i := i + 1;
   if not name_from(words[1], i) then exit;
-  failed := not begun
+  failed := false;
+  start_wanted := 1;
+  asks[0] := word(@extra)
 end;
 
 { ---- a call ---- }
@@ -415,8 +367,17 @@ begin
   out[7] := 0;
   to_program(word_at(11), word(@out), 8)
 end;
+procedure anew;
+var i: byte;
+begin
+  older_new := 0;
+  first := 0; count := 0; mine := nobody; timers := 0;
+  for i := 0 to 3 do used[i] := 0;
+  for i := 0 to 7 do begin what[i] := 0; units[i] := nobody end
+end;
 procedure work;
 begin
+  if older_new <> 0 then anew;
   failed := false;
   a := 0;
   from_program($00F0, word(@arg), 16);
@@ -430,13 +391,16 @@ begin
     c_leave: begin leave(0); exit end;
     c_f_open: open(0, e_opened, e_error);
     c_f_read: read;
-    c_f_close: close(1, e_closed);
+    c_f_close: begin if what[(arg[3] - first_stream) and 7] = 3 then close(3, e_closed) else close(1, e_closed) end;
     c_f_seek: seek;
-    c_f_write, c_f_rename, c_f_delete: event(e_error, arg[3], arg[4], 0, 0, nobody);    { that is step 5 }
+    c_f_write: write_;
+    c_f_rename: rename;
+    c_f_delete: change(v_delete, e_deleted, e_error);
     c_d_open: open(1, e_d_opened, e_d_error);
     c_d_read: read_folder;
     c_d_close: close(2, e_d_closed);
-    c_d_make, c_d_remove: event(e_d_error, arg[3], arg[4], 0, 0, nobody);
+    c_d_make: change(v_folder, e_d_made, e_d_error);
+    c_d_remove: change(v_no_folder, e_d_removed, e_d_error);
     c_time: time;
     c_timer: timer
     else failed := true
@@ -445,19 +409,8 @@ begin
   result_a[current] := a;
   result_x[current] := ord(failed)
 end;
-procedure start;                        { kernel.pas: path is set, and asks[0] is where the texts for it stand }
-var i, n: byte; p: word;
-begin
-  p := asks[0];
-  n := peek(p);
-  if n > 100 then n := 100;
-  i := 0;
-  while i < n do begin i := i + 1; extra[i - 1] := chr(peek(p + i)) end;
-  extra[n] := #0;
-  asks[0] := ord(begun)
-end;
 begin
   older_work_at := word(@work);
-  older_start_at := word(@start);
+  older_new := 1;
   asm jmp $2000 end                     { and now the kernel itself begins }
 end.

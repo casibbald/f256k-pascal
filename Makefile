@@ -106,7 +106,7 @@ CA65 ?=
 pascalos/devices/fat32.s: $(wildcard pascalos/third_party/fat32/*) pascalos/devices/fat32_ours.s tools/from_ca65.py
 	$(PYTHON) tools/from_ca65.py $@ $(CA65)
 .PHONY: os
-os: build/os/step0.pgz build/os/step1.pgz build/os/step2.pgz build/os/talk.pgz build/os/typing.pgz build/os/step3.pgz build/os/step4.pgz build/os/hello build/os/big
+os: build/os/step0.pgz build/os/step1.pgz build/os/step2.pgz build/os/talk.pgz build/os/typing.pgz build/os/step3.pgz build/os/step4.pgz build/os/step5.pgz build/os/hello build/os/big
 OS      := pascalos/programs
 KERNEL  := $(wildcard pascalos/kernel/*.pas) pascalos/devices/fat32.s $(OS)/os.pas $(OS)/idle.pas $(OS)/init.pas build/pascal.so tools/make_os.py
 build/os/%.pgz: pascalos/steps/%.pas build/pascal.so tools/pack_self.py
@@ -127,6 +127,9 @@ build/os/step4.pgz: $(OS)/desk.pas $(KERNEL)
 build/os/step3.pgz: $(OS)/step3.pas $(KERNEL)
 	@mkdir -p build/os
 	$(PYTHON) tools/make_os.py $@ $(OS)/step3.pas
+build/os/step5.pgz: $(OS)/step5.pas $(KERNEL)
+	@mkdir -p build/os
+	$(PYTHON) tools/make_os.py $@ $(OS)/step5.pas
 build/os/hello: $(OS)/hello.pas $(OS)/os.pas tools/make_program.py
 	@mkdir -p build/os
 	$(PYTHON) tools/make_program.py $@ $(OS)/hello.pas
@@ -189,6 +192,7 @@ test-card: build/card.img
 	@mkdir -p build/shots
 	$(PYTHON) tests/test_os.py
 	$(PYTHON) tests/test_files.py
+	$(PYTHON) tests/test_writing.py
 	$(PYTHON) tests/test_older.py
 	$(PYTHON) tests/test_card.py
 

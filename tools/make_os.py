@@ -23,7 +23,7 @@ def main(a):
     out,*programs=a; three=lambda v: v.to_bytes(3,'little'); block=PLACES['images_at']; told=[]; table=b''; parts=[]
     at,k=made(R+'/pascalos/kernel/door.pas',defines); assert at==0xE000; parts.append((KERNEL,k)); told=[f'door {len(k)}']
     at,k=made(R+'/pascalos/kernel/kernel.pas',defines); assert at==0x2000; parts.append((PLACES['code_at']*8192,k)); told.append(f'kernel {len(k)}')
-    at,k=made(R+'/pascalos/kernel/older.pas',defines); assert at==0x8000; parts.append((PLACES['older_at']*8192,k)); told.append(f'older {len(k)}')
+    for part in('older','starter'): at,k=made(R+f'/pascalos/kernel/{part}.pas',defines); assert at==0x8000; parts.append((PLACES[part+'_at']*8192,k)); told.append(f'{part} {len(k)}')
     k=programs.index(':') if ':' in programs else len(programs); starts=k+2; programs=programs[:k]+programs[k+1:]
     from asm65 import Asm; parts.append((PLACES['library_at']*8192,bytes(Asm().run([R+'/pascalos/devices/fat32.s'])))); told.append(f'fat32 {len(parts[-1][1])}')
     programs=[R+'/pascalos/programs/idle.pas',R+'/pascalos/programs/init.pas']+programs; assert len(programs)<=16

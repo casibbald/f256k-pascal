@@ -21,11 +21,11 @@
 	jmp fat32_read_dirent           ; 30
 	jmp fat32_find_dirent           ; 33
 	jmp fat32_get_free_space        ; 36
-	jmp fat32_create                ; 39
-	jmp fat32_write                 ; 42
+	jmp create                      ; 39
+	jmp write                       ; 42
 	jmp fat32_delete                ; 45
-	jmp fat32_rename                ; 48
-	jmp fat32_mkdir                 ; 51
+	jmp rename                      ; 48
+	jmp make                        ; 51
 	jmp fat32_rmdir                 ; 54
 	jmp fat32_set_time              ; 57
 	jmp sync_sector_buffer          ; 60
@@ -43,6 +43,59 @@ start:
 	bcc @no
 	jsr fat32_init
 @no:	rts
+
+
+; The library says nothing about why, when there is no free cluster.  Then it is 12 here: no room
+create:	jsr fat32_create
+	bra room
+write:	jsr fat32_write
+	bra room
+rename:	jsr fat32_rename
+room:	bcs @done
+	lda fat32_errno
+	bne @done
+	lda #12
+	sta fat32_errno
+@done:	rts
+
+; And when there is none for a new folder, the folder is there already, but it lies nowhere.  So we try first with a file of that name that has one byte
+make:	lda fat32_ptr
+	pha
+	lda fat32_ptr + 1
+	pha
+	clc
+	jsr create
+	bcc @no
+	lda #1
+	sta fat32_size
+	stz fat32_size + 1
+	clc
+	jsr write
+	php
+	jsr fat32_close
+	pla
+	lsr                             ; C of write
+	pla
+	sta fat32_ptr + 1
+	pla
+	sta fat32_ptr
+	lda #0
+	rol
+	pha
+	jsr fat32_delete
+	pla
+	lsr
+	bcs @folder
+	lda #12
+	sta fat32_errno
+	clc
+	rts
+@folder:	jsr fat32_mkdir
+	bra room
+@no:	pla
+	pla
+	clc
+	rts
 
 .bss
 fat32_size:	.dword 0

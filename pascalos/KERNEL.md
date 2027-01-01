@@ -1,6 +1,6 @@
 # The kernel, as it is
 
-**Step 4, 1 January 2027:** memory, programs that start and end, signals, pipes, `select`, the keyboard, the card, to read, and the calls of the K2's kernel before this one: **Forge runs, and starts its programs.** 24 KB, 8 KB for those calls, and 11 KB for the FAT32 library:
+**Step 5, 1 January 2027:** memory, programs that start and end, signals, pipes, `select`, the keyboard, the card, to read and to write, and the calls of the K2's kernel before this one: **Forge runs, starts its programs, and they save.** 24 KB, 10 KB for those calls and for starting programs, and 11 KB for the FAT32 library:
 
 | | |
 | --- | --- |
@@ -10,13 +10,14 @@
 | [kernel/programs.pas](kernel/programs.pas) | who there is, who waits for what, signals |
 | [kernel/files.pas](kernel/files.pas) | the numbers that programs read from and write to; pipes; `select` |
 | [kernel/card.pas](kernel/card.pas), [devices/fat32.s](devices/fat32.s) | files and folders on the card: our part, and the library |
-| [kernel/older.pas](kernel/older.pas) | the calls of the kernel before this one, and the loader for `.pgz` |
+| [kernel/older.pas](kernel/older.pas) | the calls of the kernel before this one |
+| [kernel/starter.pas](kernel/starter.pas) | makes a program out of a file on the card, one of ours or a `.pgz` |
 | [kernel/keys.pas](kernel/keys.pas), [kernel/screen.pas](kernel/screen.pas) | the keyboards; letters on the screen |
 | [kernel/shared.pas](kernel/shared.pas) | what the door and the rest both know, each at a fixed place |
 
-All but the door lies in the kernel's own memory, from `$2000` on. There it has 24 KB, of which 23 are used. The library has two blocks of its own, which are seen only while it works, and so has `older.pas`, a program of its own for the compiler, like the door.
+All but the door lies in the kernel's own memory, from `$2000` on. There it has 24 KB, of which 23.5 are used: what comes next needs another place, as `older.pas` has. The library has two blocks of its own, which are seen only while it works, and so have `older.pas` and `starter.pas`, one each. These two are programs of their own for the compiler, like the door.
 
-**Where it lies:** [kernel/shared.pas](kernel/shared.pas) says it. What changes is in the blocks 6 and 7, for these two the kernel before this one kept, and programs of today leave them alone. The code is in 40 to 45, until it can lie in the cartridge (step 7).
+**Where it lies:** [kernel/shared.pas](kernel/shared.pas) says it. What changes is in the blocks 6 and 7, for these two the kernel before this one kept, and programs of today leave them alone. The code is in 40 to 46, until it can lie in the cartridge (step 7).
 
 ## What one sees
 
@@ -83,7 +84,7 @@ While `p` runs, no other signal is delivered but `KILL`. If the program was wait
 
 ## Reading and writing
 
-Each program has sixteen numbers, 0 to 15. `fork` gives the child the same ones, `execve` leaves them, `dup2` makes one lead where another one does: all that a shell needs for `a | b > c`. 0 is the keys, 1 and 2 the screen. Files on the card come in step 3.
+Each program has sixteen numbers, 0 to 15. `fork` gives the child the same ones, `execve` leaves them, `dup2` makes one lead where another one does: all that a shell needs for `a | b > c`. 0 is the keys, 1 and 2 the screen. Or a file on the card.
 
 - **A pipe** holds 4096 bytes. What is not longer than that gets into it in one piece. Who reads gets what is there, and 0 when nobody can write any more. Who writes where nobody reads gets `PIPE`.
 - **`select`** waits until one of several numbers has something to read, or for a time. `sleep` is made from it.
@@ -97,7 +98,22 @@ Each program has sixteen numbers, 0 to 15. `fork` gives the child the same ones,
 
 **The FAT32 library** is that of Frank van den Hoef and Michael Steil, which the Commander X16 uses, under a BSD licence with two clauses: [NOTICE](NOTICE). It lies unchanged in [third_party/fat32](third_party/fat32). It is written for the assembler ca65; [tools/from_ca65.py](../tools/from_ca65.py) translates it into the language of ours, and makes our few changes: the K2's registers, eight open files in place of four, and without what belongs to the X16's own memory. ca65 makes the same of it, byte for byte. So it can be assembled on the K2 as well.
 
-It can also write. That is not used before step 5, when it has been tried on many cards that do not matter.
+**Writing:** `create` makes a new file, in place of one that was there; `append` writes behind what is there; `unlink`, `rename`, `mkdir` and `rmdir` do what they do in Unix. After `dup2` what a program prints goes into a file. Each file gets the time of the K2's clock.
+
+- **What is open is safe.** The library itself does not look. The kernel knows the path of each open file, and neither it nor a folder above it can be written anew, renamed or taken away meanwhile: error 26.
+- **A folder keeps its place.** It can get another name, but not go into another folder: error 18. In FAT32 each folder also says where the one above it is, and the library does not change that.
+- **When the card is full,** the file keeps what fitted, and the call gives error 28. Two things had to be caught for that, [devices/fat32_ours.s](devices/fat32_ours.s) and `put_` in `card.pas`. After a write for which there is no room the library does not know any more where it is, and the next byte would go into the table of all files. And a new folder would stand there, and lie nowhere.
+- **Nobody sees what is being written** before the file is closed. Who opens it meanwhile reads what was there before.
+- The library does not look at what the card answers to each block it gets. A card that is broken is noticed only when it is read.
+
+**`tests/test_writing.py` tries it,** on cards of 34 to 70 MB that it makes by chance. A program under PascalOS works through a list, such as: a new file, 20,000 bytes, another one beside it, a new name, away with the first one. Then the card is looked at with the tools of Linux: is everything there that must be, byte for byte, nothing else, and does `fsck.fat` find nothing? A fifth of the cards has almost no room, and in another fifth the power goes off in the middle: then all files that had nothing to do with it must be as they were. On 1 January 2027: 1600 cards, 110,000 doings, **none wrong**, on both cores. The Mac's own `fsck_msdos` finds nothing on the five cards it was given.
+
+| 200 KB onto the card, in the emulator | |
+| --- | --- |
+| Core2x | 125 pictures, 96 KB a second |
+| The first core | 233 pictures, 51 KB a second |
+
+`build/os/step5.pgz` tries it on a real K2, in a folder `Tried` of its own.
 
 **On a real K2** with the first core, 1 January 2027: 2021 files in 112 folders of a card of 32 GB were seen in 1259 pictures, 200 KB read and right, and a program started from there. 128 KB took 103 pictures.
 
@@ -112,12 +128,12 @@ Limits: eight files at a time, for all programs together. While the kernel reads
 
 ## Programs of the kernel before this one
 
-Forge, its games and the Editor know nothing of PascalOS. They call at `$FF00` what the K2's own kernel has there. [kernel/older.pas](kernel/older.pas) answers in the same way: events in a queue, files and folders, clock, timers, and `-`, which starts a `.pgz`. Nothing is taken from that kernel, which is under the GPL: its documentation says what each call does, and [steps/asks.pas](steps/asks.pas) asked it what it really says. `tests/test_older.py` runs that program under both and compares 256 answers and 216 keys: **all the same, on both cores.**
+Forge, its games and the Editor know nothing of PascalOS. They call at `$FF00` what the K2's own kernel has there. [kernel/older.pas](kernel/older.pas) answers in the same way: events in a queue, files and folders, clock, timers, and `-`, which starts a `.pgz`. Nothing is taken from that kernel, which is under the GPL: its documentation says what each call does, and [steps/asks.pas](steps/asks.pas) asked it what it really says. `tests/test_older.py` runs that program under both and compares 256 answers, 365 more about writing, 216 keys, and what is on the card afterwards: **all the same, on both cores,** but for two things where ours is meant to be another one. Who opens a folder to write on it loses it there, with all that is in it; here it is refused. And a new name without a folder is taken as that kernel's documentation says: the file stays where it is. There its first letters get lost.
 
 - **One at a time.** It has the processor's table 3, as today, and may change it as it likes. It may use all of the first 64 blocks that nobody else has. Beside it PascalOS's own programs go on.
 - **`desk`** starts Forge, and starts it again when it, or a program that it has started, ends. So a game ends at once and not with a restart of the K2. For that Forge's programs have three bytes more: `jsr $FF1C`, a call that the old kernel has as "reserved", and which does nothing there. A program without them starts the K2 afresh, and then the old kernel is there again.
 - **Nothing protects the kernel from them.** Pascal within the Editor uses nearly every block, also those where the kernel's code lies now. So that has to wait for step 7.
-- **Not yet:** writing (they are told that it did not work), the mouse, joysticks, and the network.
+- **Not yet:** the mouse, joysticks, and the network.
 
 `make os` makes `step4.pgz`. It looks for Forge at `/System/Forge/forge.pgz`.
 
@@ -183,7 +199,7 @@ Seen there on 1 January 2027, with the first core: step 0, step 1 for seven minu
 
 ## How it starts
 
-The old kernel uses block 7 while it reads the card. So [kernel/loader.pas](kernel/loader.pas) is started first, with our door waiting in block 46. It switches interrupts off, copies it to its place and goes there. [tools/make_os.py](../tools/make_os.py) puts door, kernel, loader and programs into one file.
+The old kernel uses block 7 while it reads the card. So [kernel/loader.pas](kernel/loader.pas) is started first, with our door waiting in block 47. It switches interrupts off, copies it to its place and goes there. [tools/make_os.py](../tools/make_os.py) puts door, kernel, loader and programs into one file.
 
 A program for it says `{$BARE}` and begins at `$2000`:
 
@@ -199,6 +215,5 @@ It has no screen of its own yet: all write into the same one.
 ## What is missing
 
 - **Of step 2:** mouse, joystick and a finer timer; lines that can be corrected; a page that says so when the kernel itself fails; putting a program aside and going on with it (`TSTP`, `CONT`).
-- Writing to the card, and a file as the place where `print` goes.
 - Programs that use the floating point unit of Core2x, or the adder at `$DE08`, must not be interrupted: that is not kept yet.
 - The pipes are slower than they need be: each call copies its arguments with the routine that is made for large pieces.

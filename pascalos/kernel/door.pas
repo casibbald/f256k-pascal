@@ -23,6 +23,15 @@ begin
   asm
     jmp @doors                          { behind the labels: only so many can be named before they are there }
 
+@next:
+    lda #$91
+    sta $0000
+    lda #older_at
+    sta $000C
+    lda #1
+    sta $0000
+    jmp $8000
+
   { ---- Core2x: copy, anywhere in all memory, 7 cycles for a byte ----
     Bit 3 of $0000 lets long addresses reach all of it.  But then the first 64 KB are seen as they lie, whatever the table says.  This block is the only one of the
     kernel's that is then still at its place: so this stands here, and uses neither the stack nor the zero page }
@@ -482,6 +491,10 @@ begin
     inx
     cpx #244
     bne @each
+    lda #<@next
+    sta next_at
+    lda #>@next
+    sta next_at + 1
     lda #<@move
     sta move_at
     lda #>@move
@@ -495,7 +508,7 @@ begin
   now := control and 3;                 { the kernel's table.  (This program itself needs nothing but the block it lies in, and the one it has at $0000) }
   control := $90 or now;
   for i := 1 to 3 do poke(8 + i, code_at - 1 + i);
-  poke($000C, older_at);                { older.pas begins, and goes on to the kernel }
+  poke($000C, starter_at);              { starter.pas begins, then older.pas, then the kernel }
   for i := 5 to 6 do poke(8 + i, i);
   poke($000F, 7);
   poke($0008, home);

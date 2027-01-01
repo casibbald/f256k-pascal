@@ -309,7 +309,7 @@ procedure memory_begins;
 var i: word;
 begin
   { What is given back last is taken first.  So first those that programs of the kernel before this one want: theirs is what nobody else has.  Forge, its programs
-    and the Editor use 0 to 5, 8 to 39, 51 to 55, 62 and 63.  Idle, init and desk fit into 46, 50 and 56 to 61.  (Pascal within the Editor uses nearly all
+    and the Editor use 0 to 5, 8 to 39, 51 to 55, 62 and 63.  Idle, init and desk fit into 47 and 56 to 61.  (Pascal within the Editor uses nearly all
     blocks: it has to wait until the kernel's code lies in the cartridge) }
   for i := 1 to 5 do give_back(i);
   for i := code_at - 1 downto 8 do give_back(i);

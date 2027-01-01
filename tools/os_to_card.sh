@@ -11,7 +11,7 @@ forge=$(dirname "$here")/f256k-workbench/build/forge.pgz
 export COPYFILE_DISABLE=1
 put() { cp -X "$1" "$2"; cmp "$1" "$2"; }
 mkdir -p "$card/PascalOS/Steps" "$card/System/Forge"
-for one in step0.pgz step1.pgz step2.pgz step3.pgz talk.pgz typing.pgz big hello; do
+for one in step0.pgz step1.pgz step2.pgz step3.pgz step5.pgz talk.pgz typing.pgz big hello; do
 	put "$here/build/os/$one" "$card/PascalOS/Steps/$one"
 	rm -f "$card/PascalOS/$one"             # where they were at first
 done

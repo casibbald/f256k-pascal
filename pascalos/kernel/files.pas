@@ -17,6 +17,7 @@ procedure do_entry;                     { args: number of a folder, where to.  1
 procedure do_stat;                      { args: name, where to }
 procedure do_chdir;
 procedure do_getcwd;
+procedure do_change(what: byte);        { unlink, rename, mkdir, rmdir.  args: name, and the new one }
 procedure do_select;                    { args: a bit for each number that one wants to read from, and so many pictures at most, $FFFF: for ever }
 
 implementation
@@ -120,8 +121,11 @@ begin
   inc(used[i]);
   reply := as_
 end;
+var                                     { of those calls that do not call each other.  (Variables of their own would cost much more code) }
+  i, p, r, w, a, b, f: byte; n, k, at: word; letters: array[0..31] of byte;
+  folder: boolean;
+  low, high, from, from2, there: word;
 procedure do_pipe;
-var p, r, w, a, b: byte;
 begin
   reply := nothing;
   p := 0;
@@ -151,7 +155,6 @@ end;
 function least(a, b: word): word;
 begin if a < b then least := a else least := b end;
 procedure do_read;
-var i, p: byte; n, k: word; letters: array[0..15] of byte;
 begin
   i := meant(args[0]);
   if (i = 255) or (i < 32) and (writes[i] <> 0) then begin reply := nothing; exit end;
@@ -195,7 +198,6 @@ begin
   wake(p)
 end;
 procedure do_write;
-var i, p: byte; n, k, at: word; letters: array[0..31] of byte;
 begin
   i := meant(args[0]);
   if i < 32 then if writes[i] = 0 then i := 255;
@@ -213,6 +215,16 @@ begin
     exit
   end;
   p := pipe[i];
+  if kind[i] = k_file then begin
+    while n <> 0 do begin
+      k := least(n, 512);
+      from_program(current, args[1], word(@buffer), k);
+      if not put_(p, k) then exit;      { the card is full, or does not take it }
+      args[1] := args[1] + k;
+      n := n - k
+    end;
+    exit
+  end;
   if readers[p] = 0 then begin post(current, s_pipe); reply := nothing; exit end;
   { what fits into a pipe at all gets there in one piece.  Of more only a part, and the program asks again for the rest }
   if n > room then begin
@@ -231,15 +243,17 @@ begin
   wake(p)
 end;
 procedure do_open;
-var i, n, f: byte; folder: boolean;
 begin
-  if args[1] <> 0 then begin wrong(e_read_only); exit end;
   if not path_from(args[0]) then exit;
-  if not look then exit;
-  folder := found.attributes and 16 <> 0;
-  f := opened(folder);
+  folder := false;
+  if args[1] <> 0 then f := made(args[1] = 2)           { 1: a new one;  2: to be written on }
+  else begin
+    if not look then exit;
+    folder := found.attributes and 16 <> 0;
+    f := opened(folder)
+  end;
   if f = 255 then exit;
-  if folder then i := open_one(k_folder, f, 0) else i := open_one(k_file, f, 0);
+  i := open_one(k_file + ord(folder), f, ord(args[1] <> 0));
   if i = 255 then begin shut(f); wrong(e_full); exit end;
   size_low[i] := found.size;
   size_high[i] := found.size2;
@@ -248,11 +262,10 @@ begin
   reply := n
 end;
 procedure do_seek;
-var i: byte; low, high, from, from2: word;
 begin
   i := meant(args[0]);
   if i = 255 then begin wrong(e_number); exit end;
-  if kind[i] <> k_file then begin wrong(29); exit end;
+  if (kind[i] <> k_file) or (writes[i] <> 0) then begin wrong(29); exit end;
   from := 0;
   from2 := 0;
   if args[3] = 1 then if not where_(pipe[i], from, from2) then exit;
@@ -266,7 +279,6 @@ begin
   to_program(current, call_x + call_y shl 8 + 2, word(@args[1]), 4)
 end;
 procedure do_entry;
-var i: byte;
 begin
   i := meant(args[0]);
   if i = 255 then begin wrong(e_number); exit end;
@@ -293,8 +305,22 @@ begin
   text_folder(path);
   to_program(current, args[0], word(@path), 128)
 end;
+procedure do_change(what: byte);
+var ok: boolean;
+begin
+  if what = c_rename then begin
+    if not path_from(args[1]) then exit;
+    second := path
+  end;
+  if not path_from(args[0]) then exit;
+  case what of
+    c_unlink: ok := deleted;
+    c_rename: ok := renamed;
+    c_mkdir: ok := folder_made;
+    c_rmdir: ok := folder_gone
+  end
+end;
 procedure do_select;
-var i, n: byte; there: word;
 begin
   there := 0;
   for n := 0 to 15 do if args[0] and (1 shl n) <> 0 then begin
