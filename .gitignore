@@ -17,3 +17,4 @@ __pycache__/
 build/
 .DS_Store
 third_party/
+!pascalos/third_party/
