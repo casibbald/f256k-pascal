@@ -1,0 +1,71 @@
+# The devices
+
+What each one needs from PascalOS, where our driver comes from, and how much of it has to be assembly.
+
+**The short answer:** none of it is copied from the K2's present kernel. Almost all of it is ours, in Pascal. Of assembly we expect 300 to 500 lines, an estimate that step 1 and step 3 will put right.
+
+## Device by device
+
+Addresses are those of I/O page 0. "Model" means: we read how the device is spoken to, and write our own.
+
+| Device | Where | Model | Assembly | Step |
+| --- | --- | --- | --- | --- |
+| Changing from one program to another | the tables at `$0000-$000F` | none, our own | all of it, about 100 lines | 1 |
+| Interrupts | `$D660-$D66D` | the list of bits | the door: save, call Pascal, restore, `rti`. `interrupt` procedures do that already | 1 |
+| Optical keyboard | `$DDC0`, `$DDC1` | k2lib, `k2_input.c` | none | 2 |
+| Mechanical keyboard | the two VIAs, `$DC00` and `$DB00` | the K2's documentation | none expected | 2 |
+| PS/2 keyboard and mouse | `$D640-$D644` | k2lib, `k2_input.c`; the emulator's `mouse.md` | none | 2 |
+| Mouse pointer | `$D6E0-$D6E5` | k2lib, `k2_mouse.c` | none | 2 |
+| Joysticks | `$DC00`, `$DC01` | k2lib | none | 2 |
+| Timer | the picture's interrupt, 60 times a second | our own | none | 2 |
+| Clock with the date | `$D690-$D69F` | the chip's data sheet (bq4802) | none | 2 |
+| Card: single bytes | `$DD00` the outer one, `$DD20` the inner one | open, see below | the loop for 512 bytes, about 50 lines | 3 |
+| Card: FAT32 | | our own, or borrowed: open | our own: none, or searches if they are slow | 3, 5 |
+| Text, pictures, sprites | `$D000-$DAFF` | our run-time has it: `src/run/gfx.s`, `k2.s` | what is there | 1, 6 |
+| Copying and filling (DMA) | `$DF00` | our run-time | none | 6 |
+| Sound: PSG, SID, OPL3 | `$D600`, `$D400` and `$D500`, `$D580` | our run-time and k2lib | none | 6 |
+| Serial line | | | | after version 1 |
+| Network | | | | after version 1 |
+
+To be looked up before its driver is written: the address of the second VIA, and which interrupt the optical keyboard raises.
+
+## Keys, mouse and joystick
+
+k2lib asks all three once for each picture, 60 times a second, and needs about 430 lines of C for that. We do the same: one interrupt, at the beginning of a picture, and everything is asked there. A key that is pressed and let go within a sixtieth of a second waits in the device, which has a queue of its own.
+
+- **Which keyboard is built in:** bit 7 of `$DDC1` says it. 1 is the mechanical one.
+- **Keyboards of other countries:** the table from keys to letters is a file on the card, not code. The Bulgarian one comes with version 1, for Forge has Bulgarian.
+- **Who gets a key:** the program in front. RUN/STOP, held for a second, goes to the kernel.
+
+The driver has two halves. The lower one, in the interrupt, puts bytes into a queue and does nothing else. The upper one makes keys and steps of them when a program asks.
+
+## The card
+
+It has three layers, and each can be exchanged:
+
+1. **Bytes.** Through SPI to the card and back. Short, and the one place where speed is decided: 512 bytes in a loop.
+2. **Sectors.** Start the card, read one, write one. Our own, from the public description of SD cards.
+3. **FAT32.** Folders, long names, free space.
+
+For the third there are two ways:
+
+| | Our own in Pascal | The library of van den Hoef and Steil |
+| --- | --- | --- |
+| Can be read by who knows Pascal | yes | no, 65C02 assembly |
+| Tried on many cards | no | yes: the Commander X16 and the K2's present kernel use it |
+| Size | not known, 12 to 16 KB guessed | 8 KB of code, 5 KB of memory, by its own account |
+| Work | reading some days, writing more, and long tests | bringing it into our assembler's way of writing, and a layer for the SPI bytes |
+| Licence | ours | BSD with two clauses, by its README |
+| Goal R10, built on the K2 from our source | fits | fits, when our assembler reads it |
+
+**Proposal:** our own for reading, as reading harms nothing. Then, before step 5, compare both on a thousand random card images, and choose who may write.
+
+For both it holds: first on images in the emulator, checked with `fsck.fat` and a Mac; then on a spare card; the family's card only after a backup that a script makes.
+
+k2lib has FAT32, too, under MIT. Its `sdcard.asm` names files of the GPL kernel as where it has its registers from. Nothing of that file is taken before somebody has laid both side by side.
+
+## How a driver is tried
+
+- **In the emulator:** PS/2 keyboard and mouse and the card can be played back from files. It knows no optical keyboard.
+- **On the K2:** `tests/` gets one small program for each device that shows what it sees, for a person to press keys at. It writes what it saw onto the card, so that nobody has to read it out.
+- **Done** means: the same test passes on both, and Forge's programs notice no difference.

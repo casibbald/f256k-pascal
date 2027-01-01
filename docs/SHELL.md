@@ -24,7 +24,7 @@ It has to be started from the card, not in the Editor, for it uses memory that t
 | Again and again | `while ... do ... done`, `until`, `for x in ...`, `break`, `continue` |
 | Procedures | `name() { ...; }`, `return 1` |
 | Scripts | `sh file`, `. file`, or just `name` when there is a `name.sh`. `/profile.sh` is done at the start |
-| Programs | `run paint.pgz picture` starts a program. It takes the place of the shell and does not come back to it: that needs [PascalOS](PASCALOS.md) |
+| Programs | `run paint.pgz picture` starts a program. It takes the place of the shell and does not come back to it: that needs [PascalOS](../pascalos/PRD.md) |
 
 Up and down bring back earlier lines, TAB completes a name. RUN/STOP ends the whole shell.
 

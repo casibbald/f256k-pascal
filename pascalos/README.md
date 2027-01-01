@@ -1,0 +1,40 @@
+# PascalOS
+
+A small operating system for the Foenix F256K2, in our own Pascal. It takes the place of the kernel the K2 comes with, opens all 2 MB of its fast memory, and runs several programs at once.
+
+**Nothing of it is built yet.** These pages say what it is to be:
+
+| | |
+| --- | --- |
+| [REQUIREMENTS.md](REQUIREMENTS.md) | everything that was wanted so far, collected from all older papers, and the principles. **The questions to decide are in its section 7** |
+| [PRD.md](PRD.md) | what it must do, how it is built, in which steps, and what is open |
+| [DEVICES.md](DEVICES.md) | keyboard, mouse, card and the rest: where each driver comes from, and how much of it is assembly |
+| [BORROWED.md](BORROWED.md) | what may be taken from others, how it comes in, and how they are named |
+| [COMPILER.md](COMPILER.md) | what our Pascal has to learn first |
+
+## Where it stands
+
+| Step | | |
+| --- | --- | --- |
+| | Requirements and principles collected | done; seven questions are open |
+| 0 | The compiler: programs without the run-time | next, when they are answered |
+| 1 | Two programs take turns | |
+| 2 | Memory, keyboard, mouse, timer | |
+| 3 | The card, reading | |
+| 4 | The calls of the old kernel, for Forge and its programs | |
+| 5 | The card, writing | |
+| 6 | Pictures, sprites and sound, handed from one program to another | |
+| 7 | From the cartridge and the card, and compiled on the K2 | version 1 |
+
+## Where things will lie
+
+```
+pascalos/
+  kernel/        the kernel: programs, memory, calls, interrupts
+  devices/       one unit for each device
+  third_party/   what comes from others, each with its licence
+  NOTICE         who they are; goes out with the finished kernel, too
+  tests/         small programs for each step, also for the real K2
+```
+
+Only the pages exist. A folder comes with its first file.

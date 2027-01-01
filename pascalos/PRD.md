@@ -1,10 +1,14 @@
 # PascalOS for the F256K2: product requirements
 
-**Status:** proposed direction, 31 December 2026. Nothing is built. Work starts when the compiler here is complete and compiles itself. It stays in this repository; the detailed specifications of [PascalOS](https://github.com/superpascal/PascalOS) are taken over from there piece by piece, as far as they fit a K2.
+**Status:** 1 January 2027. Nothing of the kernel is built yet. What it waited for is there: the compiler compiles itself, and there is a [shell with Git](../docs/SHELL.md). Next is step 0 in section 8. It stays in this repository, in this folder; the detailed specifications of [PascalOS](https://github.com/superpascal/PascalOS) are taken over from there piece by piece, as far as they fit a K2.
 
 **In one sentence:** a small operating system for the Foenix F256K2, written in our own Pascal and compiled on the K2 itself, that takes the place of the kernel the machine comes with, opens all 2 MB of its fast memory, and runs several programs at once.
 
 It borrows its shape from DiscoBSD and OS-9. It is not a port of either.
+
+**Before this one:** [REQUIREMENTS.md](REQUIREMENTS.md) collects what was wanted so far, from all older papers as well, with what holds on the K2 and what does not. Its section 7 has the questions to answer before building.
+
+Three parts have a page of their own: [DEVICES.md](DEVICES.md), what each device needs and how much of it is assembly; [BORROWED.md](BORROWED.md), what may come from others and how; [COMPILER.md](COMPILER.md), what our Pascal still has to learn.
 
 An earlier design (November 2026, in the PascalOS repository) described a demo on top of the existing kernel, written with Mad Pascal. Since then we have a compiler of our own. Section 9 says what still holds.
 
@@ -28,8 +32,8 @@ An earlier design (November 2026, in the PascalOS repository) described a demo o
 | | | Seen where |
 | --- | --- | --- |
 | Processor | 65816, on Core2x at 12.6 MHz. Our Pascal makes 65C02 code, which it runs | the emulator's documentation |
-| Fast memory | 2 MB: blocks `$00-$3F`, `$100-$13F`, `$200-$23F`, `$300-$33F` of 8 KB | the wiki, the Core2x short specification |
-| Four memory tables | each maps the processor's 64 KB, in eight places of 8 KB. The specification has the upper two bits of a block's number for the first table only | short specification of 7 August 2025 |
+| Fast memory | 2 MB in blocks of 8 KB. A block has a number of 8 bits, and 2 more bits that choose the quarter. Whether the quarters lie behind one another, as the emulator has it, or with gaps between them (`$00-$3F`, `$100-$13F`, ...), as the specification reads, is to be tried on the K2 | the wiki, the Core2x short specification, the emulator |
+| Four memory tables | each maps the processor's 64 KB, in eight places of 8 KB. The upper two bits of a block's number, at `$0002-$0003` while a table is changed, are there for table 0 only | short specification of 7 August 2025; the emulator |
 | Protection | none described. A program can change the tables itself | nothing found |
 | DDR3, 128 MB | works on the board, with cores of others: [AExp-K2](https://github.com/mbrukner/AExp-K2), an Amiga, keeps its picture for HDMI in it. A program under Core2x does not reach it. The wiki keeps a place for a window at `$200000-$9FFFFF`, marked as not yet there | the wiki, AExp-K2 |
 | Card | SD, reached through SPI; FAT32 | k2lib, the emulator |
@@ -52,7 +56,9 @@ The smallest thing that would do is that the DMA takes addresses in the window. 
 | OS-9, and the PascalOS specifications | 64 KB for each program in blocks of 8 KB, with a table of its own. Starting a program anew instead of copying one (`fork`). Taking turns at agreed places instead of being interrupted |
 | Forge | What a child sees, and all programs that exist |
 
-Only ideas are taken. DiscoBSD is C for 32-bit processors. The kernel that the K2 comes with is under GPL 3, so none of its source goes into ours. The drivers of k2lib (MIT) may be used, with their notice; that is to be checked file by file before one is copied.
+From these, only ideas are taken. DiscoBSD is C for 32-bit processors.
+
+**No source from the K2's present kernel.** Nearly all of it is under GPL 3, and with a part of it in ours, all of PascalOS would have to be given out under GPL 3. What it tells about the hardware, where a register lies and how a device behaves, may be known and used. So the drivers are our own. One thing may be worth borrowing, a library for FAT32: a mistake there harms a card. That is decided at step 3. The rules are in [BORROWED.md](BORROWED.md).
 
 ## 5. What it must do
 
@@ -70,12 +76,21 @@ Only ideas are taken. DiscoBSD is C for 32-bit processors. The kernel that the K
 | R8 | RUN STOP, held, ends the program in front, whatever it does, unless it has switched interrupts off | a program with an endless loop |
 | R9 | Forge, its programs, the Editor and Pascal run on it | the list in Forge's `PROGRAMS.md`, one by one |
 | R10 | Built with our Pascal on the K2 itself, from source on the card | the kernel that a K2 has compiled is the same, byte for byte, as the one from the Mac |
+| R11 | Everything that comes from others is named, with its licence, in the source and in what is given out | `tools/` has a check that runs with the tests: each file in `third_party` is in `NOTICE`, and no file of ours has a GPL header |
+| R12 | Messages from one program to another: send, and wait for one | two programs play ping-pong; a third that waits for itself is named as stuck |
+| R13 | Each program has something to read from and to write to, chosen by who starts it; its own folder, and up to 16 open files | `ls \| sort > x` in the shell, with programs of their own |
+| R14 | A program that fails is ended, and name, place and reason are shown in a sentence. If the kernel itself fails, a page says so and what to do | a set of programs that each do one thing wrong |
+| R15 | The kernel is a file on the card. The cartridge has a loader and a spare kernel; a key held at the start takes that one, without Forge | a broken kernel on the card, and the K2 still starts |
+| R16 | Times: change of program 50 µs, in and out of a call 20 µs, an interrupt 100 µs, from switching on to Forge 1.5 s | measured at each step, written down beside the goal |
+| R17 | A log of the last 2 KB in memory, which goes to the card when something fails | `log` in the shell |
 
 ### Later
 
 - Putting programs aside on the card when the memory is full
-- Messages from one program to another, and pipes
-- `ansistring`, larger heaps and what else is in the compiler's [list](TODO.md)
+- Large messages in a shared block; `parallel` and channels in the language
+- Modules in the manner of OS-9, loaded and shared; drivers from the card
+- A debugger in the Editor
+- `ansistring`, larger heaps and what else is in the compiler's [list](../docs/TODO.md)
 - Network, for Forge's post
 - The DDR3, if a core opens it
 
@@ -110,23 +125,31 @@ $0000  +--------------------+      +--------------------+
 - **Calls** go through a list of jumps at a fixed place, as with the kernel of today. About 40 at most in version 1.
 - **The kernel is not entered twice.** A program that has to wait is put aside in the kernel's own list, and the next one runs. So the kernel needs no locks.
 - **Interrupts** do little: they put a key, a tick or a mouse's step into a queue.
-- **Assembly** only where a table or the stack changes, in the interrupts, and in the inner loop of the card's driver.
+- **Pascal first.** Assembly only where a table or the stack changes, at the door of an interrupt, and in the loops that move the card's bytes. A few hundred lines; [DEVICES.md](DEVICES.md) counts them. It is written as `asm ... end` within Pascal, so that there is one language, one compiler and one way to build.
 
 **Size.** Our Pascal's code is up to twice as long as that of the C compiler. Aim: 64 KB for the kernel with FAT32, in blocks that take turns, of which 8 KB are always there. That is one thirty-second of the memory.
 
-**Programs of today** call the present kernel at fixed addresses. For them the same list of jumps is offered, as far as Forge and its programs use it. That list is made from their source before step 4, not guessed.
+**Programs of today** call the present kernel at fixed addresses. For them the same list of jumps is offered, as far as they use it. Forge's own source, its programs, and our Pascal's run-time and units use 18 of its calls:
+
+| | |
+| --- | --- |
+| Events | `NextEvent`, `ReadData`, `ReadExt`, `Yield` |
+| Programs | `RunNamed` |
+| Files | `Open`, `Read`, `Write`, `Close`, `Rename`, `Delete` |
+| Folders | `Open`, `Read`, `Close`, `MkDir`, `RmDir` |
+| Clock | `GetTime`, `SetTimer` |
+
+The arcade games, the Piano Coach and SuperBASIC are not counted yet: that is part of step 4. The list of calls itself (`api.asm`) is the one file of the old kernel that says programs may include it freely. Our kernel offers the same addresses and numbers, written down anew.
 
 ## 7. What the compiler needs first
 
 | | |
 | --- | --- |
-| Self-hosting | R10 depends on it |
-| Programs without the run-time and a kernel below them | `{$...}` for where the code lies and what comes along |
-| `interrupt` procedures | done |
-| Some assembly within a program | done: `asm ... end` |
-| A program that takes the machine from the kernel | done: `takeover(p)`. To be tried on a whole emulated K2 |
-| Variables at fixed places | there already: `absolute` |
-| Units in blocks that take turns | there already, for programs; for the kernel the switching must work without the run-time |
+| It compiles itself | done; R10 depends on it |
+| `asm ... end`, `interrupt` procedures, variables at fixed places (`absolute`) | done |
+| A program that takes the machine from the kernel: `takeover(p)` | done, but only tried in the simulation, not on a whole emulated K2 |
+| A program without the run-time, at an address we choose | **missing.** [COMPILER.md](COMPILER.md) says what it must do |
+| Units in blocks that take turns | there for programs; for the kernel the switching must work without the run-time |
 
 `class` and exceptions are not needed for it, and the kernel should do without them.
 
@@ -136,21 +159,24 @@ Each ends with something one can watch. All of it is tried in the emulator first
 
 | | | Seen |
 | --- | --- | --- |
-| 1 | **Two programs.** A kernel of a few hundred lines, loaded like any program, that changes between two counters | both count. How long a change takes is measured, also with the tables in table 0 |
-| 2 | **Memory and keys.** All 2 MB given out and taken back; keyboard and timer by interrupts | R2; `mem`, `ps` and `kill` in [the shell](SHELL.md), which there is since January 2027 |
-| 3 | **The card, reading.** SPI and FAT32 in Pascal, the inner loop in assembly | programs start from the card; at least half as fast as today |
-| 4 | **The old calls.** What Forge uses of the present kernel | Forge comes up, and starts Paint |
+| 0 | **The compiler.** Programs without the run-time, at an address we choose; `takeover` on a whole emulated K2 | a program of less than 1 KB that has the machine to itself, with a picture that an interrupt changes |
+| 1 | **Two programs.** A kernel of a few hundred lines, loaded like any program, that changes between two counters, and carries messages between them | both count (R12). How long a change takes is measured, also with the tables in table 0 |
+| 2 | **Memory and keys.** All 2 MB given out and taken back; keyboards, mouse, joystick and timer | R2, R5; `mem`, `ps` and `kill` |
+| 3 | **The card, reading.** First the choice: FAT32 of our own, or the library of van den Hoef and Steil. Then SPI and reading | programs start from the card; at least half as fast as today |
+| 4 | **The old calls.** What Forge uses of the present kernel | Forge comes up, and starts Paint; the [shell](../docs/SHELL.md) runs, and a program started from it comes back to it |
 | 5 | **The card, writing** | R6, first on images of a card, checked by another computer's tools, long before a real one |
 | 6 | **Pictures, sprites, sound**, handed from one program to another | R7, R9 |
-| 7 | **From the cartridge**, and compiled on the K2 | R1, R10. That is version 1 |
+| 7 | **From the cartridge and the card**, and compiled on the K2 | R1, R10, R15. That is version 1 |
 
-If step 1 shows that a change costs more than a thousandth of a second, or step 3 that the card is too slow, we stop and think again before going on.
+The goals in R16 are what we aim at. If step 1 shows that a change costs more than a thousandth of a second, or step 3 that the card is too slow, we stop and think again before going on.
 
-## 9. What stays from the design of November
+## 9. What stays from the older designs
 
-Stays: tasks that take turns, six blocks of 8 KB for each program, one page of code that runs across a change, starting programs at a fixed place, a short list of calls, testing on the machine by a tool, and the log of what a person had to do by hand.
+Point by point in [REQUIREMENTS.md](REQUIREMENTS.md). In short:
 
-Changes: our own compiler instead of Mad Pascal; Core2x instead of the core the K2 comes with; our own kernel instead of a supervisor on top of the existing one. That design remains the shorter way to a demo, if one is wanted before.
+- **Stays:** programs that take turns, 8 KB blocks and a table for each program, one page of code that runs across a change, starting programs at a fixed place, a short list of calls, one way for files and devices, testing on the machine by a tool, and the log of what a person had to do by hand.
+- **Goes:** 64 KB banks, a second processor for the card, and pointers that the system checks at each use. They belonged to another computer.
+- **Changes:** our own compiler instead of Mad Pascal; Core2x instead of the core the K2 comes with; our own kernel instead of a supervisor on top of the existing one. That design remains the shorter way to a demo, if one is wanted before.
 
 ## 10. Risks
 
@@ -160,14 +186,19 @@ Changes: our own compiler instead of Mad Pascal; Core2x instead of the core the 
 | Core2x is not in the family's K2 yet, or behaves otherwise than the emulator | Step 1 is tried on the K2 early. How the present core comes back is written down and tried before |
 | Forge uses the kernel in more ways than thought | The list for step 4 is made by a tool, from all sources |
 | The kernel becomes too large or too slow in Pascal | Measured at each step. A part that needs it is written in assembly |
-| Two projects at once | This one waits until the compiler is complete |
+| Somebody else's code slips in under a licence that does not fit | R11, and the rules in [BORROWED.md](BORROWED.md) |
+| A device behaves on the K2 otherwise than in the emulator | The emulator has no optical keyboard, and its mouse has two buttons. Each driver has a small test program of its own for the real machine |
 
 ## 11. Open
+
+The first ones, which shape everything else, are in [REQUIREMENTS.md](REQUIREMENTS.md), section 7. Beside them:
 
 1. Does it take the place of the old kernel in the K2's flash some day, or does it always start from the cartridge? Proposal: the cartridge, for the K2 stays as it was without it.
 2. Is Core2x to be the K2's usual core from then on? The arcade games and Forge have to be tried with it.
 3. Its name on the screen: PascalOS, or simply Forge?
-4. Licence: Apache 2.0, like the others?
+4. Licence: Apache 2.0, like the others? [BORROWED.md](BORROWED.md) is written as if it were.
+5. FAT32: our own, or the library? Proposal: decide at step 3, after one look at the original's licence and size.
+6. Which keyboard does the family's K2 have, the optical or the mechanical one? They are read in different ways, and the first one to be written is that one.
 
 ## Sources
 

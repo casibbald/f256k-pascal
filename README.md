@@ -66,7 +66,7 @@ make test-turbo
 | `tools/turbo.py`, `tools/check.py` | put programs to the real Turbo Pascal |
 | `tutor/` | an idea being tried: a tutor for the Editor that teaches and does not do the work. [What it should be](tutor/PRD.md) |
 | `docs/TODO.md` | what waits until a program can use all of the K2's 2 MB |
-| `docs/PASCALOS.md` | where this may lead: an operating system for the K2 in this Pascal. A proposal, nothing is built |
+| [`pascalos/`](pascalos) | where this leads: an operating system for the K2 in this Pascal. [What it should be](pascalos/PRD.md). Nothing of it is built yet |
 | `docs/OLD_PASCALS.md` | the old Pascals we looked at, and what each can teach us |
 
 No old compiler, manual or tutorial is in this repository, and none may be added: they belong to their owners.
