@@ -1,0 +1,25 @@
+"""PascalOS on a whole K2 in an emulator, each step as far as it goes, on both cores:   python tests/test_os.py      (needs what tests/k2.sh needs)"""
+import os,re,sys
+from test_card import screen
+def numbers(name,at):
+    """the lines of the screen: [(name, [numbers])], and the first 78 letters of each"""
+    s=[l for l in screen(at,[f'RUN=/p/{name}.pgz']) if l.strip()]; return [(l.split('  ')[0].strip(),[int(x) for x in re.findall(r'\d{5}',l)]) for l in s],s
+def main():
+    if 'K2EMU' not in os.environ: print('No emulator (K2EMU): not tried.'); return 0
+    bad=0; told=[]
+    def ok(what,x,*a):
+        nonlocal bad
+        if not x: bad+=1; print('---',what,*a)
+    for core in('--core1x','--core2x'):
+        os.environ['K2CORE']=core; c=core[2:]
+        (a,_),(b,_)=[numbers('step0',f) for f in(900,1100)]; a,b=[[n for _,n in x if n] for x in(a,b)]; ok(c+' step 0: an interrupt for each picture, and something beside it',len(a)==len(b)==2 and b[0][0]-a[0][0]==200 and b[1]!=a[1],a,b)
+        s=' '.join(numbers('taken',1000)[1]); ok(c+' takeover','and here it ends' in s and 'never' not in s,s)
+        (a,_),(b,t)=[numbers('step1',f) for f in(1000,1200)]; a,b=[[n for _,n in x if n] for x in(a,b)]       # watch, polite, greedy, sums, sums in the upper memory
+        ok(c+' step 1: five programs by the clock',len(a)==len(b)==5 and 185<b[0][0]-a[0][0]<215 and all(y[0]>x[0] for x,y in zip(a,b)) and a[3][1]==a[4][1]==b[3][1]==b[4][1]==0 and abs(b[3][0]-b[4][0])<5 and ': yes' in ' '.join(t),'\n'.join(t))
+        a,t=numbers('agreed',1000); a=[n for _,n in a if n]; ok(c+' step 1: by agreement',len(a)==3 and min(a[1][0],a[2][0])>1000 and abs(a[1][0]-a[2][0])<2,t)
+        a,t=numbers('stuck',1000); a=[n for _,n in a if n]; ok(c+' step 1: by agreement, and one does not',len(a)==3 and a[1][0]<2 and a[2][0]>1000,t)
+        b,t=numbers('spoil',1800); b=[n for _,n in b if n]; ok(c+' step 1: what the clock spoils is noticed',sum(n[1] for n in b if len(n)>1)>0,t)
+        x=[numbers(n,1000)[0][0][1][0]/251.75 for n in('turns','calls')]; told.append(f'{c}: a change {x[0]:.1f} us, a call {x[1]:.1f} us')
+        if c=='core2x': ok('the goals: a change 50 us, a call 20 us',x[0]<=50 and x[1]<=20.5,x)
+    print('PascalOS:',bad,'wrong;','; '.join(told)); return bad>0
+if __name__=='__main__': sys.exit(main())

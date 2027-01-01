@@ -7,7 +7,7 @@ program Step0;
 { The K2 has nothing but this program.  An interrupt comes 60 or 70 times a second, when a picture is done, and counts;  the program itself counts as fast as it can.
   Both are to be seen, so both run.  Only switching off ends it.
 
-  python tools/pack_self.py build/step0.pgz pascalos/steps/step0.pas        or on the K2 itself: pascalc }
+  python tools/pack_self.py build/os/step0.pgz pascalos/steps/step0.pas        or on the K2 itself: pascalc }
 type
   words = array[1..11] of char;
 var

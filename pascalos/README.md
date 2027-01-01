@@ -2,7 +2,7 @@
 
 A small operating system for the Foenix F256K2, in our own Pascal, that follows early BSD. It takes the place of the kernel the K2 comes with, opens all 2 MB of its fast memory, and runs several programs at once.
 
-**Nothing of the kernel is built yet**, but the compiler can make one now. These pages say what it is to be:
+**The kernel has begun:** several programs take turns, by the clock. It knows no keys, no files and no end of a program yet. These pages say what it is to be:
 
 | | |
 | --- | --- |
@@ -11,6 +11,7 @@ A small operating system for the Foenix F256K2, in our own Pascal, that follows 
 | [PRD.md](PRD.md) | what it must do, how it is built, in which steps, and what is open |
 | [DEVICES.md](DEVICES.md) | keyboard, mouse, card and the rest: where each driver comes from, and how much of it is assembly |
 | [BORROWED.md](BORROWED.md) | what may be taken from others, how it comes in, and how they are named |
+| [KERNEL.md](KERNEL.md) | **how it works**, as far as it is built, and how long things take |
 | [COMPILER.md](COMPILER.md) | what our Pascal had to learn first, and how a program without the run-time is written |
 
 ## Where it stands
@@ -19,8 +20,8 @@ A small operating system for the Foenix F256K2, in our own Pascal, that follows 
 | --- | --- | --- |
 | | Requirements and principles collected | done; what is open does not hold up the start |
 | 0 | The compiler: programs without the run-time | done in the emulator; to be tried on a real K2 |
-| 1 | Two programs take turns, by the clock | next |
-| 2 | Memory, `fork`, pipes, signals, keyboard, mouse, timer | |
+| 1 | Programs take turns, by the clock | done in the emulator, on both cores; to be tried on a real K2 |
+| 2 | Memory, `fork`, pipes, signals, keyboard, mouse, timer | next |
 | 3 | The card, reading | |
 | 4 | The calls of the old kernel, for Forge and its programs | |
 | 5 | The card, writing | |
@@ -35,8 +36,13 @@ pascalos/
   devices/       one unit for each device
   third_party/   what comes from others, each with its licence
   NOTICE         who they are; goes out with the finished kernel, too
-  steps/         what shows that a step is done: there is step 0
+  programs/      what runs on it so far, and the unit `Os` with its calls
+  steps/         step 0, which needs no kernel
   tests/         small programs for each step, also for the real K2
 ```
 
-Only the pages and `steps/` exist. A folder comes with its first file.
+`kernel/`, `programs/` and `steps/` exist. A folder comes with its first file.
+
+## Trying it
+
+`make build/os/step0.pgz build/os/step1.pgz`, put them on the card, and start them like any program. Only switching off ends them. `make test-card` tries everything on a K2 in an emulator.

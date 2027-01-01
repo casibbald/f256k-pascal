@@ -3,7 +3,7 @@
 ; tools/make_bare.py cuts the routines that src/compiler/alone.c lists out of core.s and text.s, one piece each, and takes those below instead of the ones of the
 ; same name.  The compiler puts only the pieces that are called in front of the program.  What begins with S_ is filled in by the compiler.
 
-begin:  sei                             ; nobody has the machine but this program
+begin:  sei                             ; (a nop, when the program puts no address into the vectors: alone.c)
         cld
         ldx #$FF
         txs

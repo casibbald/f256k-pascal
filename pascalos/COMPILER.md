@@ -37,7 +37,7 @@ These words stand before everything else. Without the last three it is code from
 | B3 | Only those helpers come along that are called, and no procedure that nobody uses. The smallest program is 80 bytes |
 | B4 | What needs the run-time is mistake 231: files, `write`, reals, `longint` beyond storing, the large texts, `new`, classes, `try`, `takeover`. In a procedure that nobody calls it does no harm, so units can be shared |
 | B5 | `procedure failed(number, place: integer)` is called at a mistake, if there is one; it finds an empty stack and does not come back. Without it the program stops. `place` is an address, not a line, for that costs nothing in the program; the compiler knows which line it is |
-| B6 | `procedure beat; interrupt $FFFE;` puts its address there. `$FFFA` and `$FFFC` can be had too. Unless it is said otherwise, `$FFFC` leads to the beginning, and the others to an `rti` |
+| B6 | `procedure beat; interrupt $FFFE;` puts its address there. `$FFFA` and `$FFFC` can be had too. Unless it is said otherwise, `$FFFC` leads to the beginning, and the others to an `rti`. Only a program that does this begins with its interrupts off: one that runs under a kernel must not stop the clock |
 | B7 | A `.pgz`, or from `$C000` on a `.bin`, which is the plain bytes: the K2's present kernel cannot start a program where it lies itself. An image for the cartridge comes with step 7 |
 | B8 | The compiler in C and the one in Pascal on the K2 make the same, byte for byte. The one inside the editor does not do it (mistake 234): what it makes, it also runs, and that is not possible here |
 | B9 | `assert(condition)`, in every program: if it does not hold, that is run-time error 227, at that line |
@@ -49,7 +49,7 @@ These words stand before everything else. Without the last three it is code from
 **What to know when writing a kernel with it:**
 
 - The K2 multiplies and divides with registers at `$DE00`. They are seen only when `$0001` says so: not while the letters of the screen are at `$C000`. Then an index can go wrong too, for it may need a multiplication.
-- **There is one of them for all.** An interrupt that divides spoils the division that it interrupted. When the clock ends a turn (step 1), these registers belong to what is put aside, or the switch waits until the division is over.
+- **There is one of them for all.** An interrupt that divides spoils the division that it interrupted. When the clock ends a turn, these registers belong to what is put aside, as in [KERNEL.md](KERNEL.md).
 - Helpers use the zero page from `$10` to `$67`. `$80-$EF` is free for `asm`.
 
 ### 2. Code in blocks, without the run-time

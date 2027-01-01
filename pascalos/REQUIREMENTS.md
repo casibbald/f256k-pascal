@@ -213,6 +213,6 @@ They are R12 to R17 there. R18, and changes in R3, R4 and R8, come from followin
 | Q5 | Core2x only, or the K2's first core as well | Core2x only for version 1 |
 | Q6 | The name on the screen | PascalOS at the start and in `ver`; children see Forge |
 | Q7 | What becomes of the PascalOS repository | it stays as the archive of the older design, with a line that points here |
-| Q8 | May the clock end a turn, as in BSD? The older papers were against it | yes, if step 1 shows that it works well |
+| Q8 | May the clock end a turn, as in BSD? The older papers were against it | **answered by step 1:** yes. It works, and without it one program can stop all others |
 
-Nothing here stands in the way of step 1. Q8 is answered by step 1, the others can wait until step 2.
+Nothing here stands in the way of step 2. Q5 and Q7 can wait; Q3, Q4 and Q6 as well.

@@ -1,6 +1,6 @@
 # PascalOS for the F256K2: product requirements
 
-**Status:** 1 January 2027. Nothing of the kernel is built yet. What it waited for is there: the compiler compiles itself, and there is a [shell with Git](../docs/SHELL.md). Step 0 of section 8 is done, but for the try on a real K2. Next is step 1. It stays in this repository, in this folder; the detailed specifications of [PascalOS](https://github.com/superpascal/PascalOS) are taken over from there piece by piece, as far as they fit a K2.
+**Status:** 1 January 2027. The kernel has begun: programs take turns by the clock, see [KERNEL.md](KERNEL.md). What it waited for is there: the compiler compiles itself, and there is a [shell with Git](../docs/SHELL.md). Steps 0 and 1 of section 8 are done, but for the try on a real K2. Next is step 2. It stays in this repository, in this folder; the detailed specifications of [PascalOS](https://github.com/superpascal/PascalOS) are taken over from there piece by piece, as far as they fit a K2.
 
 **In one sentence:** a small operating system for the Foenix F256K2, written in our own Pascal and compiled on the K2 itself, that takes the place of the kernel the machine comes with, opens all 2 MB of its fast memory, and runs several programs at once.
 
@@ -104,7 +104,7 @@ From these, ideas and structure are taken. BSD's licence would allow more: [BORR
 ## 6. How it is built
 
 ```
-        kernel (table 0)            the program that runs (its own table)
+        kernel (table 1)            the program that runs (table 0)
 $E000  +--------------------+      +--------------------+
        | kernel: always     |      | the same block:    |  small, the same everywhere:
        | there, vectors     |      | calls, interrupts  |  the only code that runs across a change
@@ -122,7 +122,7 @@ $0000  +--------------------+      +--------------------+
        | its stack          |      | its own stack      |
 ```
 
-- **A change from one program to another** is a table and a stack pointer, with no copying. As only table 0 reaches beyond 512 KB, either programs' tables live in table 0 and are written anew at each change, or their first blocks stay in the lower 512 KB. Which is better is the first thing to measure.
+- **A change from one program to another** is a table and a stack pointer, with no copying. Programs have table 0, which alone reaches beyond 512 KB, and it is written anew at each change; the kernel has table 1. Measured in step 1: [KERNEL.md](KERNEL.md).
 - **Calls** go through a list of jumps at a fixed place, as with the kernel of today. The 36 of version 1 are in [BSD.md](BSD.md).
 - **The kernel is not entered twice.** A program that has to wait sleeps on something and is woken, BSD's `sleep` and `wakeup`, and the next one runs. The clock only notes that it is somebody else's turn; the change comes on the way out of the kernel. So the kernel needs no locks.
 - **Interrupts** do little: they put a key, a tick or a mouse's step into a queue.

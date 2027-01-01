@@ -383,6 +383,10 @@ begin
     end;
     inc(i);
   end;
+  if bare_vectors = 0 then begin
+    code_put(piece_at[BEGINS], $ea);  { (the sei is for who has the machine: others would stop the clock of the
+        system they run in) }
+  end;
   i := 0;
   while i <> 3 do begin
     if bare_vector[i] = 0 then bare_vector[i] := piece_at[NOTHING];

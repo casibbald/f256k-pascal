@@ -202,6 +202,7 @@ void bare_ends(void) {                  /* now it is known which ones are needed
 			}
 		}
 	}
+	if (!bare_vectors) { code_put(piece_at[BEGINS], 0xea); }        /* (the sei is for who has the machine: others would stop the clock of the system they run in) */
 	for (i = 0; i != 3; i++) {
 		if (!bare_vector[i]) { bare_vector[i] = piece_at[NOTHING]; }
 	}

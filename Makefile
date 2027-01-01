@@ -98,9 +98,24 @@ build/card.done: build/pascal.pgz build/pascal.k2 build/pascalc.pgz build/psh.pg
 build/start.pgz: tests/start.c | $(OSCAR64)
 	$(K2C) -i=$(F256LIB) -o=$@ $<
 # PascalOS, step by step
-build/%.pgz: pascalos/steps/%.pas build/pascal.so tools/pack_self.py
+OS      := pascalos/programs
+KERNEL  := $(wildcard pascalos/kernel/*.pas) $(OS)/os.pas build/pascal.so tools/make_os.py
+build/os/%.pgz: pascalos/steps/%.pas build/pascal.so tools/pack_self.py
+	@mkdir -p build/os
 	$(PYTHON) tools/pack_self.py $@ $<
-build/card.img: build/step0.pgz build/taken.pgz build/pascal.pgz build/pascalc.pgz build/psh.pgz build/start.pgz tests/card.py $(CARDED)
+build/os/step1.pgz: $(OS)/watch.pas $(OS)/polite.pas $(OS)/greedy.pas $(OS)/sums.pas $(KERNEL)
+	@mkdir -p build/os
+	$(PYTHON) tools/make_os.py $@ $(OS)/watch.pas $(OS)/polite.pas $(OS)/greedy.pas $(OS)/sums.pas +$(OS)/sums.pas
+# for the tests: without the clock, alone and beside one that never lets go;  one that does not put everything back;  and how long it takes
+build/os/tested: $(wildcard $(OS)/*.pas) $(KERNEL)
+	@mkdir -p build/os
+	$(PYTHON) tools/make_os.py -d AGREED build/os/agreed.pgz $(OS)/watch.pas $(OS)/polite.pas $(OS)/polite.pas
+	$(PYTHON) tools/make_os.py -d AGREED build/os/stuck.pgz $(OS)/watch.pas $(OS)/polite.pas $(OS)/greedy.pas
+	$(PYTHON) tools/make_os.py -d SPOIL build/os/spoil.pgz $(OS)/watch.pas $(OS)/sums.pas $(OS)/greedy.pas $(OS)/sums.pas
+	$(PYTHON) tools/make_os.py build/os/turns.pgz $(OS)/turns.pas $(OS)/turns.pas
+	$(PYTHON) tools/make_os.py build/os/calls.pgz $(OS)/calls.pas
+	touch $@
+build/card.img: build/os/step0.pgz build/os/taken.pgz build/os/step1.pgz build/os/tested build/pascal.pgz build/pascalc.pgz build/psh.pgz build/start.pgz tests/card.py $(CARDED)
 	$(PYTHON) tests/card.py build/pascal.pgz $@
 
 test: build/pascal build/pascal.so build/pascal.k2 build/compiler.pgz build/words.bin build/pascalc.pgz
@@ -139,6 +154,7 @@ self: build/run.h
 
 test-card: build/card.img
 	@mkdir -p build/shots
+	$(PYTHON) tests/test_os.py
 	$(PYTHON) tests/test_card.py
 
 test-turbo: build/pascal.so

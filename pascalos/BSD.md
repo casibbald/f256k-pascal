@@ -41,7 +41,7 @@ It costs something on the K2: what the hardware has only once has to be saved wi
 | DMA | the kernel's alone, or finished before a change |
 | The picture and the sound | belong to the program in front |
 
-Step 1 tries both: first agreed turns, then the clock. If the clock turns out too dear or too fragile, the agreed turns remain, and only this section changes.
+Step 1 has tried both, and the clock stays: [KERNEL.md](KERNEL.md).
 
 ## The calls
 

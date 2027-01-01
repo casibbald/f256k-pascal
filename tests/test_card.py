@@ -24,7 +24,5 @@ def main():
     s=[l for l in screen(1200,['TOLD']) if l]; n+=1; told=s[:1]==['   1   5   6  10  14  15  19  20']; bad+=not told; told or print('started with a program to run:',s)
     s=[l for l in screen(1700,['LOAD','@900','DOWN','ENTER','@1200','STOP']) if l]; n+=1; ok=s[-1][:8]=='Stopped.'; bad+=not ok; ok or print('RUN/STOP:',s)
     l='/projects/quiet'; s=[l for l in screen(3900,['MAKER','@1100',l,'ENTER','y','ENTER','@2600','ENTER','@2700','ENTER','@3400','RUN='+l+'.pgz'])]; h='I say nothing more.'; n+=1; ok=any(x.strip()==h for x in s); bad+=not ok; ok or print('made there, and started:',s)
-    a,b=[[int(x) for l in screen(f,['RUN=/p/step0.pgz']) for x in re.findall(r'(?:upts|e it): *(\d+)','  '+l)] for f in(900,1100)]; n+=1; ok=len(a)==len(b)==2 and b[0]-a[0]==200 and b[1]!=a[1]; bad+=not ok; ok or print('PascalOS, step 0: an interrupt for each picture, and something beside it:',a,b)
-    s=[x.strip() for x in screen(1000,['RUN=/p/taken.pgz'])]; n+=1; ok=any('and here it ends' in x for x in s) and not any('never' in x for x in s); bad+=not ok; ok or print('takeover:',s)
     print(f'the whole K2, with its kernel: {n} programs, {bad} wrong; not tried:',', '.join(left) or 'none'); return bad>0
 if __name__=='__main__': sys.exit(main())
