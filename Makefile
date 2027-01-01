@@ -97,6 +97,10 @@ build/card.done: build/pascal.pgz build/pascal.k2 build/pascalc.pgz build/psh.pg
 	touch $@
 build/start.pgz: tests/start.c | $(OSCAR64)
 	$(K2C) -i=$(F256LIB) -o=$@ $<
+# which keyboard is there, and what comes from it?  Started with tools/on_k2.py
+build/finder.pgz: pascalos/steps/finder.pas
+	$(PYTHON) tools/pack_self.py $@ $<
+
 # PascalOS, step by step.  CA65: the folder where ca65 and ld65 are, if they are there: then the FAT32 library is compared with what they make of it
 CA65 ?=
 pascalos/devices/fat32.s: $(wildcard pascalos/third_party/fat32/*) pascalos/devices/fat32_ours.s tools/from_ca65.py

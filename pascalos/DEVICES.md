@@ -12,8 +12,8 @@ Addresses are those of I/O page 0. "Model" means: we read how the device is spok
 | --- | --- | --- | --- | --- |
 | Changing from one program to another | the tables at `$0000-$000F` | none, our own | all of it, about 100 lines | 1 |
 | Interrupts | `$D660-$D66D` | the list of bits | the door: save, call Pascal, restore, `rti`. `interrupt` procedures do that already | 1 |
-| Optical keyboard | `$DDC0`, `$DDC1` | k2lib, `k2_input.c` | none | 2 |
-| **Mechanical keyboard**, which the family's K2 has: first | the two VIAs, `$DC00` and `$DB00` | the K2's documentation | none expected | 2 |
+| **Optical keyboard**, which the family's K2 has by what `$DDC1` says | `$DDC0`, `$DDC1` | k2lib, `k2_input.c` | none | 2 |
+| Mechanical keyboard | the two VIAs, `$DC00` and `$DB00` | the K2's documentation | none expected | 2 |
 | PS/2 keyboard and mouse | `$D640-$D644` | k2lib, `k2_input.c`; the emulator's `mouse.md` | none | 2 |
 | Mouse pointer | `$D6E0-$D6E5` | k2lib, `k2_mouse.c` | none | 2 |
 | Joysticks | `$DC00`, `$DC01` | k2lib | none | 2 |
@@ -27,13 +27,14 @@ Addresses are those of I/O page 0. "Model" means: we read how the device is spok
 | Serial line | | | | after version 1 |
 | Network | | | | after version 1 |
 
-The mechanical keyboard's driver is there: [kernel/keys.pas](kernel/keys.pas). It is at the second VIA, at `$DB00`. To be looked up before its driver is written: which interrupt the optical keyboard raises.
+Both drivers are there: [kernel/keys.pas](kernel/keys.pas). The mechanical one is at the second VIA, at `$DB00`.
 
 ## Keys, mouse and joystick
 
 k2lib asks all three once for each picture, 60 times a second, and needs about 430 lines of C for that. We do the same: one interrupt, at the beginning of a picture, and everything is asked there. A key that is pressed and let go within a sixtieth of a second waits in the device, which has a queue of its own.
 
 - **Which keyboard is built in:** bit 7 of `$DDC1` says it. 1 is the mechanical one.
+- **The optical one** sends nothing until a key changes, and then all eight lines, 16 bytes. Seen on a real K2, where 752 old bytes lay in its queue at the start. [steps/finder.pas](steps/finder.pas) shows what comes from any keyboard.
 - **Keyboards of other countries:** the table from keys to letters is a file on the card, not code. The Bulgarian one comes with version 1, for Forge has Bulgarian.
 - **Who gets a key:** the program in front. RUN/STOP, held for a second, goes to the kernel.
 

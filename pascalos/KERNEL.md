@@ -109,7 +109,7 @@ Limits: eight files at a time, for all programs together. While the kernel reads
 
 ## The keyboard
 
-Both are asked once for each picture: the mechanical one that is built in, and one at the PS/2 socket. The mechanical one is a grid of 8 by 9 at the second VIA, `$DB00`; the kernel looks first whether it is there. The letters are those of the keys, with shift, control and caps lock; a key that is held repeats after half a second. Arrows are 2, 6, 16 and 14, as with the old kernel, F1 to F8 are 129 to 136.
+Two are asked once for each picture: the one that is built in, and one at the PS/2 socket. Built in is either the optical one, a queue at `$DDC0`, or the mechanical one, a grid of 8 by 9 at the second VIA, `$DB00`. The K2 says at `$DDC1` which. The letters are those of the keys, with shift, control and caps lock; a key that is held repeats after half a second. Arrows are 2, 6, 16 and 14, as with the old kernel, F1 to F8 are 129 to 136.
 
 ## In and out
 
@@ -160,12 +160,12 @@ So the clock ends a turn. That answers question Q8 of [REQUIREMENTS.md](REQUIREM
 
 ## What only a real K2 can say
 
-1. **Can what was written to `$DE00-$DE07` be read again?** The kernel relies on it, and it is so in the emulator. `watch` tries it and says yes or NO. If not, a turn must not end within a multiplication, and the compiler has to help.
+1. **Can what was written to `$DE00-$DE07` be read again?** Yes, seen there. The kernel relies on it.
 2. Do the four quarters of the 2 MB lie behind one another? If not, the second `sums` does not come up.
 3. The times. Of `fork` they are known, see above.
-4. The mechanical keyboard: where each key lies is from MAME and k2lib.
+4. The mechanical keyboard: where each key lies is from MAME and k2lib. (The optical one works there, tried by typing.)
 
-Seen there on 1 January 2027, with the first core: step 0, all of `births`, all of `talk`, and step 3. [tools/on_k2.py](../tools/on_k2.py) starts a program over the USB cable, and reads what `print` wrote.
+Seen there on 1 January 2027, with the first core: step 0, step 1 for seven minutes without a wrong sum, the optical keyboard, all of `births`, all of `talk`, and step 3. [tools/on_k2.py](../tools/on_k2.py) starts a program over the USB cable, and reads what `print` wrote.
 
 ## How it starts
 

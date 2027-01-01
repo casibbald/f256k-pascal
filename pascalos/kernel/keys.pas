@@ -1,5 +1,9 @@
 unit Keys;
-{ The keyboard that is built in, when it is the mechanical one, and one at the PS/2 socket.  Both are asked once for each picture.
+{ The keyboard that is built in, and one at the PS/2 socket.  Both are asked once for each picture.
+
+  A K2 has the optical one or the mechanical one, and bit 7 of $DDC1 says which.  The optical one is looked at by the K2 itself, which puts pairs of bytes into a
+  queue, all eight lines each time that a key changes: the number of a line in the upper half of the first byte, and in the second one a 1 for each key that is pressed there.  Bit 0 of the first one is the key in
+  the ninth column.
 
   The mechanical one is a grid: eight lines that the second VIA switches on one at a time, and nine at which one sees what is pressed there.  Which key lies where is
   the same as in k2lib and in MAME's F256K }
@@ -16,6 +20,7 @@ const
   columns = $DB00;  rows = $DB01;       { of the second VIA, and which way each of its lines goes }
   columns_way = $DB02;  rows_way = $DB03;
   ninth = $DC00;                        { bit 7, of the first VIA }
+  machine = $D6A7;  optical_in = $DDC0;  optical_state = $DDC1;
   ps2_in = $D642;  ps2_state = $D644;
   most_keys = 32;
   k_left_shift = 15;  k_right_shift = 52;  k_caps = 43;  k_control = 58;  k_stop = 63;  k_down = 64;  k_right = 65;
@@ -62,7 +67,7 @@ var
   queue: array[0..31] of byte;
   first: byte;
   before: array[0..8] of byte;          { what was pressed in each line, and in the ninth column }
-  built_in: boolean;
+  built_in, optical: boolean;
   shift, control_, caps: boolean;
   held, since, stop_for: byte;          { the key that repeats, 255: none;  for so many pictures;  and RUN/STOP }
   letting_go: boolean;                  { PS/2: the next number is of a key that is let go }
@@ -103,39 +108,70 @@ begin
 end;
 
 procedure keys_begin;
+var n: word;
 begin
+  held := 255;
+  optical := (peek(machine) and 127 = $11) and (peek(optical_state) < 128);
+  if optical then begin                 { what waits there is old.  On a real K2 that were 752 bytes }
+    n := 0;
+    while (peek(optical_state) and 1 = 0) and (n < 4096) do begin held := peek(optical_in); inc(n) end;
+    held := 255;
+    exit
+  end;
   poke(rows_way, 255);
   poke(columns_way, 0);
   poke($DC02, peek($DC02) and $7F);
   poke(rows, 255);
-  held := 255;
   built_in := (peek(columns) = 255) and (peek(ninth) > 127)     { with no line on nothing can be pressed.  Else there is no such keyboard }
 end;
+procedure line_is(line, now: byte);     { a 1 for each key that is pressed }
+var other, i: byte;
+begin
+  other := now xor before[line];
+  if other = 0 then exit;
+  before[line] := now;
+  for i := 0 to 7 do begin
+    if other and 1 <> 0 then changed(line * 8 + i, now and 1 <> 0);
+    other := other shr 1;
+    now := now shr 1
+  end
+end;
+procedure ninths_are(now, mask: byte);  { bit 0: down, bit 6: right;  mask: those that are meant }
+var other: byte;
+begin
+  other := (now xor before[8]) and mask;
+  before[8] := before[8] xor other;
+  if other and 1 <> 0 then changed(k_down, now and 1 <> 0);
+  if other and 64 <> 0 then changed(k_right, now and 64 <> 0)
+end;
 procedure grid;
-var line, now, other, one, i: byte; ninths: byte;
+var line, one, ninths: byte;
 begin
   ninths := 0;
   one := 1;
   for line := 0 to 7 do begin
     poke(rows, not one);
-    now := not peek(columns);
     if (line = 0) or (line = 6) then if peek(ninth) < 128 then ninths := ninths or one;
-    other := now xor before[line];
-    if other <> 0 then begin
-      before[line] := now;
-      for i := 0 to 7 do begin
-        if other and 1 <> 0 then changed(line * 8 + i, now and 1 <> 0);
-        other := other shr 1;
-        now := now shr 1
-      end
-    end;
+    line_is(line, not peek(columns));
     one := one shl 1
   end;
   poke(rows, 255);
-  other := ninths xor before[8];
-  before[8] := ninths;
-  if other and 1 <> 0 then changed(k_down, ninths and 1 <> 0);
-  if other and 64 <> 0 then changed(k_right, ninths and 64 <> 0)
+  ninths_are(ninths, 65)
+end;
+procedure queue_;
+var n, head, line: byte;
+begin
+  n := 0;
+  while (peek(optical_state) and 1 = 0) and (n < 16) do begin           { two rounds of eight lines are enough for one picture }
+    inc(n);
+    head := peek(optical_in);
+    if head and $8E = 0 then begin      { (else it is not the first one of a pair: then the next one is looked at) }
+      line := head shr 4;
+      line_is(line, peek(optical_in));
+      if line = 0 then ninths_are(head and 1, 1);
+      if line = 6 then ninths_are(head and 1 shl 6, 64)
+    end
+  end
 end;
 procedure socket;
 var n, c: byte;
@@ -153,7 +189,7 @@ begin
 end;
 procedure keys_picture;
 begin
-  if built_in then grid;
+  if optical then queue_ else if built_in then grid;
 {$IFNDEF GRID_ONLY}                      { (for the tests: the emulator gives the same keys to both) }
   socket;
 {$ENDIF}

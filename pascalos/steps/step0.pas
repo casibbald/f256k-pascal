@@ -15,9 +15,9 @@ var
   pending: array[0..3] of byte absolute $D660;
   masked: array[0..3] of byte absolute $D66C;
   screen: array[0..2399] of char absolute $C000;     { 30 rows of 80 }
-  row2: words absolute $C0A0;
-  row4: words absolute $C140;
-  row5: words absolute $C190;
+  row2: words absolute $C0A4;
+  row4: words absolute $C144;
+  row5: words absolute $C194;
   pictures, rounds: word;
 
 { Five digits that end there.  The K2 divides with registers, and these are seen only while the letters are not }
@@ -42,15 +42,15 @@ begin
   page := 0;
   pending[0] := 1;                      { seen: it need not ask again }
   inc(pictures);
-  show(344, pictures);
+  show(348, pictures);
   page := before
 end;
 
 procedure failed(number, place: integer);
 begin
   page := 0;
-  show(584, number);
-  show(664, word(place));
+  show(588, number);
+  show(668, word(place));
   halt
 end;
 
@@ -83,7 +83,7 @@ begin
   repeat
     inc(rounds);
     asm sei end;                        { the K2 has one divider only, and the interrupt divides too }
-    show(424, rounds);
+    show(428, rounds);
     asm cli end
   until false
 end.

@@ -58,6 +58,7 @@ procedure print(const s: string);       { to 1 }
 procedure print_number(n: word);
 procedure new_line;
 
+{ columns from 0 to 71: a television may cut off some at each side }
 procedure say(row, column: integer; const s: string);
 procedure show(row, column: integer; n: word);  { five digits }
 
@@ -276,11 +277,11 @@ begin
 end;
 procedure say(row, column: integer; const s: string);
 var i: integer;
-begin for i := 1 to length(s) do put($BFFF + row * 80 + column + i, s[i]) end;
+begin for i := 1 to length(s) do put($C003 + row * 80 + column + i, s[i]) end;
 procedure show(row, column: integer; n: word);
 var i: byte; at: word;
 begin
-  at := $C004 + row * 80 + column;
+  at := $C008 + row * 80 + column;
   for i := 0 to 4 do begin
     put(at - i, chr(48 + n mod 10));
     n := n div 10

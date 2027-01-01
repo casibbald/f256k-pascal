@@ -6,7 +6,7 @@ uses Shared, Memory;
 procedure clear;
 procedure put_letter(c: byte);          { 13 and 10: a new line;  8: one back }
 implementation
-const top = 20; bottom = 29;
+const top = 18; bottom = 27; left = 4; right = 76;        { a television may cut off some at each side }
 var row, column: byte;
 {$IFDEF TOLD}
   told: word;
@@ -19,7 +19,7 @@ begin
   for i := $C000 to $D2BF do poke(i, 32);
   poke($0001, 0);
   row := top;
-  column := 0
+  column := left
 end;
 procedure put_letter(c: byte);
 var at: word;
@@ -28,15 +28,15 @@ begin
   if told < $FFF0 then begin look_at(56 + told shr 13); poke(window + told and $1FFF, c); inc(told) end;
 {$ENDIF}
   at := $C000 + row * 80 + column;
-  if c = 8 then begin if column <> 0 then dec(column); exit end;
-  if c = 13 then begin column := 0; exit end;
-  if c = 10 then begin column := 0; inc(row) end
+  if c = 8 then begin if column > left then dec(column); exit end;
+  if c = 13 then begin column := left; exit end;
+  if c = 10 then begin column := left; inc(row) end
   else begin
     poke($0001, 2);
     poke(at, c);
     poke($0001, 0);
     inc(column);
-    if column = 80 then begin column := 0; inc(row) end
+    if column = right then begin column := left; inc(row) end
   end;
   if row > bottom then begin
     row := bottom;
