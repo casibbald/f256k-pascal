@@ -2,10 +2,10 @@
 {$CODE $2000,$7FFF} {$DATA $1000,$1FFF} {$STACK $0400,$0FFF}            { in its own memory: the blocks 0 to 3.  From $8000 on there are windows }
 {$R-}
 program Kernel;
-{ PascalOS, step 2: programs start others, end, and take turns;  memory is given out and comes back;  keys, signals and pipes.  KERNEL.md tells how it works.
+{ PascalOS, step 3: programs start others, end, and take turns;  memory is given out and comes back;  keys, signals, pipes, and the card, to read.  KERNEL.md tells how it works.
 
   This is what door.pas calls when a program wants something, and once for each picture }
-uses Shared, Memory, Programs, Keys, Screen, Files;
+uses Shared, Memory, Programs, Keys, Screen, Card, Files;
 
 procedure does_end(n, how: byte);
 var k: byte;
@@ -48,6 +48,7 @@ begin
   parent[n] := current;
   signals_from(n, current);
   files_from(n, current);
+  folder_from(n, current);
   new_pid(n);
   state[n] := ready;
   reply := pid_of(n)
@@ -75,6 +76,7 @@ begin
     exit
   end;
   from_program(current, call_x + call_y shl 8, word(@n), 8);
+  for k := 0 to 7 do if n[k] = #0 then for i := k to 7 do n[i] := ' ';
   for i := 0 to images - 1 do begin
     same := true;
     for k := 0 to 7 do if image[i].name[k] <> n[k] then same := false;
@@ -82,17 +84,53 @@ begin
   end;
   named := 255
 end;
-procedure do_exec;                      { comes back only if it was not possible }
-var which: byte; argument: word;
+{ A program on the card: POS1, how many blocks it wants, 0, how long its code is, and the code, for $2000 on.  tools/make_program.py makes such files }
+function from_card: boolean;            { into fresh }
+var f, block: byte; n, left_, offset: word; ok: boolean;
+begin
+  from_card := false;
+  if not path_from(call_x + call_y shl 8) then exit;
+  f := opened(false);
+  if f = 255 then exit;
+  ok := got(f, 8) = 8;
+  ok := ok and (buffer[0] = ord('P')) and (buffer[1] = ord('O')) and (buffer[2] = ord('S')) and (buffer[3] = ord('1')) and (buffer[4] > 1) and (buffer[4] < 7);
+  left_ := buffer[6] + buffer[7] shl 8;
+  if not ok or (left_ shr 13 + 2 > buffer[4]) then begin shut(f); wrong(8); exit end;          { it is no program }
+  if not enough(buffer[4]) then begin shut(f); wrong(12); exit end;
+  block := 1;
+  offset := 0;
+  while left_ <> 0 do begin
+    n := 512;
+    if left_ < n then n := left_;
+    if n > $2000 - offset then n := $2000 - offset;
+    if got(f, n) <> n then begin        { shorter than it says, or the card does not give it }
+      for block := 0 to 7 do if fresh[block] <> 0 then give_back(fresh[block]);
+      shut(f);
+      wrong(e_device);
+      exit
+    end;
+    into_block(word(@buffer), fresh[block], offset, n);
+    offset := offset + n;
+    if offset = $2000 then begin offset := 0; inc(block) end;
+    left_ := left_ - n
+  end;
+  shut(f);
+  from_card := true
+end;
+procedure do_exec;                      { comes back only if it was not possible.  Programs in memory go before those on the card }
+var which: byte; argument: word; texts: array[0..255] of byte;
 begin
   reply := nothing;
   which := named;
-  if which = 255 then exit;
+  if which = 255 then begin
+    if (call_y = 0) or not from_card then exit
+  end else if not enough(image[which].all) then begin wrong(12); exit end;
   from_program(current, $F0, word(@argument), 2);
-  if not enough(image[which].all) then exit;
+  from_program(current, $0200, word(@texts), 256);      { what it was given, as texts }
   empty(current);
   no_signals(current);
-  start(current, which, argument)
+  start(current, which, argument);
+  to_program(current, $0200, word(@texts), 256)
 end;
 procedure do_kill;                      { X and Y: to whom;  the first argument: which one, 0: is he there? }
 var n: byte;
@@ -121,6 +159,13 @@ begin
     c_select: do_select;
     c_pipe: do_pipe;
     c_close: do_close(lo(args[0]));
+    c_open: do_open;
+    c_seek: do_seek;
+    c_entry: do_entry;
+    c_stat: do_stat;
+    c_chdir: do_chdir;
+    c_getcwd: do_getcwd;
+    c_errno: reply := errno[me];
     c_dup: do_dup(lo(args[0]), 255);
     c_dup2: do_dup(lo(args[0]), lo(args[1]));
     c_kill: do_kill;
@@ -193,6 +238,7 @@ begin
   first(idle);
   first(init);
   files_begin;
+  cards_begin;
   front := init;
   poke($D650, 11);                      { the timer: from 0 on, upwards, for ever: 25 million a second }
   schedule;

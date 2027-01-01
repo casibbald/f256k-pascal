@@ -15,6 +15,7 @@ const
   c_exit = 3; c_fork = 4; c_wait = 5; c_exec = 6; c_blocks = 7; c_images = 8; c_getppid = 9;
   c_kill = 10; c_signal = 11; c_alarm = 12; c_front = 13;
   c_pipe = 14; c_read = 15; c_write = 16; c_close = 17; c_dup = 18; c_dup2 = 19; c_select = 20;
+  c_open = 21; c_seek = 22; c_entry = 23; c_stat = 24; c_chdir = 25; c_getcwd = 26; c_errno = 27;
 
 type
   each = array[0..15] of byte;          { one for each program }

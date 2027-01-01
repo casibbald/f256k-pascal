@@ -18,6 +18,7 @@ procedure map(n: byte);                 { fresh is what it has now }
 procedure copy_block(from, into: byte);
 { count bytes between the memory of a program and a block, or what lies in the kernel's memory }
 procedure exchange(n: byte; at: word; block: byte; offset, count: word; to_program: boolean);
+procedure into_block(from: word; block: byte; offset, count: word);     { from the kernel's memory }
 procedure from_program(n: byte; at, into, count: word);
 procedure to_program(n: byte; at, from, count: word);
 
@@ -143,6 +144,17 @@ begin
     count := count - k
   end
 end;
+procedure into_block(from: word; block: byte; offset, count: word);
+var k: word;
+begin
+  while count <> 0 do begin
+    k := least(count, least($2000 - from and $1FFF, $2000 - offset));
+    copy_far(from, offset, from shr 13, block, k);
+    from := from + k;
+    offset := offset + k;
+    count := count - k
+  end
+end;
 procedure from_program(n: byte; at, into, count: word);
 begin exchange(n, at, into shr 13, into and $1FFF, count, false) end;
 procedure to_program(n: byte; at, from, count: word);
@@ -204,8 +216,12 @@ end;
 procedure memory_begins;
 var i: word;
 begin
+{$IFDEF TOLD}                            { for the tests: screen.pas keeps there what was written }
+  for i := 55 downto image_end do give_back(i);
+{$ELSE}
   for i := 63 downto image_end do give_back(i);
-  for i := 40 downto 8 do give_back(i);
+{$ENDIF}
+  for i := 40 downto 10 do give_back(i);                { 8 and 9 belong to the FAT32 library: card.pas }
   if core > 127 then for i := 255 downto 64 do give_back(i)
 end;
 end.

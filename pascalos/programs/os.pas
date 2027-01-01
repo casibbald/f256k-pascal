@@ -7,7 +7,10 @@ function getpid: word;                  { its number }
 function getppid: word;                 { and that of who started it }
 function argument: word;                { what execute gave it }
 function fork: word;                    { two of it go on from here: one gets 0, the other one the number of the new one.  $FFFF: no room }
-procedure execute(const name: string; argument: word);  { that program takes the place of this one.  It comes back only if it was not possible }
+procedure execute(const name: string; argument: word);  { that program takes the place of this one.  It comes back only if it was not possible.
+  First those that lie in memory, and then it is a path on the card }
+procedure execute_with(const name, texts: string);      { the same, and what it gets are texts }
+function texts: string;
 procedure execute_number(n, argument: word);
 function images: word;                  { so many programs init starts, itself and idle counted }
 function wait(var code: byte): word;    { until one that it started has ended: which one, and how.  $FFFF: there is none }
@@ -32,6 +35,24 @@ procedure close(number: byte);
 function dup(number: byte): word;
 function dup2(number, as_: byte): word; { as_ leads from now on to the same as number }
 function select(numbers, pictures: word): word;         { until one of them has something to read, at most so long, $FFFF for ever.  A bit for each }
+
+{ the card.  Names as in Unix, from / on or from the folder that the program is in }
+type
+  entry = record
+    attributes: byte;                   { 16: a folder;  1: only to be read }
+    size, size2: word;                  { the lower half, and the upper one }
+    when_: array[0..5] of byte;         { year from 1980 on, month, day, hour, minute, second }
+    name: array[0..127] of char         { and a 0 }
+  end;
+function open(const name: string): word;                { a file to be read, or a folder.  Gives its number, $FFFF: no, and errno says why }
+function seek(number: byte; low, high: word; from: byte): boolean;      { from 0: the beginning, 1: here, 2: the end.  high = $FFFF: backwards }
+var place, place2: word;                { where that was }
+function next_entry(number: byte; var e: entry): boolean;       { the next one of a folder }
+function stat(const name: string; var e: entry): boolean;
+function chdir(const name: string): boolean;
+function getcwd: string;
+function errno: word;                   { 2: not there, 5: the card, 8: no program, 9: no such number, 19: no card, 20: no folder, 21: a folder, 23, 24: too many }
+function name_of(var e: entry): string;
 procedure sleep(pictures: word);
 procedure print(const s: string);       { to 1 }
 procedure print_number(n: word);
@@ -80,12 +101,18 @@ begin
     jsr call
   end
 end;
-procedure execute(const name: string; argument: word);
-var n: array[0..7] of char; i: integer; at: word;
+var named: array[0..127] of char;      { a name as the kernel wants it: letters and a 0 }
+procedure name_it(const name: string);
+var i: integer;
 begin
-  for i := 0 to 7 do if i < length(name) then n[i] := name[i + 1] else n[i] := ' ';
-  pokew($F0, argument);
-  at := word(@n);
+  for i := 1 to length(name) do if i < 128 then named[i - 1] := name[i];
+  named[length(name) and 127] := #0
+end;
+procedure go(const name: string);
+var at: word;
+begin
+  name_it(name);
+  at := word(@named);
   asm
     ldy #at
     lda (bp),y
@@ -96,6 +123,24 @@ begin
     lda #6
     jsr call
   end
+end;
+procedure execute(const name: string; argument: word);
+begin
+  pokew($F0, argument);
+  poke($0200, 0);
+  go(name)
+end;
+procedure execute_with(const name, texts: string);
+var i: integer;
+begin
+  for i := 0 to length(texts) do poke($0200 + i, ord(texts[i]));
+  go(name)
+end;
+function texts: string;
+var i: integer;
+begin
+  Result := '';
+  for i := 1 to peek($0200) do Result := Result + chr(peek($0200 + i))
 end;
 function wait(var code: byte): word;
 var low, high, how: byte;
@@ -179,6 +224,32 @@ function dup2(number, as_: byte): word;
 begin given[0] := number; given[1] := as_; dup2 := with_given(19) end;
 function select(numbers, pictures: word): word;
 begin given[0] := numbers; given[1] := pictures; select := with_given(20) end;
+function open(const name: string): word;
+begin name_it(name); given[0] := word(@named); given[1] := 0; open := with_given(21) end;
+function seek(number: byte; low, high: word; from: byte): boolean;
+begin
+  given[0] := number; given[1] := low; given[2] := high; given[3] := from;
+  seek := with_given(22) <> $FFFF;
+  place := given[1];
+  place2 := given[2]
+end;
+function next_entry(number: byte; var e: entry): boolean;
+begin given[0] := number; given[1] := word(@e); next_entry := with_given(23) = 1 end;
+function stat(const name: string; var e: entry): boolean;
+begin name_it(name); given[0] := word(@named); given[1] := word(@e); stat := with_given(24) <> $FFFF end;
+function chdir(const name: string): boolean;
+begin name_it(name); given[0] := word(@named); chdir := with_given(25) <> $FFFF end;
+function text_of(at: pointer): string;
+var i: integer; p: ^char;
+begin
+  Result := '';
+  p := at;
+  while p^ <> #0 do begin Result := Result + p^; inc(p) end
+end;
+function getcwd: string;
+begin given[0] := word(@named); dropped := with_given(26); getcwd := text_of(@named) end;
+function errno: word; begin errno := with_given(27) end;
+function name_of(var e: entry): string; begin name_of := text_of(@e.name) end;
 procedure sleep(pictures: word);
 begin dropped := select(0, pictures) end;
 procedure print(const s: string);

@@ -1,8 +1,8 @@
 unit Files;
-{ What a program reads from and writes to: numbers from 0 to 15, as in BSD.  So far there are pipes, the keys and the screen }
+{ What a program reads from and writes to: numbers from 0 to 15, as in BSD.  Pipes, the keys, the screen, and files and folders on the card }
 {$R-}
 interface
-uses Shared, Memory, Programs, Keys, Screen;
+uses Shared, Memory, Programs, Keys, Screen, Card;
 procedure files_begin;                  { init has the keys as 0, the screen as 1 and 2 }
 procedure files_from(n, from: byte);    { fork: the same ones, and they are open once more }
 procedure close_all(n: byte);
@@ -11,12 +11,18 @@ procedure do_read;                      { args: number, where to, how many }
 procedure do_write;
 procedure do_close(number: byte);
 procedure do_dup(number, as_: byte);    { as_: 255: the first one that is not used }
+procedure do_open;                      { args: where the name stands, and how: 0, to read }
+procedure do_seek;                      { args: number, two for how far, and from where: 0 the beginning, 1 here, 2 the end.  They get the new place }
+procedure do_entry;                     { args: number of a folder, where to.  1: there was one more }
+procedure do_stat;                      { args: name, where to }
+procedure do_chdir;
+procedure do_getcwd;
 procedure do_select;                    { args: a bit for each number that one wants to read from, and so many pictures at most, $FFFF: for ever }
 
 implementation
 const
   room = 4096;                          { of a pipe, as in BSD }
-  k_pipe = 1; k_key = 2; k_screen = 3;
+  k_pipe = 1; k_key = 2; k_screen = 3; k_file = 4; k_folder = 5;        { of the last two, pipe is the library's number }
 type
   many = array[0..31] of byte;
 var
@@ -26,6 +32,7 @@ var
   ends: array[0..15] of byte;           { so many open ones write to it, }
   readers: array[0..15] of byte;        { and read from it }
   first, filled: array[0..15] of word;
+  size_low, size_high: array[0..31] of word;            { of a file }
 
 function open_one(what, which, w: byte): byte;          { 255: too many }
 var i: byte;
@@ -43,7 +50,9 @@ procedure let_go(i: byte);              { one number less leads to it }
 var p: byte;
 begin
   dec(used[i]);
-  if (used[i] <> 0) or (kind[i] <> k_pipe) then exit;
+  if used[i] <> 0 then exit;
+  if kind[i] >= k_file then shut(pipe[i]);
+  if kind[i] <> k_pipe then exit;
   p := pipe[i];
   if writes[i] <> 0 then dec(ends[p]) else dec(readers[p]);
   if ends[p] + readers[p] = 0 then begin give_back(pipe_block[p]); pipe_block[p] := 0 end
@@ -155,6 +164,19 @@ begin
     reply := n;
     exit
   end;
+  if kind[i] = k_folder then begin wrong(e_is_folder); exit end;
+  if kind[i] = k_file then begin
+    while n <> 0 do begin
+      k := got(pipe[i], n);
+      if k = nothing then exit;
+      if k = 0 then exit;
+      to_program(current, args[1], word(@buffer), k);
+      args[1] := args[1] + k;
+      reply := reply + k;
+      n := n - k
+    end;
+    exit
+  end;
   p := pipe[i];
   if filled[p] = 0 then begin
     if ends[p] <> 0 then wait_here(p);  { else: 0, for nothing will come any more }
@@ -208,6 +230,69 @@ begin
   end;
   wake(p)
 end;
+procedure do_open;
+var i, n, f: byte; folder: boolean;
+begin
+  if args[1] <> 0 then begin wrong(e_read_only); exit end;
+  if not path_from(args[0]) then exit;
+  if not look then exit;
+  folder := found.attributes and 16 <> 0;
+  f := opened(folder);
+  if f = 255 then exit;
+  if folder then i := open_one(k_folder, f, 0) else i := open_one(k_file, f, 0);
+  if i = 255 then begin shut(f); wrong(e_full); exit end;
+  size_low[i] := found.size;
+  size_high[i] := found.size2;
+  n := number(i);
+  if n = 255 then begin let_go(i); wrong(e_many); exit end;
+  reply := n
+end;
+procedure do_seek;
+var i: byte; low, high, from, from2: word;
+begin
+  i := meant(args[0]);
+  if i = 255 then begin wrong(e_number); exit end;
+  if kind[i] <> k_file then begin wrong(29); exit end;
+  from := 0;
+  from2 := 0;
+  if args[3] = 1 then if not where_(pipe[i], from, from2) then exit;
+  if args[3] = 2 then begin from := size_low[i]; from2 := size_high[i] end;
+  low := args[1] + from;
+  high := args[2] + from2;
+  if low < from then high := high + 1;
+  if not go_to(pipe[i], low, high) then exit;
+  args[1] := low;
+  args[2] := high;
+  to_program(current, call_x + call_y shl 8 + 2, word(@args[1]), 4)
+end;
+procedure do_entry;
+var i: byte;
+begin
+  i := meant(args[0]);
+  if i = 255 then begin wrong(e_number); exit end;
+  if kind[i] <> k_folder then begin wrong(e_not_folder); exit end;
+  if not next_entry(pipe[i]) then exit;
+  to_program(current, args[1], word(@found), sizeof(found));
+  reply := 1
+end;
+procedure do_stat;
+begin
+  if not path_from(args[0]) then exit;
+  if not look then exit;
+  to_program(current, args[1], word(@found), sizeof(found))
+end;
+procedure do_chdir;
+begin
+  if not path_from(args[0]) then exit;
+  if not look then exit;
+  if found.attributes and 16 = 0 then begin wrong(e_not_folder); exit end;
+  go_folder
+end;
+procedure do_getcwd;
+begin
+  text_folder(path);
+  to_program(current, args[0], word(@path), 128)
+end;
 procedure do_select;
 var i, n: byte; there: word;
 begin
@@ -215,7 +300,8 @@ begin
   for n := 0 to 15 do if args[0] and (1 shl n) <> 0 then begin
     i := meant(n);
     if i <> 255 then begin
-      if kind[i] = k_key then begin if keys_n <> 0 then there := there or 1 shl n end
+      if kind[i] >= k_file then there := there or 1 shl n
+      else if kind[i] = k_key then begin if keys_n <> 0 then there := there or 1 shl n end
       else if kind[i] = k_pipe then
         if (filled[pipe[i]] <> 0) or (ends[pipe[i]] = 0) then there := there or 1 shl n
     end

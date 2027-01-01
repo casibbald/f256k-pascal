@@ -9,7 +9,7 @@ PascalOS is to be free for everybody, under the Apache License 2.0 like the rest
 | The K2's present kernel, [F256_MicroKernel](https://github.com/ghackwrench/F256_MicroKernel), by Jessie Oberreuter and others | GPL 3 | **No source of it.** A header that names the author does not help: with a part of it in ours, the whole would have to be given out under GPL 3 |
 | its `kernel/api.asm` | GPL 3, with the remark that programs may include it without any effect on their own licence | The numbers and addresses of the calls, for programs of today. Written down anew |
 | some of its files without a header, such as `interrupt_def.asm` | not clear | Treated like the rest: no |
-| [FAT32 library](https://github.com/commanderx16/x16-rom) by Frank van den Hoef and Michael Steil | BSD, two clauses, by the README in the kernel's copy | Possible. From the original, not from the kernel's copy, which may have changes under GPL. That the original says the same is to be looked up first |
+| [FAT32 library](https://github.com/X16Community/x16-rom/tree/master/fat32) by Frank van den Hoef and Michael Steil | BSD, two clauses: its own README says it, and `LICENSE.md` there | **It is in**, since step 3: [third_party/fat32](third_party/fat32). From where it is looked after today, not from the old kernel's copy, which may have changes under GPL |
 | [k2lib](https://github.com/cmassat/k2lib) by Bill Massat | MIT | Possible, file by file. Not `src/fat/sdcard.asm` before it is compared with the kernel's |
 | [DiscoBSD](https://github.com/chettrick/discobsd), from 2.11BSD | BSD, three clauses; its files name the University of California. Some of 2.11BSD comes from AT&T, under a licence of 2002 with an extra condition or two | **Our guide.** To be read and followed freely. Before a whole file is put into Pascal, its origin is looked up, and its notice comes along |
 | OS-9 | its owner's | Ideas only |
@@ -41,10 +41,10 @@ What a register does is a fact, and may be learned anywhere, also from the GPL k
 
 ## The check
 
-With the tests runs a small program (R11). It stops when
+With the tests runs a small program (R11), `tools/check_notice.py`. It stops when
 
 - a folder in `third_party` has no `LICENSE`, or is not in `NOTICE`;
 - a file anywhere in `pascalos` says GPL in its header;
-- a file in `third_party` has lost the header it came with.
+- a source file in `third_party` does not say whose it is. (`fat32/main.s`, which we do not use, came without.)
 
 It finds forgotten papers, not copied lines. For those there is only the rule above.

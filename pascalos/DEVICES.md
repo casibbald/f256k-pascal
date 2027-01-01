@@ -20,7 +20,7 @@ Addresses are those of I/O page 0. "Model" means: we read how the device is spok
 | Timer | the picture's interrupt, 60 times a second | our own | none | 2 |
 | Clock with the date | `$D690-$D69F` | the chip's data sheet (bq4802) | none | 2 |
 | Card: single bytes | `$DD00` the outer one, `$DD20` the inner one | open, see below | the loop for 512 bytes, about 50 lines | 3 |
-| Card: FAT32 | | our own, or borrowed: open | our own: none, or searches if they are slow | 3, 5 |
+| Card: FAT32 | | borrowed: [devices/fat32.s](devices/fat32.s) | our own: none, or searches if they are slow | 3, 5 |
 | Text, pictures, sprites | `$D000-$DAFF` | our run-time has it: `src/run/gfx.s`, `k2.s` | what is there | 1, 6 |
 | Copying and filling (DMA) | `$DF00` | our run-time | none | 6 |
 | Sound: PSG, SID, OPL3 | `$D600`, `$D400` and `$D500`, `$D580` | our run-time and k2lib | none | 6 |
@@ -58,7 +58,7 @@ For the third there are two ways:
 | Licence | ours | BSD with two clauses, by its README |
 | Goal R10, built on the K2 from our source | fits | fits, when our assembler reads it |
 
-**Proposal:** our own for reading, as reading harms nothing. Then, before step 5, compare both on a thousand random card images, and choose who may write.
+**Decided on 1 January 2027: the library**, also for reading. It reads since step 3: [KERNEL.md](KERNEL.md). Before step 5 its writing is tried on a thousand random card images.
 
 For both it holds: first on images in the emulator, checked with `fsck.fat` and a Mac; then on a spare card; the family's card only after a backup that a script makes.
 

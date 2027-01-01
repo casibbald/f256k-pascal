@@ -97,11 +97,15 @@ build/card.done: build/pascal.pgz build/pascal.k2 build/pascalc.pgz build/psh.pg
 	touch $@
 build/start.pgz: tests/start.c | $(OSCAR64)
 	$(K2C) -i=$(F256LIB) -o=$@ $<
-# PascalOS, step by step
+# PascalOS, step by step.  CA65: the folder where ca65 and ld65 are, if they are there: then the FAT32 library is compared with what they make of it
+CA65 ?=
+pascalos/devices/fat32.s: $(wildcard pascalos/third_party/fat32/*) pascalos/devices/fat32_ours.s tools/from_ca65.py
+	$(PYTHON) tools/from_ca65.py $@ $(CA65)
 .PHONY: os
-os: build/os/step0.pgz build/os/step1.pgz build/os/step2.pgz build/os/talk.pgz build/os/typing.pgz
+os: build/os/step0.pgz build/os/step1.pgz build/os/step2.pgz build/os/talk.pgz build/os/typing.pgz build/os/reading.pgz
+	head -c 200000 /dev/urandom > build/os/big
 OS      := pascalos/programs
-KERNEL  := $(wildcard pascalos/kernel/*.pas) $(OS)/os.pas $(OS)/idle.pas $(OS)/init.pas build/pascal.so tools/make_os.py
+KERNEL  := $(wildcard pascalos/kernel/*.pas) pascalos/devices/fat32.s $(OS)/os.pas $(OS)/idle.pas $(OS)/init.pas build/pascal.so tools/make_os.py
 build/os/%.pgz: pascalos/steps/%.pas build/pascal.so tools/pack_self.py
 	@mkdir -p build/os
 	$(PYTHON) tools/pack_self.py $@ $<
@@ -114,6 +118,9 @@ build/os/step2.pgz: $(OS)/births.pas $(OS)/brief.pas $(KERNEL)
 build/os/talk.pgz: $(OS)/talk.pas $(KERNEL)
 	@mkdir -p build/os
 	$(PYTHON) tools/make_os.py $@ $(OS)/talk.pas
+build/os/reading.pgz: $(OS)/reading.pas $(KERNEL)
+	@mkdir -p build/os
+	$(PYTHON) tools/make_os.py $@ $(OS)/reading.pas
 build/os/typing.pgz: $(OS)/typing.pas $(KERNEL)
 	@mkdir -p build/os
 	$(PYTHON) tools/make_os.py $@ $(OS)/typing.pas
@@ -141,6 +148,8 @@ test: build/pascal build/pascal.so build/pascal.k2 build/compiler.pgz build/word
 	$(PYTHON) tests/test_newer.py
 	$(PYTHON) tests/test_asm.py
 	$(PYTHON) tests/test_bare.py
+	$(PYTHON) tools/check_notice.py
+	$(PYTHON) tools/from_ca65.py build/fat32.s $(CA65) && cmp build/fat32.s pascalos/devices/fat32.s
 	$(PYTHON) tests/test_texts.py
 	$(PYTHON) tests/test_growing.py
 	$(PYTHON) tests/test_unicode.py
@@ -167,6 +176,7 @@ self: build/run.h
 test-card: build/card.img
 	@mkdir -p build/shots
 	$(PYTHON) tests/test_os.py
+	$(PYTHON) tests/test_files.py
 	$(PYTHON) tests/test_card.py
 
 test-turbo: build/pascal.so

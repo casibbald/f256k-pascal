@@ -25,7 +25,7 @@ procedure new_pid(n: byte);
 procedure schedule;
 procedure wait_here(what: byte);        { until somebody calls wake: then this call is made again }
 procedure wake(what: byte);
-procedure start(n, which: byte; argument: word);        { the program in fresh begins with this image }
+procedure start(n, which: byte; argument: word);        { the program in fresh begins with this image;  255: its code is there already }
 procedure no_signals(n: byte);          { nothing of its own for any of them }
 procedure signals_from(n, from: byte);  { as that one has it }
 procedure post(n, signal: byte);        { send it one }
@@ -90,7 +90,7 @@ procedure start(n, which: byte; argument: word);
 var i: byte; at: word;
 begin
   map(n);
-  for i := 1 to image[which].codes do copy_block(image[which].first + i - 1, fresh[i]);
+  if which <> 255 then for i := 1 to image[which].codes do copy_block(image[which].first + i - 1, fresh[i]);
   look_at(fresh[0]);                    { as if it had called, just before its first instruction }
   at := window + $1FC;
   poke(at, 0);

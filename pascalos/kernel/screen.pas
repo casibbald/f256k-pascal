@@ -2,12 +2,15 @@ unit Screen;
 { Letters on the screen, for what programs write.  For now only in the lower third, and the same for all }
 {$R-}
 interface
-uses Shared;
+uses Shared, Memory;
 procedure clear;
 procedure put_letter(c: byte);          { 13 and 10: a new line;  8: one back }
 implementation
 const top = 20; bottom = 29;
 var row, column: byte;
+{$IFDEF TOLD}
+  told: word;
+{$ENDIF}
 
 procedure clear;
 var i: word;
@@ -21,6 +24,9 @@ end;
 procedure put_letter(c: byte);
 var at: word;
 begin
+{$IFDEF TOLD}
+  if told < $FFF0 then begin look_at(56 + told shr 13); poke(window + told and $1FFF, c); inc(told) end;
+{$ENDIF}
   at := $C000 + row * 80 + column;
   if c = 8 then begin if column <> 0 then dec(column); exit end;
   if c = 13 then begin column := 0; exit end;

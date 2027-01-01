@@ -1,0 +1,260 @@
+unit Card;
+{ Files and folders on the card.  The work is done by the FAT32 library of Frank van den Hoef and Michael Steil: third_party/fat32, and how it gets here:
+  tools/from_ca65.py.  It lies in blocks 8 and 9, seen from $8000 on while it works.  So far it only reads }
+{$R-}
+interface
+uses Shared, Memory, Programs;
+const
+  { what went wrong, with BSD's numbers }
+  e_nothing_there = 2; e_device = 5; e_number = 9; e_full = 23; e_not_folder = 20; e_is_folder = 21; e_wrong = 22; e_many = 24; e_read_only = 30;
+type
+  path_text = array[0..127] of char;    { letters and a 0 }
+var
+  errno: each;                          { of the last call that did not work }
+  path: path_text;                      { the one that is being worked on, from / on }
+  found: record                         { what the library said about the last one.  Os has the same }
+    attributes: byte;                   { 16: a folder;  1: only to be read }
+    size, size2: word;
+    when_: array[0..5] of byte;         { year from 1980 on, month, day, hour, minute, second }
+    name: array[0..127] of char
+  end;
+  buffer: array[0..511] of byte absolute $0200;
+procedure cards_begin;
+procedure wrong(what: byte);            { the call gives nothing, and this is why }
+function path_from(at: word): boolean;  { path, from the letters at this place in the current program's memory }
+function look: boolean;                 { what is at path? }
+function opened(folder: boolean): byte; { path: a number for it, 255: no }
+procedure shut(file_: byte);
+function got(file_: byte; count: word): word;   { so many bytes, 512 at most, into buffer.  0: the end.  $FFFF: it went wrong }
+function next_entry(file_: byte): boolean;      { of a folder, into found }
+function where_(file_: byte; var low, high: word): boolean;
+function go_to(file_: byte; low, high: word): boolean;
+procedure go_folder;                    { chdir: the current program is in found, which is path, from now on }
+procedure folder_from(n, from: byte);
+procedure text_folder(var t: path_text);
+
+implementation
+const
+  none = 255;
+  { the jumps in devices/fat32_ours.s }
+  j_start = 0; j_take = 3; j_leave = 6; j_use = 9; j_open = 12; j_close = 15; j_read = 18; j_seek = 21; j_place = 24; j_folder = 27; j_next = 30; j_find = 33;
+  j_alive = 63;
+  p_text = $88;                         { two bytes each: where the library looks for a path, or puts what it has read }
+var
+  there: boolean;                       { the card was started }
+  in_use: array[0..7] of byte;
+  folders: array[0..15] of path_text absolute $B800;    { in which each program is.  Behind the library, so it is there only after seen }
+  size_at, entry_at, error_at: word;
+  lib_a, lib_c: byte;
+
+procedure seen;                         { the library's blocks.  After every look_at and every copy it is the windows' place again }
+begin
+  control := $91;
+  poke($000C, 8);
+  poke($000D, 9);
+  control := 1
+end;
+function ask(what, a: byte): boolean;   { A goes there, and comes back in lib_a }
+var at: word;
+begin
+  seen;
+  at := $8000 + what;
+  lib_a := a;
+  asm
+    bra @go
+@jump:
+    jmp $8000
+@go:
+    ldy #at
+    lda (bp),y
+    sta @jump + 1
+    iny
+    lda (bp),y
+    sta @jump + 2
+    lda lib_a
+    clc
+    jsr @jump
+    sta lib_a
+    lda #0
+    rol
+    sta lib_c
+  end;
+  ask := lib_c <> 0
+end;
+procedure wrong(what: byte);
+begin
+  errno[current] := what;
+  reply := nothing
+end;
+procedure why;                          { the library's number in BSD's words }
+const numbers: array[0..12] of byte = (e_nothing_there, e_device, e_device, e_wrong, 17, e_nothing_there, e_read_only, 66, 19, 19, e_device, e_read_only, 28);
+var n: byte;
+begin
+  seen;
+  n := peek(error_at);
+  if n > 12 then n := 1;
+  wrong(numbers[n])
+end;
+procedure cards_begin;
+var n: byte;
+begin
+  there := false;
+  seen;
+  for n := 0 to most - 1 do begin folders[n][0] := '/'; folders[n][1] := #0; errno[n] := 0 end
+end;
+function card_is_there: boolean;        { also when another one was put in: then nothing of the old one is open any more }
+var i: byte; busy: boolean;
+begin
+  card_is_there := true;
+  if there then if ask(j_alive, 0) then exit;
+  there := ask(j_start, 0);
+  for i := 0 to 7 do in_use[i] := 0;
+  size_at := peekw($8042);
+  entry_at := peekw($8044);
+  error_at := peekw($8046);
+  if not there then wrong(19);
+  card_is_there := there
+end;
+
+{ ---- names ---- }
+function path_from(at: word): boolean;
+var n, i, k: byte; c: char; given: path_text; ok: boolean;
+begin
+  path_from := false;
+
+  from_program(current, at, word(@given), 127);
+  given[127] := #0;
+  seen;
+  if given[0] = #0 then begin wrong(e_nothing_there); exit end;
+  { step by step: what comes from the folder it is in, and then what was given }
+  k := 0;
+  if given[0] <> '/' then begin
+    while folders[current][k] <> #0 do begin path[k] := folders[current][k]; k := k + 1 end;
+    if k = 1 then k := 0
+  end;
+  i := 0;
+  repeat
+    while given[i] = '/' do i := i + 1;
+    if given[i] <> #0 then begin
+      n := i;
+      while (given[i] <> '/') and (given[i] <> #0) do begin
+        if (given[i] = '*') or (given[i] = '?') then begin wrong(e_nothing_there); exit end;     { (the library would take them for any letter) }
+        i := i + 1
+      end;
+      if (i - n = 1) and (given[n] = '.') then
+      else if (i - n = 2) and (given[n] = '.') and (given[n + 1] = '.') then begin
+        ok := false;
+        while (k <> 0) and not ok do begin k := k - 1; ok := path[k] = '/' end
+      end else begin
+        if k + i - n > 124 then begin wrong(63); exit end;
+        path[k] := '/';
+        k := k + 1;
+        while n <> i do begin path[k] := given[n]; k := k + 1; n := n + 1 end
+      end
+    end
+  until given[i] = #0;
+  if k = 0 then begin path[0] := '/'; k := 1 end;
+  path[k] := #0;
+  path_from := true
+end;
+
+{ ---- the library's contexts, one for each open file ---- }
+function one_more: byte;                { it is the one in use then }
+var n: byte;
+begin
+  one_more := none;
+  if not card_is_there then exit;
+  if not ask(j_take, 0) then begin wrong(e_full); exit end;
+  n := lib_a;
+  if not ask(j_use, n) then begin why; if ask(j_leave, n) then; exit end;
+  in_use[n] := 1;
+  pokew(p_text, word(@path));
+  one_more := n
+end;
+procedure leave(n: byte);
+begin
+  if ask(j_use, n) then;
+  if ask(j_close, 0) then;
+  if ask(j_leave, n) then;
+  in_use[n] := 0
+end;
+procedure take_entry;                   { out of the library's memory }
+var i, c: byte;
+begin
+  seen;
+  for i := 0 to 126 do found.name[i] := chr(peek(entry_at + i));
+  found.name[127] := #0;
+  found.attributes := peek(entry_at + 256);
+  found.size := peekw(entry_at + 261);
+  found.size2 := peekw(entry_at + 263);
+  for i := 0 to 5 do found.when_[i] := peek(entry_at + 265 + i)
+end;
+function look: boolean;
+var n: byte;
+begin
+  look := false;
+  n := one_more;
+  if n = none then exit;
+  if ask(j_find, 0) then begin take_entry; look := true end
+  else why;
+  leave(n)
+end;
+function opened(folder: boolean): byte;
+var n: byte; ok: boolean;
+begin
+  opened := none;
+  n := one_more;
+  if n = none then exit;
+  if folder then ok := ask(j_folder, 0) else ok := ask(j_open, 0);
+  if ok then opened := n else begin why; leave(n) end
+end;
+function usable(file_: byte): boolean;
+begin
+  usable := false;
+  if in_use[file_] = 0 then begin wrong(e_device); exit end;    { the card it was on is gone }
+  if not ask(j_use, file_) then begin why; exit end;
+  usable := true
+end;
+procedure shut(file_: byte);
+begin if in_use[file_] <> 0 then leave(file_) end;
+function got(file_: byte; count: word): word;
+var ok: boolean; n: word;
+begin
+  got := nothing;
+  if not usable(file_) then exit;
+  pokew(p_text, word(@buffer));
+  if count > 512 then count := 512;
+  pokew(size_at, count);
+  ok := ask(j_read, 0);
+  n := peekw(size_at);
+  if not ok and (peek(error_at) <> 0) then begin why; exit end;
+  got := n
+end;
+function next_entry(file_: byte): boolean;
+begin
+  next_entry := false;
+  if not usable(file_) then exit;
+  if ask(j_next, 0) then begin take_entry; next_entry := true end
+  else if peek(error_at) <> 0 then why else reply := 0
+end;
+function where_(file_: byte; var low, high: word): boolean;
+begin
+  where_ := false;
+  if not usable(file_) then exit;
+  if ask(j_place, 0) then;
+  low := peekw(size_at);
+  high := peekw(size_at + 2);
+  where_ := true
+end;
+function go_to(file_: byte; low, high: word): boolean;
+begin
+  go_to := false;
+  if not usable(file_) then exit;
+  pokew(size_at, low);
+  pokew(size_at + 2, high);
+  if ask(j_seek, 0) then go_to := true else why
+end;
+procedure go_folder; begin seen; folders[current] := path end;
+procedure folder_from(n, from: byte); begin seen; folders[n] := folders[from] end;
+procedure text_folder(var t: path_text); begin seen; t := folders[current] end;
+end.

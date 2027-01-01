@@ -1,6 +1,6 @@
 # The kernel, as it is
 
-**Step 2, 1 January 2027:** memory, programs that start and end, signals, pipes, `select`, and the keyboard. 15 KB:
+**Step 3, 1 January 2027:** memory, programs that start and end, signals, pipes, `select`, the keyboard, and the card, to read. 21 KB, and 11 KB for the FAT32 library:
 
 | | |
 | --- | --- |
@@ -9,10 +9,11 @@
 | [kernel/memory.pas](kernel/memory.pas) | blocks: given out, taken back, copied |
 | [kernel/programs.pas](kernel/programs.pas) | who there is, who waits for what, signals |
 | [kernel/files.pas](kernel/files.pas) | the numbers that programs read from and write to; pipes; `select` |
+| [kernel/card.pas](kernel/card.pas), [devices/fat32.s](devices/fat32.s) | files and folders on the card: our part, and the library |
 | [kernel/keys.pas](kernel/keys.pas), [kernel/screen.pas](kernel/screen.pas) | the keyboards; letters on the screen |
 | [kernel/shared.pas](kernel/shared.pas) | what the door and the rest both know, each at a fixed place |
 
-All but the door lies in the kernel's own memory, from `$2000` on. There it has 24 KB, and more in blocks that take turns when that is needed.
+All but the door lies in the kernel's own memory, from `$2000` on. There it has 24 KB, of which 20 are used. The library has two blocks of its own, which are seen only while it works; so can others, when more is needed.
 
 ## What one sees
 
@@ -84,6 +85,25 @@ Each program has sixteen numbers, 0 to 15. `fork` gives the child the same ones,
 - **A pipe** holds 4096 bytes. What is not longer than that gets into it in one piece. Who reads gets what is there, and 0 when nobody can write any more. Who writes where nobody reads gets `PIPE`.
 - **`select`** waits until one of several numbers has something to read, or for a time. `sleep` is made from it.
 - **Keys** come one by one, as they are typed, without being shown. BSD's other way, whole lines that can be corrected, is still to come.
+
+## The card
+
+`open`, `read`, `seek`, `close`, `stat`, `chdir`, `getcwd`, and `next_entry` for folders (BSD's `getdirentries`, one at a time). `errno` says why something did not work, with BSD's numbers. Names are as in Unix: `/one/two`, `../x`, long ones too, small and large letters mean the same. Each program has a folder that it is in; a child begins in that of its parent.
+
+**Programs start from the card:** `execute` looks first among those in memory, and then takes the name as a path. Such a file is made by `tools/make_program.py`: `POS1`, how much memory it wants, how long its code is, and the code. What a program is given as a text it finds with `texts`.
+
+**The FAT32 library** is that of Frank van den Hoef and Michael Steil, which the Commander X16 uses, under a BSD licence with two clauses: [NOTICE](NOTICE). It lies unchanged in [third_party/fat32](third_party/fat32). It is written for the assembler ca65; [tools/from_ca65.py](../tools/from_ca65.py) translates it into the language of ours, and makes our few changes: the K2's registers, eight open files in place of four, and without what belongs to the X16's own memory. ca65 makes the same of it, byte for byte. So it can be assembled on the K2 as well.
+
+It can also write. That is not used before step 5, when it has been tried on many cards that do not matter.
+
+`tests/test_files.py` makes cards by chance, of 34 to 200 MB, with long names, folders in folders and files that lie in pieces. A program under PascalOS reads all of it, and every name, length and sum must be right.
+
+| 128 KB from the card | PascalOS | The old kernel |
+| --- | --- | --- |
+| Core2x | 53 pictures, 150 KB a second | 57 |
+| The first core | 104 | 114 |
+
+Limits: eight files at a time, for all programs together. While the kernel reads, no other program runs; 512 bytes take about 3 ms. Names with letters from outside Western Europe, such as Bulgarian ones, show `?`. The card is asked before each `open` whether it is still the same; if not, what was open on the old one gives error 5.
 
 ## The keyboard
 
@@ -161,5 +181,6 @@ It has no screen of its own yet: all write into the same one.
 ## What is missing
 
 - **Of step 2:** mouse, joystick and a finer timer; lines that can be corrected; a page that says so when the kernel itself fails; putting a program aside and going on with it (`TSTP`, `CONT`).
+- Writing to the card, and a file as the place where `print` goes.
 - Programs that use the floating point unit of Core2x, or the adder at `$DE08`, must not be interrupted: that is not kept yet.
 - The pipes are slower than they need be: each call copies its arguments with the routine that is made for large pieces.

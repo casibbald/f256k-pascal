@@ -2,7 +2,7 @@
 
 A small operating system for the Foenix F256K2, in our own Pascal, that follows early BSD. It takes the place of the kernel the K2 comes with, opens all 2 MB of its fast memory, and runs several programs at once.
 
-**The kernel has begun:** programs start others, take turns by the clock, and end. It has keys, signals and pipes, but no files on a card yet. These pages say what it is to be:
+**The kernel has begun:** programs start others, take turns by the clock, and end. It has keys, signals and pipes, and reads the card, but it does not write to it yet. These pages say what it is to be:
 
 | | |
 | --- | --- |
@@ -22,7 +22,7 @@ A small operating system for the Foenix F256K2, in our own Pascal, that follows 
 | 0 | The compiler: programs without the run-time | done in the emulator; to be tried on a real K2 |
 | 1 | Programs take turns, by the clock | done in the emulator, on both cores; to be tried on a real K2 |
 | 2 | Memory, `fork`, pipes, signals, keyboard, mouse, timer | nearly done: memory, programs, signals, pipes, `select` and the keyboard are there. Open: mouse, joystick, timer |
-| 3 | The card, reading | |
+| 3 | The card, reading | done in the emulator, with the FAT32 library of van den Hoef and Steil |
 | 4 | The calls of the old kernel, for Forge and its programs | |
 | 5 | The card, writing | |
 | 6 | Pictures, sprites and sound, handed from one program to another | |
@@ -45,4 +45,4 @@ pascalos/
 
 ## Trying it
 
-`make os` puts five files into `build/os`: `step0`, `step1`, `step2`, `talk` and `typing`. Put them on the card, and start them like any program. Only switching off ends them. `make test-card` tries everything on a K2 in an emulator.
+`make os` puts six programs into `build/os`: `step0`, `step1`, `step2`, `talk`, `typing` and `reading`, and the file `big`, which `reading` wants to find in the card's first folder. Put them on the card, and start them like any program. Only switching off ends them. `make test-card` tries everything on a K2 in an emulator.

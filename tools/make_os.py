@@ -15,6 +15,7 @@ def made(path,defines=()):
     if r.error: sys.exit(f'{path}: mistake {r.error}, line {r.mistake_line}'+(f', line {r.mistake_in} of {pas.in_file()}' if r.mistake_in else ''))
     if not ctypes.c_uint8.in_dll(L,'bare').value: sys.exit(path+': it needs {$BARE}')
     return ctypes.c_uint16.in_dll(L,'bare_base').value,pas.memory(0x2000,r.size)
+def highest(path): return max(int(x,16) for x in re.findall(r'\{\$(?:CODE|DATA|STACK) \$\w+,\$(\w+)\}',open(path).read()))
 def main(a):
     defines=[]
     while a[0]=='-d': defines.append(a[1]); a=a[2:]
@@ -22,9 +23,10 @@ def main(a):
     at,k=made(R+'/pascalos/kernel/door.pas',defines); assert at==0xE000; parts.append((KERNEL,k)); told=[f'door {len(k)}']
     at,k=made(R+'/pascalos/kernel/kernel.pas',defines); assert at==0x2000; parts.append((at,k)); told.append(f'kernel {len(k)}')
     k=programs.index(':') if ':' in programs else len(programs); starts=k+2; programs=programs[:k]+programs[k+1:]
+    from asm65 import Asm; parts.append((8*8192,bytes(Asm().run([R+'/pascalos/devices/fat32.s'])))); told.append(f'fat32 {len(parts[-1][1])}')
     programs=[R+'/pascalos/programs/idle.pas',R+'/pascalos/programs/init.pas']+programs; assert len(programs)<=16
     for p in programs:
-        at,c=made(p); assert at==0x2000,p; n=-(-len(c)//8192); name=os.path.basename(p)[:-4]; ends=max(int(x,16) for x in re.findall(r'\{\$(?:CODE|DATA|STACK) \$\w+,\$(\w+)\}',open(p).read()))
+        at,c=made(p); assert at==0x2000,p; n=-(-len(c)//8192); name=os.path.basename(p)[:-4]; ends=highest(p)
         parts.append((block*8192,c)); table+=name[:8].ljust(8).encode()+bytes([block,n,(ends>>13)+1,0]); told.append(f'{name} {len(c)}'); block+=n
     assert block<=64; parts.append((KERNEL+0x1F10,bytes([len(programs),block,starts,0])+table)); start,c=made(R+'/pascalos/kernel/loader.pas'); parts.append((start,c))
     open(out,'wb').write(b'Z'+b''.join(three(x)+three(len(b))+b for x,b in parts)+three(start)+three(0)); print(out+':',', '.join(told),'bytes')
