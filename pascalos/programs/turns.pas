@@ -13,7 +13,7 @@ begin
   say(row, 20, 'tenths of a dot; 250 are 1 us');
   repeat
     from := timer;
-    for i := 1 to 1000 do asm lda #0; jsr $FF00 end;
+    for i := 1 to 1000 do asm lda #0; jsr $FE00 end;
     dots := timer;
     { the difference, without the lowest byte of the count: 256 dots a step, 2000 changes, so 1.28 tenths of a dot each }
     each := (high[2] + high[3] shl 8) - (low[2] + low[3] shl 8);

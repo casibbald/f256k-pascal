@@ -2,7 +2,7 @@
 {$CODE $2000,$5FFF} {$DATA $6000,$7FFF} {$STACK $8000,$9FFF}
 program Step3;
 { The card, to be seen: all of it is walked through, the file big is read and looked at, and a program is started from there.
-  big and hello lie in the folder /PascalOS, or beside it in / }
+  big and hello lie in the folder /PascalOS/Steps, or /PascalOS, or / }
 uses Os;
 const piece = 4096;
 var
@@ -44,7 +44,7 @@ begin
   print_number(files); print(' files in '); print_number(folders); print(' folders, seen in '); print_number(took); print(' pictures'); new_line;
   if cannot <> 0 then begin print_number(cannot); print(' folders could not be opened: WRONG'); new_line end;
 
-  if chdir('/PascalOS') then home := '/PascalOS/' else home := '/';
+  if chdir('/PascalOS/Steps') then home := '/PascalOS/Steps/' else if chdir('/PascalOS') then home := '/PascalOS/' else home := '/';
   f := open(home + 'big');
   if f = $FFFF then begin print('There is no file big: error '); print_number(errno); new_line; quit(1) end;
   from := ticks;

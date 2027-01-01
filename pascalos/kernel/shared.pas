@@ -3,6 +3,14 @@ unit Shared;
   kernel.pas are two programs for the compiler, and must mean the same. }
 interface
 const
+  { where the kernel lies.  Programs of today know that the kernel before this one keeps the blocks 6 and 7 and nothing else, so what changes is there.  The code can
+    be anywhere among the first 64, and one day in the cartridge.  tools/make_os.py reads these numbers }
+  home = 6;                             { its zero page, stack and variables: $0000 }
+  code_at = 40;                         { three blocks of code: $2000 }
+  library_at = 43;                      { two: the FAT32 library, seen from $8000 on while it works }
+  older_at = 45;                        { one: the calls of the kernel before this one, at the same place }
+  door_waits = 46;                      { the door, until it can go to block 7 }
+  images_at = 47;                       { and from here on the programs that came with the kernel }
   most = 16;                            { programs }
   turn = 2;                             { so many pictures long a turn is, at most }
   { state }
@@ -17,13 +25,16 @@ const
   c_pipe = 14; c_read = 15; c_write = 16; c_close = 17; c_dup = 18; c_dup2 = 19; c_select = 20;
   c_open = 21; c_seek = 22; c_entry = 23; c_stat = 24; c_chdir = 25; c_getcwd = 26; c_errno = 27;
 
+  { services }
+  v_from = 1; v_to = 2; v_open = 3; v_shut = 4; v_got = 5; v_next = 6; v_go_to = 7; v_free = 8; v_block = 9; v_end = 10; v_wait = 11; v_claim = 12; v_label = 13;
+
 type
   each = array[0..15] of byte;          { one for each program }
 
 var
   state: each absolute $F800;
   saved: each absolute $F810;           { its stack pointer }
-  broken: each absolute $F820;          { 1: the clock broke in;  0: it called }
+  broken: each absolute $F820;          { 1: the clock broke in;  0: it called;  2: it made one of the calls of the kernel before this one }
   result_a: each absolute $F830;        { what its call gives back }
   result_x: each absolute $F840;
   result_y: each absolute $F850;
@@ -35,6 +46,7 @@ var
   pending: each absolute $F8B0;         { which ones are there, a bit each }
   pid: each absolute $F8C0;             { its number }
   pid2: each absolute $F8D0;
+  his: each absolute $F8E0;             { for a program of the kernel before this one: what it has in $0000.  It uses table 3, and changes it as it likes.  0: one of ours }
   maps: array[0..127] of byte absolute $F900;           { eight for each: its blocks, as table 0 gets them }
 
   current: byte absolute $F980;
@@ -54,15 +66,41 @@ var
   work_at: word absolute $F996;         { the kernel's part of a call }
   go_on_at: word absolute $F998;        { until somebody is there who can go on }
   picture_at: word absolute $F99A;      { what is to be done for each picture }
+  move_at: word absolute $F99C;         { Core2x: copies, as the next ones say }
+  move_from: word absolute $F9A0;       { each place in its bank of 64 KB }
+  move_into: word absolute $F9A2;
+  move_count: word absolute $F9A4;
+  move_from_bank: byte absolute $F9A6;
+  move_into_bank: byte absolute $F9A7;
+  move_flags: byte absolute $F9A8;
+  move_page: byte absolute $F9A9;
+
+  { ---- programs of the kernel before this one: kernel/older.pas ---- }
+  older_n: byte absolute $F9AA;         { which program it is.  There is room for one at a time.  255: none }
+  older_look: byte absolute $F9AB;      { 0: NextEvent has nothing to say, and nobody need look }
+  older_work_at: word absolute $F9AC;   { one of those calls: its number in call_a }
+  older_start_at: word absolute $F9AE;  { what lies at path becomes the current program.  asks[0]: 0 when it is not one }
+  service_at: word absolute $F9B0;      { what older.pas needs from kernel.pas, }
+  service: byte absolute $F9B2;         { one of these: }
+  keys_first: byte absolute $F9B3;      { the keys that wait for it: three bytes each, and whether it was let go }
+  keys_wait: byte absolute $F9B4;
+  older_files: byte absolute $F9B5;     { the library's numbers of its open files, a bit each }
+  path_at: word absolute $F9B6;         { where kernel.pas has these }
+  found_at: word absolute $F9B8;
+  asks: array[0..3] of word absolute $F9BA;      { what goes there and comes back }
+  key_raw: each absolute $F9D0;
+  key_letter: each absolute $F9E0;
+  key_flags: each absolute $F9F0;       { 128: it has no letter;  1: let go }
 
   { from tools/make_os.py: the programs that lie in memory ready to be started }
-  images: byte absolute $FF10;
-  image_end: byte absolute $FF11;       { the first block behind them }
-  at_start: byte absolute $FF12;        { so many of them are started by init }
+  images: byte absolute $FA10;
+  image_end: byte absolute $FA11;       { the first block behind them }
+  at_start: byte absolute $FA12;        { so many of them are started by init }
   image: array[0..15] of record
     name: array[0..7] of char;
     first, codes, all, zero: byte       { its first block;  how many have code;  how many it needs when it runs }
-  end absolute $FF14;
+  end absolute $FA14;
+  says: array[0..7] of char absolute $FAF0;     { "PascalOS": so that a program can find out }
 
   control: byte absolute $0000;
 implementation

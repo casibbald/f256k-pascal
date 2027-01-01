@@ -70,3 +70,9 @@ k2lib has FAT32, too, under MIT. Its `sdcard.asm` names files of the GPL kernel 
 - **In the emulator:** PS/2 keyboard and mouse and the card can be played back from files. It knows no optical keyboard. With `--compat mame` it has the mechanical one.
 - **On the K2:** `tests/` gets one small program for each device that shows what it sees, for a person to press keys at. It writes what it saw onto the card, so that nobody has to read it out.
 - **Done** means: the same test passes on both, and Forge's programs notice no difference.
+
+## 640 by 480 dots
+
+Letters have that already: 80 by 60 of them, 8 by 8 dots each. Pictures, sprites and tiles of the cores that we know have 320 by 240, and each dot is shown four times. **Decided on 1 January 2027:** Forge, the Piano Coach and other programs to work with go to 640 by 480. Games that come from elsewhere keep their own size.
+
+The newest Core2x is said to have pictures of that size. Needed for it: its registers, how many colours, and how a picture lies in memory. 640 by 480 dots are 300 KB with a byte each, so it needs the 2 MB of Core2x. Until then, and on the first core: frames, icons and notes as letters of our own, two colours for each 8 by 8 dots.

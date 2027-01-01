@@ -4,6 +4,7 @@ unit Screen;
 interface
 uses Shared, Memory;
 procedure clear;
+procedure letters_again;                { after a program that had the screen for itself }
 procedure put_letter(c: byte);          { 13 and 10: a new line;  8: one back }
 implementation
 const top = 18; bottom = 27; left = 4; right = 76;        { a television may cut off some at each side }
@@ -20,6 +21,17 @@ begin
   poke($0001, 0);
   row := top;
   column := left
+end;
+procedure letters_again;
+var i: word;
+begin
+  poke($D000, 1);
+  poke($D001, 0);
+  poke($D010, 0);
+  poke($0001, 3);
+  for i := $C000 to $D2BF do poke(i, $F0);
+  poke($0001, 0);
+  clear
 end;
 procedure put_letter(c: byte);
 var at: word;

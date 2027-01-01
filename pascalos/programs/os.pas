@@ -64,7 +64,7 @@ procedure show(row, column: integer; n: word);  { five digits }
 
 implementation
 const
-  call = $FF00;
+  call = $FE00;
   page = $0001;
 
 procedure yield;

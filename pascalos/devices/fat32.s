@@ -105,6 +105,7 @@ FS_SIZE = 64
         .word fat32_size
         .word fat32_dirent
         .word fat32_errno
+        jmp fat32_get_vollabel
 ;;;; fat32_ours.s
 ; fat32_ours.s: what the library leaves to whoever uses it, and the list of jumps through which devices/card.pas calls it.  Ours, not the library's.
 ;-----------------------------------------------------------------------------

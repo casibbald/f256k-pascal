@@ -1,6 +1,6 @@
 # The kernel, as it is
 
-**Step 3, 1 January 2027:** memory, programs that start and end, signals, pipes, `select`, the keyboard, and the card, to read. 21 KB, and 11 KB for the FAT32 library:
+**Step 4, 1 January 2027:** memory, programs that start and end, signals, pipes, `select`, the keyboard, the card, to read, and the calls of the K2's kernel before this one: **Forge runs, and starts its programs.** 24 KB, 8 KB for those calls, and 11 KB for the FAT32 library:
 
 | | |
 | --- | --- |
@@ -10,10 +10,13 @@
 | [kernel/programs.pas](kernel/programs.pas) | who there is, who waits for what, signals |
 | [kernel/files.pas](kernel/files.pas) | the numbers that programs read from and write to; pipes; `select` |
 | [kernel/card.pas](kernel/card.pas), [devices/fat32.s](devices/fat32.s) | files and folders on the card: our part, and the library |
+| [kernel/older.pas](kernel/older.pas) | the calls of the kernel before this one, and the loader for `.pgz` |
 | [kernel/keys.pas](kernel/keys.pas), [kernel/screen.pas](kernel/screen.pas) | the keyboards; letters on the screen |
 | [kernel/shared.pas](kernel/shared.pas) | what the door and the rest both know, each at a fixed place |
 
-All but the door lies in the kernel's own memory, from `$2000` on. There it has 24 KB, of which 20 are used. The library has two blocks of its own, which are seen only while it works; so can others, when more is needed.
+All but the door lies in the kernel's own memory, from `$2000` on. There it has 24 KB, of which 23 are used. The library has two blocks of its own, which are seen only while it works, and so has `older.pas`, a program of its own for the compiler, like the door.
+
+**Where it lies:** [kernel/shared.pas](kernel/shared.pas) says it. What changes is in the blocks 6 and 7, for these two the kernel before this one kept, and programs of today leave them alone. The code is in 40 to 45, until it can lie in the cartridge (step 7).
 
 ## What one sees
 
@@ -45,7 +48,7 @@ On Core2x all but the first block of each lies behind the first 512 KB.
 
 The open question was whether each program should have a table of its own. It should not: writing the table takes about 6 of the 32 microseconds of a change, and there are only four of them.
 
-The first block of a program, with its stack, lies in the first 512 KB, as the kernel looks into it. So there are two lists of free blocks, one below 512 KB and one above; taking and giving back is a few instructions, without a search. The processor copies, whole blocks for `fork` as well: with Core2x by the 65816's long addresses, which reach all memory; with the first core through the two windows, for there long addresses stay within 64 KB.
+The first block of a program, with its stack, lies in the first 512 KB, as the kernel looks into it. So there are two lists of free blocks, one below 512 KB and one above; taking and giving back is a few instructions, without a search. The processor copies, whole blocks for `fork` as well: with Core2x by the 65816's block move, which reaches all memory, from the door's block, for while it works only that one is seen at its place; with the first core through the two windows, for there long addresses stay within 64 KB.
 
 Where a program has no memory it sees its own first block once more. What it spoils there is its own.
 
@@ -107,6 +110,17 @@ It can also write. That is not used before step 5, when it has been tried on man
 
 Limits: eight files at a time, for all programs together. While the kernel reads, no other program runs; 512 bytes take about 3 ms. Names with letters from outside Western Europe, such as Bulgarian ones, show `?`. The card is asked before each `open` whether it is still the same; if not, what was open on the old one gives error 5.
 
+## Programs of the kernel before this one
+
+Forge, its games and the Editor know nothing of PascalOS. They call at `$FF00` what the K2's own kernel has there. [kernel/older.pas](kernel/older.pas) answers in the same way: events in a queue, files and folders, clock, timers, and `-`, which starts a `.pgz`. Nothing is taken from that kernel, which is under the GPL: its documentation says what each call does, and [steps/asks.pas](steps/asks.pas) asked it what it really says. `tests/test_older.py` runs that program under both and compares 256 answers and 216 keys: **all the same, on both cores.**
+
+- **One at a time.** It has the processor's table 3, as today, and may change it as it likes. It may use all of the first 64 blocks that nobody else has. Beside it PascalOS's own programs go on.
+- **`desk`** starts Forge, and starts it again when it, or a program that it has started, ends. So a game ends at once and not with a restart of the K2. For that Forge's programs have three bytes more: `jsr $FF1C`, a call that the old kernel has as "reserved", and which does nothing there. A program without them starts the K2 afresh, and then the old kernel is there again.
+- **Nothing protects the kernel from them.** Pascal within the Editor uses nearly every block, also those where the kernel's code lies now. So that has to wait for step 7.
+- **Not yet:** writing (they are told that it did not work), the mouse, joysticks, and the network.
+
+`make os` makes `step4.pgz`. It looks for Forge at `/System/Forge/forge.pgz`.
+
 ## The keyboard
 
 Two are asked once for each picture: the one that is built in, and one at the PS/2 socket. Built in is either the optical one, a queue at `$DDC0`, or the mechanical one, a grid of 8 by 9 at the second VIA, `$DB00`. The K2 says at `$DDC1` which. The letters are those of the keys, with shift, control and caps lock; a key that is held repeats after half a second. Arrows are 2, 6, 16 and 14, as with the old kernel, F1 to F8 are 129 to 136.
@@ -117,7 +131,7 @@ There are two ways in, and for each of them something different lies on the prog
 
 | | What is kept | |
 | --- | --- | --- |
-| It calls: `jsr $FF00`, the number in A | `$0001`, the flags, where it goes on | A, X, Y and the multiplier may change in a call, so nobody has to keep them. What it gives back is in A and X |
+| It calls: `jsr $FE00`, the number in A | `$0001`, the flags, where it goes on | A, X, Y and the multiplier may change in a call, so nobody has to keep them. What it gives back is in A and X |
 | The clock breaks in | also A, X, Y, and what stands in `$DE00-$DE07` | it expected nothing |
 
 Who is next is found at the door, without the kernel's own memory and stack, and so are the answers to `getpid` and `ticks`. For all other calls these are put in place, and Pascal goes on: `work`. On the way out, table 0 is written only if it is another program's turn.
@@ -169,7 +183,7 @@ Seen there on 1 January 2027, with the first core: step 0, step 1 for seven minu
 
 ## How it starts
 
-The old kernel uses block 7 while it reads the card. So [kernel/loader.pas](kernel/loader.pas) is started first, with our door waiting in block 40. It switches interrupts off, copies it to its place and goes there. [tools/make_os.py](../tools/make_os.py) puts door, kernel, loader and programs into one file.
+The old kernel uses block 7 while it reads the card. So [kernel/loader.pas](kernel/loader.pas) is started first, with our door waiting in block 46. It switches interrupts off, copies it to its place and goes there. [tools/make_os.py](../tools/make_os.py) puts door, kernel, loader and programs into one file.
 
 A program for it says `{$BARE}` and begins at `$2000`:
 

@@ -4,7 +4,7 @@
 
 .import fat32_init, fat32_alloc_context, fat32_free_context, fat32_set_context, fat32_open, fat32_close, fat32_read, fat32_seek, fat32_get_offset
 .import fat32_open_dir, fat32_read_dirent, fat32_find_dirent, fat32_get_free_space, fat32_create, fat32_write, fat32_delete, fat32_rename, fat32_mkdir
-.import fat32_rmdir, fat32_set_time, sync_sector_buffer
+.import fat32_get_vollabel, fat32_rmdir, fat32_set_time, sync_sector_buffer
 .export fat32_size, fat32_dirent, fat32_errno, fat32_readonly, skip_mask
 
 .segment "API"
@@ -33,6 +33,7 @@
 	.word fat32_size                ; 66: where things are
 	.word fat32_dirent              ; 68
 	.word fat32_errno               ; 70
+	jmp fat32_get_vollabel          ; 72
 
 .code
 start:

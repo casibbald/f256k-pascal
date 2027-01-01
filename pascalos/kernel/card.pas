@@ -1,6 +1,6 @@
 unit Card;
 { Files and folders on the card.  The work is done by the FAT32 library of Frank van den Hoef and Michael Steil: third_party/fat32, and how it gets here:
-  tools/from_ca65.py.  It lies in blocks 8 and 9, seen from $8000 on while it works.  So far it only reads }
+  tools/from_ca65.py.  It is seen from $8000 on while it works.  So far it only reads }
 {$R-}
 interface
 uses Shared, Memory, Programs;
@@ -29,6 +29,8 @@ function got(file_: byte; count: word): word;   { so many bytes, 512 at most, in
 function next_entry(file_: byte): boolean;      { of a folder, into found }
 function where_(file_: byte; var low, high: word): boolean;
 function go_to(file_: byte; low, high: word): boolean;
+function free_kb(var low, high: word): boolean;
+var card_name: array[0..11] of char;    { its own, and a 0 }
 procedure go_folder;                    { chdir: the current program is in found, which is path, from now on }
 procedure folder_from(n, from: byte);
 procedure text_folder(var t: path_text);
@@ -38,7 +40,7 @@ const
   none = 255;
   { the jumps in devices/fat32_ours.s }
   j_start = 0; j_take = 3; j_leave = 6; j_use = 9; j_open = 12; j_close = 15; j_read = 18; j_seek = 21; j_place = 24; j_folder = 27; j_next = 30; j_find = 33;
-  j_alive = 63;
+  j_space = 36;  j_alive = 63;  j_label = 72;
   p_text = $88;                         { two bytes each: where the library looks for a path, or puts what it has read }
 var
   there: boolean;                       { the card was started }
@@ -50,8 +52,8 @@ var
 procedure seen;                         { the library's blocks.  After every look_at and every copy it is the windows' place again }
 begin
   control := $91;
-  poke($000C, 8);
-  poke($000D, 9);
+  poke($000C, library_at);
+  poke($000D, library_at + 1);
   control := 1
 end;
 function ask(what, a: byte): boolean;   { A goes there, and comes back in lib_a }
@@ -108,6 +110,15 @@ begin
   card_is_there := true;
   if there then if ask(j_alive, 0) then exit;
   there := ask(j_start, 0);
+  card_name[0] := #0;
+  if there then begin                   { its name.  The library loses its way in other folders after that, so it begins anew }
+    entry_at := peekw($8044);
+    if ask(j_take, 0) then if ask(j_label, 0) then for i := 0 to 10 do begin
+      card_name[i] := chr(peek(entry_at + i));
+      card_name[i + 1] := #0
+    end;
+    there := ask(j_start, 0)
+  end;
   for i := 0 to 7 do in_use[i] := 0;
   size_at := peekw($8042);
   entry_at := peekw($8044);
@@ -253,6 +264,15 @@ begin
   pokew(size_at, low);
   pokew(size_at + 2, high);
   if ask(j_seek, 0) then go_to := true else why
+end;
+function free_kb(var low, high: word): boolean;
+begin
+  free_kb := false;
+  if not card_is_there then exit;
+  if ask(j_space, 0) then;
+  low := peekw(size_at);
+  high := peekw(size_at + 2);
+  free_kb := true
 end;
 procedure go_folder; begin seen; folders[current] := path end;
 procedure folder_from(n, from: byte); begin seen; folders[n] := folders[from] end;

@@ -13,43 +13,67 @@ program Door;
   When the kernel works it has its own memory and stack.  Interrupts may come then, but they only leave a note: nobody else gets his turn before it is done. }
 uses Shared;
 var
-  door: array[0..2] of byte absolute $FF00;
+  door: array[0..2] of byte absolute $FE00;
+  doors_before: array[0..243] of byte absolute $FF00;    { those of the kernel before this one: 61 with four bytes each }
   vectors: array[0..2] of word absolute $FFFA;
   i, now: byte;
 
 procedure doors;
 begin
   asm
-    lda #<@clock
-    sta vectors + 4
-    lda #>@clock
-    sta vectors + 5
-    lda #<@none
-    sta vectors
-    lda #>@none
-    sta vectors + 1
-    lda #$4C                            { $FF00: jmp @call }
-    sta door
-    lda #<@call
-    sta door + 1
-    lda #>@call
-    sta door + 2
-    lda #<@out
-    sta out_at
-    lda #>@out
-    sta out_at + 1
-    lda #<@choose
-    sta choose_at
-    lda #>@choose
-    sta choose_at + 1
-    lda #<@returned
-    sta returned_at
-    lda #>@returned
-    sta returned_at + 1
-    jmp @done
+    jmp @doors                          { behind the labels: only so many can be named before they are there }
+
+  { ---- Core2x: copy, anywhere in all memory, 7 cycles for a byte ----
+    Bit 3 of $0000 lets long addresses reach all of it.  But then the first 64 KB are seen as they lie, whatever the table says.  This block is the only one of the
+    kernel's that is then still at its place: so this stands here, and uses neither the stack nor the zero page }
+@mvn:
+    db $54, 0, 0                        { mvn into, from }
+    db $A9, 0, 0                        { lda #0: one byte, to where it is: so that the bank is 0 again }
+    db $A2                              { ldx #move_flags }
+    db $A8, $F9
+    db $A0
+    db $A8, $F9
+    db $54, 0, 0
+    db $E2, $30                         { sep #$30 }
+    sec
+    db $FB
+    lda $0000
+    and #$F7
+    sta $0000
+    lda move_page
+    sta $0001
+    lda move_flags
+    pha
+    plp
+    rts
+@move:
+    php
+    pla
+    sta move_flags
+    sei
+    lda move_from_bank
+    sta @mvn + 2
+    lda move_into_bank
+    sta @mvn + 1
+    lda $0001
+    sta move_page
+    lda #4                              { block 6 lies where the registers are seen: they are not, for a moment }
+    sta $0001
+    lda $0000
+    ora #8
+    sta $0000
+    clc
+    db $FB                              { xce: all 16 bits of it }
+    db $C2, $30                         { rep #$30 }
+    ldx move_from
+    ldy move_into
+    lda move_count
+    db $3A                              { dec a }
+    jmp @mvn
 
 @none: rti
 @work: jmp (work_at)
+@older: jmp (older_work_at)
 @go_on: jmp (go_on_at)
 @picture: jmp (picture_at)
 
@@ -60,14 +84,31 @@ begin
     lda $0001
     pha
     stz $0001
-    lda #1
+    lda $D66D                           { only what may interrupt is taken note of: a program may ask for the rest itself }
+    eor #$FF
+    and $D661
+    sta $D661
+    lda $D66C
+    eor #$FF
+    and $D660
     sta $D660
+    and #1
+    bne @tick
+    pla                                 { something else: nobody wants it yet }
+    sta $0001
+    ply
+    plx
+    pla
+    rti
+@tick:
     inc ticks
     bne @a
     inc ticks + 1
 @a:
     lda inside
-    beq @broke
+    bne @note
+    jmp @broke
+@note:
     sta due                             { the kernel looks after it when it is done }
     pla
     sta $0001
@@ -95,6 +136,11 @@ begin
     ldy current
     lda #1
     sta broken,y
+    lda his,y
+    beq @ours
+    lda $0000
+    sta his,y
+@ours:
     tsx
     txa
     sta saved,y
@@ -161,7 +207,7 @@ begin
     plp
     rts
 
-@call:                                  { ---- a program calls: jsr $FF00, and in A what it wants ---- }
+@call:                                  { ---- a program calls: jsr $FE00, and in A what it wants ---- }
     php
     sei
     cmp #1
@@ -205,6 +251,10 @@ begin
 
 @out:                                   { ---- and out, to whoever is current ---- }
     ldy current
+    lda his,y
+    beq @native
+    jmp @theirs
+@native:
     cpy mapped
     beq @there
     sty mapped
@@ -239,6 +289,7 @@ begin
     txs
     lda broken,y
     bne @broken
+@called:
     pla
     sta $0001
     ldx result_x,y
@@ -284,6 +335,86 @@ begin
     pla
     rti
 
+@before_out:                            { Y is who it is }
+    tsx
+    lda $0104,x
+    and #$FE
+    ora result_x,y
+    sta $0106,x
+    lda result_a,y
+    sta $0105,x
+    pla
+    sta $0001
+    ply
+    plx
+    pla
+    pla
+    plp
+    rts
+
+{ ---- a program of the kernel before this one calls: jsr $FF00 + 4 * which ----
+  X and Y stay as they are, A is the answer, and the carry says that it did not work.  On its stack: the registers' page, Y, X, flags, where that jsr came from, and
+  where the program goes on }
+@before:
+    php
+    sei
+    phx
+    phy
+    lda $0001
+    pha
+    stz $0001
+    tsx
+    lda $0105,x
+    sec
+    sbc #2
+    lsr
+    lsr
+    ldy current
+    sta call_a
+    cmp #0
+    bne @not_next
+    lda older_look                      { NextEvent, and there is nothing: most of all calls are that }
+    bne @not_next
+    sta result_a,y
+    inc a
+    sta result_x,y
+    jmp @before_out
+@not_next:
+    txa
+    sta saved,y
+    lda #2
+    sta broken,y
+    lda $0000
+    sta his,y
+    lda #1
+    sta $0000
+    ldx #$FF
+    txs
+    sta inside
+    cli
+    jsr @older
+    sei
+    stz inside
+    lda due
+    beq @c
+    stz due
+    jsr @picture
+@c:
+    jsr @go_on
+    jmp @out
+@theirs:                                { it has a table of its own }
+    ldx saved,y
+    sta $0000
+    txs
+    lda broken,y
+    bne @not_called
+    jmp @called
+@not_called:
+    cmp #2
+    bne @was_broken
+    jmp @before_out
+@was_broken:
+    jmp @broken
 @returned:                              { ---- the procedure for a signal is done: what was before it lies below on the stack ---- }
     sei
     stz $0001
@@ -308,19 +439,75 @@ begin
     jmp @out
 @more:
     jmp @special
+@doors:
+    lda #<@clock
+    sta vectors + 4
+    lda #>@clock
+    sta vectors + 5
+    lda #<@none
+    sta vectors
+    lda #>@none
+    sta vectors + 1
+    lda #$4C                            { $FE00: jmp @call }
+    sta door
+    lda #<@call
+    sta door + 1
+    lda #>@call
+    sta door + 2
+    lda #<@out
+    sta out_at
+    lda #>@out
+    sta out_at + 1
+    lda #<@choose
+    sta choose_at
+    lda #>@choose
+    sta choose_at + 1
+    lda #<@returned
+    sta returned_at
+    lda #>@returned
+    sta returned_at + 1
+    ldx #0
+@each:
+    lda #$20                            { jsr @before, and a nop }
+    sta doors_before,x
+    lda #<@before
+    sta doors_before + 1,x
+    lda #>@before
+    sta doors_before + 2,x
+    lda #$EA
+    sta doors_before + 3,x
+    inx
+    inx
+    inx
+    inx
+    cpx #244
+    bne @each
+    lda #<@move
+    sta move_at
+    lda #>@move
+    sta move_at + 1
 @done:
   end
 end;
 
 begin
   poke($0001, 0);
-  now := control and 3;                 { the kernel's table: the first 64 KB as they are }
+  now := control and 3;                 { the kernel's table.  (This program itself needs nothing but the block it lies in, and the one it has at $0000) }
   control := $90 or now;
-  for i := 0 to 7 do poke(8 + i, i);
+  for i := 1 to 3 do poke(8 + i, code_at - 1 + i);
+  poke($000C, older_at);                { older.pas begins, and goes on to the kernel }
+  for i := 5 to 6 do poke(8 + i, i);
+  poke($000F, 7);
+  poke($0008, home);
   control := $80 or now;                { and in table 0 this block lies at its place, for ever }
   poke($000F, 7);
-  control := 1;
   fillchar(state, $200, 0);
   doors;
-  asm jmp $2000 end
+  older_n := 255;
+  says := 'PascalOS';
+  asm
+    lda #1                              { from here on even $0000 is the kernel's, and nothing of this program is left there }
+    sta $0000
+    jmp $8000
+  end
 end.

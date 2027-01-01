@@ -1,5 +1,5 @@
 {$BARE}
-{$CODE $2000,$3FFF} {$DATA $4000,$4FFF} {$STACK $5000,$5FFF}
+{$CODE $2000,$2FFF} {$DATA $3000,$37FF} {$STACK $3800,$3FFF}
 program Init;
 { The first one.  It starts one of each of the others that lie in memory, and then only waits: programs whose parent has ended become its own }
 uses Os;

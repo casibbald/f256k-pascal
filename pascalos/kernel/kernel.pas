@@ -11,6 +11,14 @@ procedure does_end(n, how: byte);
 var k: byte;
 begin
   close_all(n);
+  if his[n] <> 0 then begin
+    for k := 0 to 7 do if older_files and (1 shl k) <> 0 then shut(k);
+    older_files := 0;
+    his[n] := 0;
+    older_n := 255;
+    unclaim;
+    letters_again
+  end;
   empty(n);
   alarm[n] := 0;
   nap[n] := 0;
@@ -89,7 +97,6 @@ function from_card: boolean;            { into fresh }
 var f, block: byte; n, left_, offset: word; ok: boolean;
 begin
   from_card := false;
-  if not path_from(call_x + call_y shl 8) then exit;
   f := opened(false);
   if f = 255 then exit;
   ok := got(f, 8) = 8;
@@ -117,13 +124,65 @@ begin
   shut(f);
   from_card := true
 end;
+{ ---- programs of the kernel before this one: older.pas lies in a block of its own, and is seen where the library is seen at other times ---- }
+procedure older_seen;
+begin
+  control := $91;
+  poke($000C, older_at);
+  control := 1
+end;
+procedure older(at: word);
+begin
+  older_seen;
+  asm
+    bra @go
+@jump:
+    jmp $8000
+@go:
+    ldy #at
+    lda (bp),y
+    sta @jump + 1
+    iny
+    lda (bp),y
+    sta @jump + 2
+    jsr @jump
+  end
+end;
+var older_real_at: word;                { where it does that;  the door comes here first }
+procedure older_call; begin older(older_real_at) end;
+procedure serve;                        { what it needs from here }
+begin
+  case service of
+    v_from: from_program(current, asks[0], asks[1], asks[2]);
+    v_to: to_program(current, asks[0], asks[1], asks[2]);
+    v_open: begin asks[0] := opened(asks[0] <> 0); if asks[0] < 8 then older_files := older_files or 1 shl asks[0] end;
+    v_shut: begin shut(lo(asks[0])); older_files := older_files and not (1 shl asks[0]) end;
+    v_got: asks[0] := got(lo(asks[0]), asks[1]);
+    v_next: asks[0] := ord(next_entry(lo(asks[0])));
+    v_go_to: asks[0] := ord(go_to(lo(asks[0]), asks[1], asks[2]));
+    v_free: asks[2] := ord(free_kb(asks[0], asks[1]));
+    v_label: asks[0] := word(@card_name);
+    v_block: if claimed(lo(asks[1])) then begin into_block(asks[0], lo(asks[1]), asks[2], asks[3]); asks[0] := 1 end else asks[0] := 0;
+    v_end: does_end(current, lo(asks[0]));
+    v_wait: begin state[current] := asleep; channel[current] := 255; nap[current] := 2 end;
+    v_claim: begin empty(current); no_signals(current); again[current] := 0; if his[current] = 0 then claim; older_n := current; front := current end
+  end;
+  older_seen
+end;
 procedure do_exec;                      { comes back only if it was not possible.  Programs in memory go before those on the card }
 var which: byte; argument: word; texts: array[0..255] of byte;
 begin
   reply := nothing;
   which := named;
   if which = 255 then begin
-    if (call_y = 0) or not from_card then exit
+    if call_y = 0 then exit;
+    if path_from(call_x + call_y shl 8) then begin
+      from_program(current, $0200, word(@texts), 128);
+      asks[0] := word(@texts);
+      older(older_start_at);
+      if asks[0] <> 0 then exit
+    end else exit;
+    if not from_card then exit
   end else if not enough(image[which].all) then begin wrong(12); exit end;
   from_program(current, $F0, word(@argument), 2);
   from_program(current, $0200, word(@texts), 256);      { what it was given, as texts }
@@ -227,6 +286,7 @@ end;
 
 var i: byte;
 begin
+  older_files := 0;
   for i := 0 to 3 do begin poke($D66C + i, 255); poke($D660 + i, 255) end;
   memory_begins;
   clear;
@@ -234,6 +294,11 @@ begin
   work_at := word(@work);
   go_on_at := word(@go_on);
   picture_at := word(@picture);
+  older_real_at := older_work_at;
+  older_work_at := word(@older_call);
+  service_at := word(@serve);
+  path_at := word(@path);
+  found_at := word(@found);
   mapped := 255;
   first(idle);
   first(init);

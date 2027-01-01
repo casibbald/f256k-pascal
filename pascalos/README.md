@@ -19,11 +19,11 @@ A small operating system for the Foenix F256K2, in our own Pascal, that follows 
 | Step | | |
 | --- | --- | --- |
 | | Requirements and principles collected | done; what is open does not hold up the start |
-| 0 | The compiler: programs without the run-time | done in the emulator; to be tried on a real K2 |
-| 1 | Programs take turns, by the clock | done in the emulator, on both cores; to be tried on a real K2 |
+| 0 | The compiler: programs without the run-time | done, also on a real K2 |
+| 1 | Programs take turns, by the clock | done, also on a real K2 |
 | 2 | Memory, `fork`, pipes, signals, keyboard, mouse, timer | nearly done: memory, programs, signals, pipes, `select` and the keyboard are there. Open: mouse, joystick, timer |
 | 3 | The card, reading | done, in the emulator and on a K2 with the first core, with the FAT32 library of van den Hoef and Steil |
-| 4 | The calls of the old kernel, for Forge and its programs | |
+| 4 | The calls of the old kernel, for Forge and its programs | Forge, Chess, Paint and the Editor run in the emulator, on both cores; to be tried on a real K2. Open: the shell, Pascal within the Editor, the arcade games |
 | 5 | The card, writing | |
 | 6 | Pictures, sprites and sound, handed from one program to another | |
 | 7 | From the cartridge and the card, and compiled on the K2 | version 1 |
@@ -45,4 +45,4 @@ pascalos/
 
 ## Trying it
 
-`make os` puts six programs into `build/os`: `step0`, `step1`, `step2`, `step3`, `talk` and `typing`, and two files that `step3` needs: `big` and `hello`. On the card they go into a folder `PascalOS`. They only read the card. Put them on the card, and start them like any program. Only switching off ends them. `make test-card` tries everything on a K2 in an emulator.
+`make os` puts seven programs into `build/os`: `step0`, `step1`, `step2`, `step3`, `step4`, `talk` and `typing`, and two files that `step3` needs: `big` and `hello`. On the card `step4` goes into a folder `PascalOS`, as `pascalos.pgz`, and Forge into `/System/Forge`. The others go into `PascalOS/Steps`. They only read the card. Put them on the card, and start them like any program. Only switching off ends them. `make test-card` tries everything on a K2 in an emulator.
