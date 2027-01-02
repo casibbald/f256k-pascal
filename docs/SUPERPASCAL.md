@@ -30,11 +30,11 @@ Every step ends with something one can use, and with test programs. For Turbo Pa
 
 ### 1. Edit, run, and back at the mistake: done
 
-In Forge's Editor, F5 or CTRL R. See [EDITOR.md](EDITOR.md).
+In Forge's Editor, F5 or CTRL R. See [EDITOR.md](../machines/f256k2/EDITOR.md).
 
 ### 2. All of Turbo Pascal 3, and the K2: done
 
-Files, include files, `getmem`, `mem[]`, colours and windows, pictures, sprites, sound, joystick, and finished programs as `.pgz`: [K2.md](K2.md). `inline`, overlays and what calls CP/M stay out.
+Files, include files, `getmem`, `mem[]`, colours and windows, pictures, sprites, sound, joystick, and finished programs as `.pgz`: [K2.md](../machines/f256k2/K2.md). `inline`, overlays and what calls CP/M stay out.
 
 ### 3. The small comforts of SuperPascal: done
 
@@ -189,7 +189,7 @@ For a kernel and for quick loops. [programs/assembler.pas](../programs/assembler
 | `takeover(p)` | from now on the kernel is out of the way for good, and `p` is called when the program ends or fails. For programs that are the system themselves |
 | `exitcode`, `erroraddr` | the number of the last mistake, and where it was |
 | `assert(condition)` | if it does not hold, the program stops there: run-time error 227 |
-| `{$BARE}` `{$CODE $2000,$9FFF}` `{$DATA ...}` `{$STACK ...}` | a program without the run-time, for a kernel: [pascalos/COMPILER.md](../pascalos/COMPILER.md). Only with `pascalc` or `tools/pack_self.py` |
+| `{$BARE}` `{$CODE $2000,$9FFF}` `{$DATA ...}` `{$STACK ...}` | a program without the run-time, for a kernel: [pascalos/COMPILER.md](../pascalos/COMPILER.md). Only with `pascalc` or `machines/f256k2/tools/pack_self.py` |
 
 - `Result<T, E>` with `case`: to come, as a record with a variant part
 

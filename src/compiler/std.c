@@ -488,10 +488,12 @@ ENTRY void standard(u8 which) {
 	u8 k, tmp = 0;
 	u16 size, step;
 
+#ifdef M_PICTURES_SHARE
 	if ((which >= P_GRAPHMODE && which <= P_HIDESPRITE) || which == P_LOADSPRITES) {
 		pictures = 1;
 		if (far_pic) { err(98); return; }       /* their blocks are full of code: compile_all() tries again */
 	}
+#endif
 	switch (which) {
 	case P_WRITE:
 	case P_WRITELN:

@@ -1,9 +1,9 @@
 """All of programs/ on the whole K2 in an emulator, with its real kernel, chosen from the list and typed into: is on the screen at the end what the
-.out files say?   python tests/test_card.py      (needs what tests/k2.sh needs)"""
+.out files say?   python machines/f256k2/tests/test_card.py      (needs what machines/f256k2/tests/k2.sh needs)"""
 import subprocess,glob,os,re,sys
-R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')
+R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..')
 def screen(at,keys,png='build/shots/last.png'):
-    o=subprocess.run(['tests/k2.sh',str(at),png]+keys,capture_output=True,text=True,cwd=R); assert not o.returncode,o.stderr; return [l[2:78].rstrip() for l in o.stdout.split('\n')[2:]]
+    o=subprocess.run(['machines/f256k2/tests/k2.sh',str(at),png]+keys,capture_output=True,text=True,cwd=R); assert not o.returncode,o.stderr; return [l[2:78].rstrip() for l in o.stdout.split('\n')[2:]]
 def main():
     if 'K2EMU' not in os.environ: print('No emulator (K2EMU): not tried.'); return 0
     names=['endless','quiet']+sorted(os.path.basename(p)[:-4] for p in glob.glob(R+'/programs/*.pas')); bad=n=0; left=[]
@@ -11,7 +11,7 @@ def main():
         b=f'{R}/programs/{name}'
         if not os.path.exists(b+'.out'): left.append(name); continue
         source=open(b+'.pas').read(); typed=open(b+'.in').read() if os.path.exists(b+'.in') else ''; want=open(b+'.out').read()
-        if re.search(r"[^\w\n ./,*?-]",typed): left.append(name); continue        # (letters that tests/keys.py cannot press)
+        if re.search(r"[^\w\n ./,*?-]",typed): left.append(name); continue        # (letters that machines/f256k2/tests/keys.py cannot press)
         at=900+10*i+260; keys=['LOAD','@900']+['DOWN']*i+['ENTER','@%d'%at]
         for l in typed.split('\n')[:-1]: keys+=([l] if l else [])+['ENTER']
         s=[l for l in screen(at+len(typed)*16+400,keys) if l]; w=[l.rstrip() for l in want.split('\n') if l.strip()]; n+=1

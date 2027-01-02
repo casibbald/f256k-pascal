@@ -44,6 +44,11 @@ const
   K_PTR = 10;
   K_FILE = 11;
   K_LONG = 15;
+  M_FAR_LAST = 64;
+  M_FAR_AT = 40960;
+  M_TOP_FAR = 40960;
+  M_FAR_END = 49152;
+  M_TOP = 49152;
   O_GLOB = 1;
   O_LOC = 2;
   O_TEXT = 10;
@@ -462,9 +467,9 @@ var
 begin
   if far_more = 0 then exit(0);
   repeat
-    inc(far_more);  { those are the run-time's }
+    inc(far_more);
   until (far_more <> 46) and (far_more <> 51) and (far_more <> 54) and (far_more <> 55) and (far_more <> 58);
-  if far_more < 64 then v1_ := far_more else v1_ := 0;
+  if far_more < M_FAR_LAST then v1_ := far_more else v1_ := 0;
   Result := v1_;
 end;
 
@@ -518,7 +523,7 @@ var
   room, wanted: word;
   i: byte;
 begin
-  room := 49152 - far_at;
+  room := M_FAR_END - far_at;
   wanted := 512 shl (far_mode and 7);
   if tight <> 0 then begin
     wanted := far_size(tp_cur);
@@ -528,13 +533,13 @@ begin
     i := far_next;
     if i = 0 then exit(0);
     far_block := i;
-    far_at := 40960;
+    far_at := M_FAR_AT;
   end;
   if self_^.flag and F_JUMP = 0 then stub(self_);
   code_put(self_^.val_ + 3, far_block);
   near_here := here;
   here := far_at;
-  far_fresh := ord(far_at = 40960);
+  far_fresh := ord(far_at = M_FAR_AT);
   tight_over := 0;
   far_now := far_block;
   Result := 1;
@@ -545,7 +550,7 @@ var
   v1_: word;
 begin
   if tight <> 0 then begin
-    if tight_over <> 0 then v1_ := $2000 else v1_ := word(here - far_at);
+    if tight_over <> 0 then v1_ := M_FAR_END - M_FAR_AT else v1_ := word(here - far_at);
     far_was(tp_cur, v1_);
   end;
   far_at := here;
@@ -1226,7 +1231,7 @@ var
   v1_: word;
 begin
   here := first;
-  if far_mode <> 0 then v1_ := 40960 else v1_ := 49152;
+  if far_mode <> 0 then v1_ := M_TOP_FAR else v1_ := M_TOP;
   data_top := v1_;
   far_now := 0;
   far_low := FAR_TOP;

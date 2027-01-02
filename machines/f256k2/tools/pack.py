@@ -1,9 +1,9 @@
-"""Shell, run-time and compiler in one program for the K2:   python tools/pack.py SHELL.pgz RUN.bin RUN.h COMPILER.pgz WORDS.bin OUT.pgz
+"""Shell, run-time and compiler in one program for the K2:   python machines/f256k2/tools/pack.py SHELL.pgz RUN.bin RUN.h COMPILER.pgz WORDS.bin OUT.pgz
 
-The compiler goes to blocks 40 to 42, its parts that take turns to 43 and 52 on, src/run/far.s to block 55, the words it knows to block 59: see src/run/k2.s.  A piece that begins below
+The compiler goes to blocks 40 to 42, its parts that take turns to 43 and 52 on, src/run/65c02/far.s to block 55, the words it knows to block 59: see run/k2.s.  A piece that begins below
 $8000 and goes on above it is cut there, because the K2's loader would lose the rest."""
 import re,sys
-WORDS=59; PARTS=(43,52,53,54,51,61,60,59,8,50,9)      # as in src/k2/share.h
+WORDS=59; PARTS=(43,52,53,54,51,61,60,59,8,50,9)      # as in program/share.h
 def pgz(p):
     d=open(p,'rb').read(); i=1
     while i<len(d):
@@ -13,7 +13,7 @@ def compiler_at(p):
     for a,b in pgz(p):
         if not b: continue
         to=a-0x2000+40*8192 if a<0x10000 else PARTS[(a>>16)-1]*8192+(a&0xFFFF)-0x8000
-        if to==54*8192 and len(b)>0x1820: yield to,b[:0x1000]; yield to+0x1820,b[0x1820:]          # between them is src/run/gfx.s
+        if to==54*8192 and len(b)>0x1820: yield to,b[:0x1000]; yield to+0x1820,b[0x1820:]          # between them is run/gfx.s
         else: yield to,b
 def pieces(run,head):
     """the run-time: what is always there; far.s in its block; gfx.s in the upper half of its own; long.s in the last quarter of its; heap.s"""

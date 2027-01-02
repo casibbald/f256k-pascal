@@ -1,8 +1,10 @@
-# Pascal for the Foenix F256K2
+# Pascal for the Foenix F256K2, and for other small machines
 
 A small Pascal for the F256K2, in the spirit of Turbo Pascal 3.0: write a program, press a key, and it runs. It is meant for beginners from about eight years up: first programs, sorting, listings from old magazines.
 
-**Where it stands:** it works, on this computer and on a K2 in an emulator with the K2's real kernel. It has not been tried on a real K2 yet. Programs are written in the Editor of [Forge](https://github.com/casibbald/f256k-forge), the desktop for the K2: F5 runs them, and leads back to the mistake. [docs/EDITOR.md](docs/EDITOR.md) says how.
+**Which machines:** the Foenix F256K2 is where it began, and this page is mostly about it. Since January 2027 each machine has a folder of its own: the [Commander X16](machines/x16) is next, and the [Zeal 8-bit Computer](machines/zeal), with a Z80, is to follow.
+
+**Where it stands:** it works, on this computer and on a K2 in an emulator with the K2's real kernel. It has not been tried on a real K2 yet. Programs are written in the Editor of [Forge](https://github.com/casibbald/f256k-forge), the desktop for the K2: F5 runs them, and leads back to the mistake. [EDITOR.md](machines/f256k2/EDITOR.md) says how.
 
 **Where it goes:** all of Turbo Pascal 3 that makes sense on a K2 is there. The first comforts of newer Pascals are there as well: `Result`, `break`, `+=`, `inc`, `var x := 5`, `'Hello {name}'`, procedures in variables, classes, operators for one's own types, and mistakes that a program catches itself. So are `asm ... end`, and units, with [a few to begin with](units), and with them programs of more than 100 KB. As much of SuperPascal as one pass on a K2 allows: [docs/SUPERPASCAL.md](docs/SUPERPASCAL.md).
 
@@ -10,7 +12,7 @@ A small Pascal for the F256K2, in the spirit of Turbo Pascal 3.0: write a progra
 
 - It compiles to 65C02 machine code, about 230 lines a second, straight into memory.
 - Turbo Pascal 3's language: whole numbers and reals, strings, arrays, records, sets, pointers, files, include files, procedures within procedures, recursion. Not there: `inline`, overlays, `chain`, and what calls CP/M.
-- The K2's own: colours, windows, a picture of 320 by 240 dots, sprites, sound, joystick. [docs/K2.md](docs/K2.md) lists it all.
+- The K2's own: colours, windows, a picture of 320 by 240 dots, sprites, sound, joystick. [K2.md](machines/f256k2/K2.md) lists it all.
 - A finished program goes onto the card as a `.pgz` of its own, which Forge starts like any other.
 - `pascalc.pgz` on the card is the same compiler, written in this Pascal and compiled by itself. It makes programs about 11 % smaller: [docs/SELFHOST.md](docs/SELFHOST.md).
 - `psh.pgz` is a shell like `sh`, with Git in it, in this Pascal as well: [docs/SHELL.md](docs/SHELL.md).
@@ -60,13 +62,15 @@ make test-turbo
 | | |
 | --- | --- |
 | `programs/` | test programs, right and wrong ones, each with what Turbo Pascal 3.00A answers (`.out`) and what is typed (`.in`) |
-| `src/compiler/` | the compiler, in C: for this computer and for the K2 |
-| `src/run/` | the run-time, in 65C02 assembly: reals, strings, reading and writing, the K2's screen and keys |
-| `src/k2/` | the program for the K2, and its messages |
+| `src/compiler/` | the compiler, in C: for this computer and for the machine itself; and its messages |
+| `src/run/65c02/` | the run-time that all machines with a 65C02 share, in assembly: reals, strings, reading and writing, the large heap |
+| [`machines/`](machines) | **one folder for each machine:** what the compiler has to know about it, its own part of the run-time, its units, programs, tools and tests. [How to add one](machines/README.md) |
+| `units/` | units that work on all of them. A machine's own are in its folder |
+| `self/` | the compiler in its own Pascal, made out of `src/compiler/` by `make self` |
 | `tools/turbo.py`, `tools/check.py` | put programs to the real Turbo Pascal |
 | `tutor/` | an idea being tried: a tutor for the Editor that teaches and does not do the work. [What it should be](tutor/PRD.md) |
 | `docs/TODO.md` | what waits until a program can use all of the K2's 2 MB |
-| [`pascalos/`](pascalos) | where this leads: an operating system for the K2 in this Pascal. [What it should be](pascalos/PRD.md). Nothing of it is built yet |
+| [`pascalos/`](pascalos) | where this leads: an operating system for the K2 in this Pascal. [What it should be](pascalos/PRD.md). It runs already, up to a shell of its own |
 | `docs/OLD_PASCALS.md` | the old Pascals we looked at, and what each can teach us |
 
 No old compiler, manual or tutorial is in this repository, and none may be added: they belong to their owners.

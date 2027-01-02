@@ -25,7 +25,7 @@ def sub(a,b): return add(a,neg(b))
 def mul(a,b): return None if a[0]+b[0]-128>255 and a[0] and b[0] else enc(dec(a)*dec(b))
 def div(a,b): return enc(dec(a)/dec(b))
 TEN=[]
-for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src','run','consts.s')):
+for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src','run','65c02','consts.s')):
     m=re.match(r'\s+\.byte (.*?)\s+; 1E\d+',l)
     if m: TEN.append(bytes(int(x[1:],16) for x in m[1].split(',')))
 def scale(v,n):

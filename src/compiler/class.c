@@ -1,7 +1,7 @@
 /* class.c: classes, their properties, and what is done with objects;  try and raise.
  *
  * A variable of a class is a pointer whose lo is 2.  What it points to is a record of its own: base is that of the ancestor, lo how many virtual methods there
- * are, hi the type of the pointer.  The pointer's hi is where the class's table lies (src/run/objects.s). */
+ * are, hi the type of the pointer.  The pointer's hi is where the class's table lies (src/run/65c02/objects.s). */
 #include "expr.h"
 #include "scan.h"
 #include "stmt.h"

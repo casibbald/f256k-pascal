@@ -6,6 +6,7 @@ becomes a unit.  What is different there:
 - "a ? b : c" becomes an if before the statement, with a variable of its own.
 - A pointer into the store of names or the table of words is a number, for those lie in other blocks: far_get and far_put in outside.pas."""
 import os,re,subprocess,sys,tempfile
+sys.path.insert(1,os.path.dirname(os.path.abspath(__file__))); import machine
 from pycparser import c_parser,c_ast as A
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SRC=R+'/src/compiler/'
 ORDER='scan names gen alone little rare tables arrays large words expr value terms logic typed wide whole headings calls own asm class func std stmt begin defines unit decl'.split()
@@ -22,10 +23,11 @@ class Bad(Exception): pass
 # ---- reading ----
 def prepared(d):
     """the headers and files with "#define NAME number" as enum, so that the names are still there afterwards"""
-    for f in os.listdir(SRC):
+    for p in [SRC+f for f in os.listdir(SRC)]+[machine.HOME+'/machine.h']:
+        f=os.path.basename(p)
         if f[-2:] not in('.c','.h'): continue
         o=[]
-        for l in open(SRC+f):
+        for l in open(p):
             m=re.match(r'#define ([A-Z]\w*)\s+(\(?-?[\w+ ]*\d[\w+ ]*\)?)\s*(/\*.*)?$',l)
             if m and not re.match(r'\w+_H$',m[1]): l='enum { %s = %s };\n'%(m[1],m[2])
             o.append(l)

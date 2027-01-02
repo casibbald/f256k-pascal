@@ -1,16 +1,16 @@
-"""The compiler in its own language as a program for the K2:   python tools/pack_self.py OUT.pgz      or any other one:   ... OUT.pgz PROGRAM.pas
+"""The compiler in its own language as a program for the K2:   python machines/f256k2/tools/pack_self.py OUT.pgz      or any other one:   ... OUT.pgz PROGRAM.pas
 
 It is compiled by the one on this computer, tight.  Beside its code and the run-time, two tables go to where self/outside.pas and self/pascal.pas look for them:
 the words that it knows, and the sentences that say what is wrong.
 A program with {$BARE} has no run-time beside it: OUT.pgz, or OUT.bin for its plain bytes from $CODE on."""
 import ctypes,os,shutil,sys,tempfile
-R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0]=[R+'/tests',R+'/tools']
+R=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..')); sys.path[:0]=[R+'/tests',R+'/tools',os.path.dirname(os.path.abspath(__file__))]
 import pas
 from pack import pieces
 WORDS,SENTENCES=52,8; TAKEN={8,9,10,32,33,34,35,36,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61}    # blocks that it needs for something else
 def sentences():
     o=b''
-    for l in open(R+'/src/k2/messages.txt',encoding='utf8'):
+    for l in open(R+'/src/compiler/messages.txt',encoding='utf8'):
         l=l.rstrip('\n')
         if l=='--': break
         if l and l[0]!='#': n,t=l.split(' ',1); o+=bytes([int(n)])+t.encode('ascii')+b'\0'

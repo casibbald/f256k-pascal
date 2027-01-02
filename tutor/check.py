@@ -22,7 +22,7 @@ TYPES = ["integer", "string[80]", "real", "char", "boolean", "array [1..20] of i
 
 def text_of(path):
     """The compiler's sentences: mistakes, stops, trouble with files."""
-    parts = (HERE.parent / "src/k2" / path).read_text().split("\n--\n")
+    parts = (HERE.parent / "src/compiler" / path).read_text().split("\n--\n")
     return [{int(n): said for n, _, said in (line.partition(" ") for line in part.splitlines() if line[:1].isdigit())} for part in parts]
 
 

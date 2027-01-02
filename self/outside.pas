@@ -483,7 +483,7 @@ begin
   while long <> 0 do begin file_put(other_byte); dec(long) end;
   other_close
 end;
-{ one that has no run-time: its bytes, the vectors, and where it begins.  tools/pack_self.py does the same }
+{ one that has no run-time: its bytes, the vectors, and where it begins.  machines/f256k2/tools/pack_self.py does the same }
 procedure alone_out(const name: string);
 var a: word; i: byte;
 begin

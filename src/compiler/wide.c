@@ -1,5 +1,5 @@
 /* wide.c: numbers that are not simply two bytes: longint and cardinal (four bytes), Q8.8 (two, in 256ths) and Q12.12 (four, in 4096ths); how one kind becomes another; and
- * how numbers are read from the source.  What they do while the program runs is in src/run/long.s. */
+ * how numbers are read from the source.  What they do while the program runs is in src/run/65c02/long.s. */
 #include "expr.h"
 #include "scan.h"
 

@@ -1,5 +1,5 @@
 /* The compiler as a part of its own on the K2: at $2000 to $7FFF what is always there, at $8000 its parts that take turns, at $A000 the names.  The shell (or some other program) calls it by
- * k_compile in src/run/k2.s.  It reads the text from SOURCE_BLOCK on and writes the program to RUN_BLOCK on. */
+ * k_compile in machines/f256k2/run/k2.s.  It reads the text from SOURCE_BLOCK on and writes the program to RUN_BLOCK on. */
 #pragma section(startup, 0)
 #pragma region(startup, 0x2000, 0x2080, , , {startup})
 #pragma region(main, 0x2080, 0x8000, , , {code, data, bss, heap, stack})
@@ -28,7 +28,7 @@
 #pragma region(func, 0x8000, 0x9000, , 4, {func_code, func_data})
 #pragma section(call_code, 0)
 #pragma section(call_data, 0)
-#pragma region(call, 0x8000, 0x9700, , 5, {call_code, call_data})       /* behind it is src/run/long.s */
+#pragma region(call, 0x8000, 0x9700, , 5, {call_code, call_data})       /* behind it is src/run/65c02/long.s */
 #pragma section(wide_code, 0)
 #pragma section(wide_data, 0)
 #pragma region(wide, 0x8000, 0xa000, , 6, {wide_code, wide_data})
@@ -54,61 +54,61 @@
 #error gfx.s is too long
 #endif
 
-#include "../compiler/scan.c"
-#include "../compiler/names.c"
-#include "../compiler/gen.c"
-#include "../compiler/expr.c"
+#include "../../../src/compiler/scan.c"
+#include "../../../src/compiler/names.c"
+#include "../../../src/compiler/gen.c"
+#include "../../../src/compiler/expr.c"
 #pragma code(decl_code)
 #pragma data(decl_data)
-#include "../compiler/decl.c"
+#include "../../../src/compiler/decl.c"
 #pragma code(stmt_code)
 #pragma data(stmt_data)
-#include "../compiler/stmt.c"
-#include "../compiler/begin.c"
+#include "../../../src/compiler/stmt.c"
+#include "../../../src/compiler/begin.c"
 #pragma code(std_code)
 #pragma data(std_data)
-#include "../compiler/std.c"
-#include "../compiler/terms.c"
+#include "../../../src/compiler/std.c"
+#include "../../../src/compiler/terms.c"
 #pragma code(func_code)
 #pragma data(func_data)
-#include "../compiler/func.c"
-#include "../compiler/headings.c"
+#include "../../../src/compiler/func.c"
+#include "../../../src/compiler/headings.c"
 #pragma code(call_code)
 #pragma data(call_data)
-#include "../compiler/whole.c"
+#include "../../../src/compiler/whole.c"
 #pragma code(wide_code)
 #pragma data(wide_data)
-#include "../compiler/wide.c"
-#include "../compiler/defines.c"
-#include "../compiler/typed.c"
+#include "../../../src/compiler/wide.c"
+#include "../../../src/compiler/defines.c"
+#include "../../../src/compiler/typed.c"
 #pragma code(obj_code)
 #pragma data(obj_data)
-#include "../compiler/asm.c"
-#include "../compiler/class.c"
-#include "../compiler/value.c"
+#include "../../../src/compiler/asm.c"
+#include "../../../src/compiler/class.c"
+#include "../../../src/compiler/value.c"
 #pragma code(last_code)
 #pragma data(last_data)
-#include "../compiler/unit.c"
-#include "../compiler/own.c"
+#include "../../../src/compiler/unit.c"
+#include "../../../src/compiler/own.c"
 #pragma code(little_code)
 #pragma data(little_data)
 #pragma bss(little_bss)
-#include "../compiler/little.c"
-#include "../compiler/rare.c"
-#include "../compiler/tables.c"
+#include "../../../src/compiler/little.c"
+#include "../../../src/compiler/rare.c"
+#include "../../../src/compiler/tables.c"
 #pragma code(large_code)
 #pragma data(large_data)
 #pragma bss(large_bss)
-#include "../compiler/large.c"
-#include "../compiler/arrays.c"
+#include "../../../src/compiler/large.c"
+#include "../../../src/compiler/arrays.c"
 #pragma bss(bss)
-#include "../compiler/logic.c"
+#include "../../../src/compiler/logic.c"
 #pragma code(grow_code)
 #pragma data(grow_data)
 #pragma bss(grow_bss)
-#include "../compiler/words.c"
+#include "../../../src/compiler/words.c"
 #pragma bss(bss)
-#include "../compiler/calls.c"
+#include "../../../src/compiler/calls.c"
 #pragma code(code)
 #pragma data(data)
 #pragma bss(bss)
@@ -245,7 +245,7 @@ void src_back(void) {
 	text_at = main_at;
 	text_more = main_more;
 }
-/* the file folder + name is put behind the text that is being read: src/run/farfiles.s;  0: it is not there */
+/* the file folder + name is put behind the text that is being read: machines/f256k2/run/farfiles.s;  0: it is not there */
 static u8 read_behind(const char* folder, const char* name) {
 	u8 i, n = 0;
 	while (folder[n]) {

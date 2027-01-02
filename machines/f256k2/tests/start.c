@@ -1,4 +1,4 @@
-/* Starts Pascal with a program to run, as Forge starts programs: for tests/k2.sh ("/- /p/s.pgz"). */
+/* Starts Pascal with a program to run, as Forge starts programs: for machines/f256k2/tests/k2.sh ("/- /p/s.pgz"). */
 #define WITHOUT_GRAPHICS                /* the library would set these up as other programs like them */
 #define WITHOUT_TEXT
 #define WITHOUT_BITMAP

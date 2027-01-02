@@ -27,6 +27,8 @@ const
   IZX = 9;
   IZY = 10;
   K_RECORD = 8;
+  M_ZP_FIRST = 16;
+  M_ZP_N = 88;
   MOST_WAIT = 30;
   OPS_N = 83;
   REL = 12;
@@ -59,8 +61,6 @@ const
   TY_REAL = 5;
   TY_STR = 6;
   ZP = 3;
-  ZP_FIRST = 16;
-  ZP_N = 88;
   ZP_ROOM = 256;
   ZPX = 5;
   ZPY = 8;
@@ -478,12 +478,12 @@ begin
   b1($48);
   b2($da, $5a);
   b1($d8);
-  b2($a2, ZP_N - 1);
-  b2($b5, ZP_FIRST);
+  b2($a2, M_ZP_N - 1);
+  b2($b5, M_ZP_FIRST);
   b3($9d, room);
   b1($ca);
   b2($10, $f8);
-  to_ := room + ZP_N;
+  to_ := room + M_ZP_N;
   b2($a9, to_);
   b2($85, RT_SP);
   b2($a9, to_ shr 8);
@@ -494,9 +494,9 @@ begin
   b1($20);
   inner := here;
   w2(0);
-  b2($a2, ZP_N - 1);
+  b2($a2, M_ZP_N - 1);
   b3($bd, room);
-  b2($95, ZP_FIRST);
+  b2($95, M_ZP_FIRST);
   b1($ca);
   b2($10, $f8);
   b2($7a, $fa);

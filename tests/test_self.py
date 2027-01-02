@@ -9,7 +9,7 @@ def prepare():
     for f in glob.glob(W+'/*.pas'):
         o=R+'/self/'+os.path.basename(f)
         if not os.path.exists(o) or open(o).read()!=open(f).read(): old+=1; print(o,'is not what tools/c2pas.py makes now:  make self')
-    for f in glob.glob(R+'/units/*.pas')+glob.glob(R+'/programs/*.inc')+[R+'/programs/'+n+'.pas' for n in('scanner','log','counter')]+[R+'/self/outside.pas',R+'/self/compare.pas']: shutil.copy(f,W)
+    for f in [f for d in reversed(pas.machine.UNITS) for f in glob.glob(d+'/*.pas')]+glob.glob(R+'/programs/*.inc')+[R+'/programs/'+n+'.pas' for n in('scanner','log','counter')]+[R+'/self/outside.pas',R+'/self/compare.pas']: shutil.copy(f,W)
     shutil.copy(R+'/build/tables.bin',W+'/words.bin')
     for d in(R+'/units/math',R+'/programs/shapes'): shutil.copytree(d,W+'/'+os.path.basename(d),dirs_exist_ok=True)
     L.pascal_files(W.encode()); return old

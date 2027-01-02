@@ -327,8 +327,6 @@ ENTRY void assembly(void) {
 
 /* ---- procedures for interrupts ----
  * What the program was doing must not notice, so all that the run-time has in the zero page is put aside, and there is a stack of its own. */
-#define ZP_FIRST        0x10
-#define ZP_N            88
 #define ZP_ROOM         256             /* with that stack */
 ENTRY void interrupt_begins_(void) {
 	u16 room, inner, to;
@@ -338,12 +336,12 @@ ENTRY void interrupt_begins_(void) {
 	b1(0x48);
 	b2(0xda, 0x5a);
 	b1(0xd8);
-	b2(0xa2, ZP_N - 1);
-	b2(0xb5, ZP_FIRST);
+	b2(0xa2, M_ZP_N - 1);
+	b2(0xb5, M_ZP_FIRST);
 	b3(0x9d, room);
 	b1(0xca);
 	b2(0x10, 0xf8);
-	to = (u16) (room + ZP_N);
+	to = (u16) (room + M_ZP_N);
 	b2(0xa9, (u8) to);
 	b2(0x85, RT_SP);
 	b2(0xa9, (u8) (to >> 8));
@@ -354,9 +352,9 @@ ENTRY void interrupt_begins_(void) {
 	b1(0x20);
 	inner = here;
 	w2(0);
-	b2(0xa2, ZP_N - 1);
+	b2(0xa2, M_ZP_N - 1);
 	b3(0xbd, room);
-	b2(0x95, ZP_FIRST);
+	b2(0x95, M_ZP_FIRST);
 	b1(0xca);
 	b2(0x10, 0xf8);
 	b2(0x7a, 0xfa);

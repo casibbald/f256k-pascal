@@ -13,7 +13,7 @@ A K2 has 2 MB of fast memory. With the core it comes with, a program gets 512 KB
 - [ ] Try the large heap on a real Core2x. Should its memory from `$080000` on not be found, the program takes 64 KB below as on today's core
 - [ ] For whole blocks, if they are needed: table 0, whose blocks have ten bits: the first 512 KB are `$00` to `$3F` as today, the others `$100` to `$13F`, `$200` to `$23F` and `$300` to `$33F`; `$40` to `$7F` stay the flash
 - [x] A program that uses nothing from this page stays the same and runs on every K2. One that uses the large heap runs there too, with 64 KB of it
-- [x] `tests/k2.sh` takes either core: `K2CORE=--core2x`
+- [x] `machines/f256k2/tests/k2.sh` takes either core: `K2CORE=--core2x`
 
 The K2 also has 128 MB of slower memory (DDR3). Core2x does not let a program reach it: the wiki calls it planned, with a place kept for a window at `$200000` to `$9FFFFF`. Other cores do use it, so the board can. That is a matter of the core, not of the kernel, so nothing here counts on it. More in [the plan for PascalOS](../pascalos/PRD.md).
 

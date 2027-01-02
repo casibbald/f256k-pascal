@@ -1,12 +1,11 @@
 """The compiler as the K2 has it (build/compiler.pgz, 65C02 code made by oscar64), on the simulated processor with the K2's blocks of memory:
-does it make the same bytes, and find the same mistakes, as the same C on this computer?   python tests/test_k2.py [PROGRAMS BY CHANCE]"""
+does it make the same bytes, and find the same mistakes, as the same C on this computer?   python machines/f256k2/tests/test_k2.py [PROGRAMS BY CHANCE]"""
 import ctypes,glob,os,sys,random
-sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(1,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..')+'/tests')
 from test_sim import Sim,lib
 import pas,generate,free_chance
 from rt import Run
 R=pas.R
-sys.path.insert(0,R+'/tools')
 from pack import compiler_at,pieces
 class K2:
     def __init__(s):
@@ -26,7 +25,7 @@ class K2:
         while True:                     # an included file: the kernel's part is played here
             h=s.L.sim_run(ctypes.byref(m),4_000_000_000); a=s.at['STRBUF']; bad=0
             if h==2:
-                p=bytes(m.mem[a+1:a+1+m.mem[a]]).decode(); lib='/Applications/Programming/Pascal/Units/'; p=R+'/units/'+p[len(lib):] if p.startswith(lib) else s.folder+'/'+p; bad=not os.path.exists(p); f=None if bad else open(p,'rb')
+                p=bytes(m.mem[a+1:a+1+m.mem[a]]).decode(); lib='/Applications/Programming/Pascal/Units/'; p=pas.machine.unit(p[len(lib):]) if p.startswith(lib) else s.folder+'/'+p; bad=not os.path.exists(p); f=None if bad else open(p,'rb')
             elif h==3: d=f.read(240); m.mem[a+1:a+1+len(d)]=list(d); m.a=len(d)
             elif h!=4: break
             m.p=m.p&0xFE|bad; m.pc=(m.mem[0x101+m.s]|m.mem[0x102+m.s]<<8)+1; m.s+=2

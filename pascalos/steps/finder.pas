@@ -3,7 +3,7 @@
 {$R-}
 program Finder;
 { Which keyboard is there, and what comes from it?  Listens at the two VIAs, at the optical keyboard's place and at the PS/2 socket, and keeps each change from $4000
-  on, four bytes each: who (1 grid, 2 grid the other way round, 3 optical, 4 and 5 PS/2), line, what, the ninth column.  tools/on_k2.py reads it.  No interrupts }
+  on, four bytes each: who (1 grid, 2 grid the other way round, 3 optical, 4 and 5 PS/2), line, what, the ninth column.  machines/f256k2/tools/on_k2.py reads it.  No interrupts }
 const most = 900;
 var
   page: byte absolute $0001;

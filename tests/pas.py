@@ -1,10 +1,11 @@
 """Our Pascal, asked as tools/turbo.py asks the real one, and answering in the same words."""
-import atexit,ctypes,glob,os,re,shutil,tempfile
+import atexit,ctypes,glob,os,re,shutil,sys,tempfile
+sys.path.insert(1,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','tools')); import machine
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')
 class Result(ctypes.Structure): _fields_=[(n,ctypes.c_int) for n in 'error line mistake_line mistake_col run_error run_io run_line size out_n mistake_in far_low far_pic'.split()]+[('cycles',ctypes.c_uint64),('main',ctypes.c_uint16)]
 L=ctypes.CDLL(R+'/build/pascal.so'); L.pascal.argtypes=[ctypes.c_char_p,ctypes.c_char_p,ctypes.c_char_p,ctypes.c_int,ctypes.c_uint64,ctypes.POINTER(Result)]
 assert L.pascal_load((R+'/build/run.bin').encode())
-FILES=tempfile.mkdtemp(); atexit.register(shutil.rmtree,FILES,True); L.pascal_files.argtypes=[ctypes.c_char_p]; L.pascal_files(FILES.encode()); L.pascal_units.argtypes=[ctypes.c_char_p]; L.pascal_units((R+'/units').encode()); [shutil.copy(p,FILES) for p in glob.glob(R+'/programs/*.inc')+[R+'/programs/'+n+'.pas' for n in ('scanner','log','counter')]]; shutil.copytree(R+'/programs/shapes',FILES+'/shapes')       # what the programs read and write
+FILES=tempfile.mkdtemp(); atexit.register(shutil.rmtree,FILES,True); L.pascal_files.argtypes=[ctypes.c_char_p]; L.pascal_files(FILES.encode()); L.pascal_units.argtypes=[ctypes.c_char_p]; L.pascal_units(':'.join(machine.UNITS).encode()); [shutil.copy(p,FILES) for p in glob.glob(R+'/programs/*.inc')+[R+'/programs/'+n+'.pas' for n in ('scanner','log','counter')]]; shutil.copytree(R+'/programs/shapes',FILES+'/shapes')       # what the programs read and write
 def in_file(): b=(ctypes.c_ubyte*66).in_dll(L,'include_name'); return bytes(b[1:b[0]+1]).decode()
 OUT=ctypes.create_string_buffer(1<<20)
 def memory(at,n): b=ctypes.create_string_buffer(n+1); L.pascal_code(b,n); return b.raw[:n]

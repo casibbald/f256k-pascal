@@ -16,13 +16,13 @@ A written page keeps in blocks 40 to 47 how its letters look. A program has no s
 | 16 to 31 | the program's picture and sprites, or large files. The Editor has its letters there, and makes them again if they were touched |
 | 32 to 39 | the text, just as the Editor has it, in one piece and with a 0 behind it; then included files; with units, 38 and 39 have the names of those that are done |
 | 40 to 43, 50 to 54, 58 to 61 | the compiler; the words it knows are at the beginning of 59 |
-| 44 | the sentences, and `src/k2/session.s` |
+| 44 | the sentences, and `machines/f256k2/program/session.s` |
 | 45 | the run-time from `$0280` to `$1FFF` |
 | 46 | the compiler's names; small files while a program runs |
 | 47 | what the Editor had from `$0200` to `$1FFF`, while Pascal is there |
 | 51 (its end), 54 (upper half), 55, 58 (its first three quarters) | the rest of the run-time |
 
-`build/pascal.k2` has all that; `tools/pack_session.py` makes it and describes the file. 62 and 63 are the panel of the Editor's tutor, and stay as they are. 51 to 55 are where the clipboard keeps the looks of letters, which only a written page has. (The Editor copies no more than 16 KB at once, and remembers 16 KB for "undo".)
+`build/pascal.k2` has all that; `machines/f256k2/tools/pack_session.py` makes it and describes the file. 62 and 63 are the panel of the Editor's tutor, and stay as they are. 51 to 55 are where the clipboard keeps the looks of letters, which only a written page has. (The Editor copies no more than 16 KB at once, and remembers 16 KB for "undo".)
 
 ## Calling it
 

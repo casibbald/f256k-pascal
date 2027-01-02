@@ -1,4 +1,4 @@
-"""Arrays that can grow, in the large heap (src/run/heap.s), against Python: of numbers, of records with texts in them, of arrays.   python tests/test_arrays.py [ROUNDS]"""
+"""Arrays that can grow, in the large heap (src/run/65c02/heap.s), against Python: of numbers, of records with texts in them, of arrays.   python tests/test_arrays.py [ROUNDS]"""
 import os,random,sys
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from rt import Run

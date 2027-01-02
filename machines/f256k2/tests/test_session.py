@@ -1,5 +1,6 @@
-"""Pascal as Forge's Editor calls it (build/pascal.k2, src/k2/session.s): compile, run, and what it says when something is wrong.   python tests/test_session.py"""
-import ctypes,re,sys
+"""Pascal as Forge's Editor calls it (build/pascal.k2, program/session.s): compile, run, and what it says when something is wrong.   python machines/f256k2/tests/test_session.py"""
+import ctypes,os,re,sys
+sys.path.insert(1,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..')+'/tests')
 from test_sim import Sim,lib
 import pas
 R=pas.R
@@ -11,7 +12,7 @@ def load(m,language):
         if l in(0,language): a=part*65536+where; m.far[a:a+n]=list(d[i:i+n])
         i+=n
 def folder_file(m):
-    a=AT['STRBUF']; n=bytes(m.mem[a+1:a+1+m.mem[a]]).decode(); lib_='/Applications/Programming/Pascal/Units/'; return R+'/units/'+n[len(lib_):] if n.startswith(lib_) else FOLDER[0]+'/'+n
+    a=AT['STRBUF']; n=bytes(m.mem[a+1:a+1+m.mem[a]]).decode(); lib_='/Applications/Programming/Pascal/Units/'; return pas.machine.unit(n[len(lib_):]) if n.startswith(lib_) else FOLDER[0]+'/'+n
 FOLDER=[pas.FILES]
 def ask(source,keys='',language=1,save=None):
     """what it wrote, and what the Editor is told: what kind of thing, which line, the sentence"""

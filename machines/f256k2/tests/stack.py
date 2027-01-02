@@ -1,4 +1,4 @@
-"""How deep does the K2's own compiler get on the 65C02's stack, just before it says that things stand in one another too deeply?   python tests/stack.py"""
+"""How deep does the K2's own compiler get on the 65C02's stack, just before it says that things stand in one another too deeply?   python machines/f256k2/tests/stack.py"""
 from test_k2 import K2,R
 import re
 def main():

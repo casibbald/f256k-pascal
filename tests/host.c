@@ -9,9 +9,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../src/compiler/pas.h"
+#include "pas.h"
 #include "sim65.h"
 #include "run.h"
+#ifndef MACHINE
+#define MACHINE "f256k2"
+#endif
 
 static const char* source;
 static const char* program_source;      /* while the lines come from an included file */
@@ -70,7 +73,7 @@ u8 src_include(const char* name) {
 	more = 1;
 	return 1;
 }
-static const char* library = "units";    /* where units are that are not beside the program */
+static const char* library = "units";    /* where units are that are not beside the program: folders, with : between them */
 u8 src_unit(const char* name, struct src_place* p) {
 	char path[600];
 	FILE* f;
@@ -78,9 +81,11 @@ u8 src_unit(const char* name, struct src_place* p) {
 	size_t n;
 	snprintf(path, sizeof(path), "%s/%.*s", files, (unsigned char) name[0], name + 1);
 	f = fopen(path, "rb");
-	if (!f) {
-		snprintf(path, sizeof(path), "%s/%.*s", library, (unsigned char) name[0], name + 1);
+	for (s = (char*) library; !f && *s; ) {
+		n = strcspn(s, ":");
+		snprintf(path, sizeof(path), "%.*s/%.*s", (int) n, s, (unsigned char) name[0], name + 1);
 		f = fopen(path, "rb");
+		s += n + (s[n] == ':');
 	}
 	if (!f) { return 0; }
 	s = calloc(1, 65537);
@@ -535,8 +540,9 @@ int main(int argc, char** argv) {
 		if (s) { files = strndup(argv[1 + size], (size_t) (s - argv[1 + size])); }
 	}
 	{
-		char* s = malloc(strlen(path) + 20);
-		sprintf(s, "%.*s../units", i, path);
+		size_t n = 2 * strlen(path) + 80;
+		char* s = malloc(n);
+		snprintf(s, n, "%.*s../machines/" MACHINE "/units:%.*s../units", i, path, i, path);
 		library = s;
 	}
 	if (!pascal_load(path)) { fprintf(stderr, "no %s\n", path); return 2; }

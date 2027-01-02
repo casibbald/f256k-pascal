@@ -1,11 +1,12 @@
 """The pieces of the run-time for programs that have none ({$BARE}):   python tools/make_bare.py OUT.bin OUT.h
 
-Cuts the routines that the list in src/compiler/alone.c names out of src/run/core.s and text.s;  those in src/run/bare.s go before.  A piece is a routine, with all
+Cuts the routines that the list in src/compiler/alone.c names out of src/run/65c02/core.s and text.s;  those in src/run/65c02/bare.s go before.  A piece is a routine, with all
 that a branch leads to from there.  Then it is assembled three times, at other places, and what differs is what the compiler has to fill in.
   one byte: how many names; one: how many pieces;  for each name: its piece, and where in it (2 bytes);  for each piece: where it begins here (2 bytes)
   a piece: its length (2 bytes), how many addresses, for each: where in the piece (2 bytes), what piece (255: one of SPECIAL), and where in that (2 bytes);  the code"""
 import os,re,sys
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,R+'/tools')
+import machine
 from asm65 import Asm
 SPECIAL='S_MAIN S_DATA S_TOP S_STACK S_BEHIND S_FAILED S_USER S_END'.split(); ALWAYS=['begin','nothing']
 GOES=re.compile(r'(rts|rti|bra\s|jmp\s)',re.I); IF=re.compile(r'\b(?:b(?:pl|mi|vc|vs|cc|cs|ne|eq))\s+([a-z]\w*)\s*$'); WORD=re.compile(r'(?<![\w$@.])[A-Za-z_]\w*')
@@ -28,8 +29,8 @@ def chunks(file):
 def main(out,head):
     names=[n.lower() for n in re.findall(r'RT_(\w+)',re.search(r'helpers\[\] = \{(.*?)\};',open(R+'/src/compiler/alone.c').read(),re.S)[1])]
     have={}; values=[]
-    for f in('core','text','bare'): c,v=chunks(f'{R}/src/run/{f}.s'); have.update(c); values+=v
-    whole=lambda n: have[n]; words=lambda c: {w for l in c for w in WORD.findall(re.sub(r"'.'|\"[^\"]*\"",'',l))}
+    for f in('core','text','bare'): c,v=chunks(machine.run_file(f)); have.update(c); values+=v
+    whole=lambda n: have[n]; words=lambda c: sorted({w for l in c for w in WORD.findall(re.sub(r"'.'|\"[^\"]*\"",'',l))})
     todo=ALWAYS+names; todo=list(dict.fromkeys(todo)); pieces=[]; at=lambda n: next((i for i,p in enumerate(pieces) if any(c is have[n] for c in p)),None)
     while todo:
         n=todo.pop(0)

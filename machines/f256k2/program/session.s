@@ -12,7 +12,7 @@ line:   .word 0                         ; $A708  where, both from 1
 column: .byte 0                         ; $A70A
 says:   .word 0                         ; $A70B  what is wrong, in words, a 0 behind them; a block's place at $A000
 row:    .byte 0                         ; $A70D  the row of the program's window (0 to 26) where it wrote last
-lists:  .word 0,0,0                     ; $A70E  the sentences: for mistakes, for what goes wrong, and with files; tools/pack_session.py
+lists:  .word 0,0,0                     ; $A70E  the sentences: for mistakes, for what goes wrong, and with files; machines/f256k2/tools/pack_session.py
 folder: .res 66                         ; $A714  the caller's: where files are whose names have no / at the beginning. Its length, itself, a / at its end
 tiles:  .byte 0                         ; $A756  not 0: after s_run, the program had something in blocks 16 to 31, where the caller's letters are;
                                         ;        after s_compile, there is code in them or in block 15

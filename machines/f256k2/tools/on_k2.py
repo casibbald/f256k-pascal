@@ -1,10 +1,10 @@
 """A program on a real K2, over the cable, and what is then to be seen in its memory:
 
-   python tools/on_k2.py [--port PORT] run FILE.pgz [SECONDS]           sends it, starts it, waits
-   python tools/on_k2.py [--port PORT] read ADDRESS LENGTH [OUT]        both in hexadecimal; the program is stopped for that moment, and goes on
-   python tools/on_k2.py [--port PORT] find TEXT                        where in all 16 MB
-   python tools/on_k2.py [--port PORT] revision                         of the debug port.  The program goes on
-   python tools/on_k2.py [--port PORT] press KEY...                     as on the K2's own optical keyboard, and the program goes on.  Letters, or ENTER STOP TAB HOME
+   python machines/f256k2/tools/on_k2.py [--port PORT] run FILE.pgz [SECONDS]           sends it, starts it, waits
+   python machines/f256k2/tools/on_k2.py [--port PORT] read ADDRESS LENGTH [OUT]        both in hexadecimal; the program is stopped for that moment, and goes on
+   python machines/f256k2/tools/on_k2.py [--port PORT] find TEXT                        where in all 16 MB
+   python machines/f256k2/tools/on_k2.py [--port PORT] revision                         of the debug port.  The program goes on
+   python machines/f256k2/tools/on_k2.py [--port PORT] press KEY...                     as on the K2's own optical keyboard, and the program goes on.  Letters, or ENTER STOP TAB HOME
                                                                         BACK SPACE UP DOWN LEFT RIGHT F1 to F8, CTRL+x, SHIFT+x, ALT+x;  @1.5 waits so many seconds.  Needs revision 5
 
 A look can leave the program standing afterwards: so look once, when it should be done.  What print writes lies from 70000 on, if tools/make_os.py was told -d TOLD.

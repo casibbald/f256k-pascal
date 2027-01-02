@@ -1,4 +1,4 @@
-/* large.c: ansistring, a text of any length.  What does the work when the program runs is src/run/heap.s.
+/* large.c: ansistring, a text of any length.  What does the work when the program runs is src/run/65c02/heap.s.
  *
  * A variable has two bytes: the number of a piece of the large heap, 0 for an empty text.  Several may have the same piece; it is copied when one of them changes
  * it.  E.tmp is 1 when E is a text in AX that no variable has: whoever uses it lets it go.

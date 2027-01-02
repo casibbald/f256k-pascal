@@ -2,7 +2,7 @@ unit Classes;
 { class.c: classes, their properties, and what is done with objects;  try and raise.  A variable of a class is a
   pointer whose lo is 2.  What it points to is a record of its own: base is that of the ancestor, lo how many virtual
     methods there are, hi the type of the pointer.  The pointer's hi is where the class's table lies
-      (src/run/objects.s). }
+      (src/run/65c02/objects.s). }
 {$B-,R-}
 interface
 uses Kinds, Outside, Scan, Names, Gen, Expr, Values, Headings, Calls, Asm65;

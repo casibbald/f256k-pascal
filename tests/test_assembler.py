@@ -1,13 +1,13 @@
 """The assembler in Pascal (self/assembler.pas) beside tools/asm65.py, and self/places.pas beside tools/c2pas.py.   python tests/test_assembler.py"""
 import glob,os,shutil,sys,tempfile
 import pas
-R=pas.R; FILES='core k2 files text objects real far farfiles consts gfx long heap'.split()
+R=pas.R; FILES=pas.machine.RUN
 def run(name):
     o,r=pas.run(open(f'{R}/self/{name}.pas').read(),'',100_000_000_000); return o,(r.error or r.run_error and (r.run_error,r.run_line)),r.cycles
 def main():
     bad=0; d=tempfile.mkdtemp(); old=pas.FILES; pas.L.pascal_files(d.encode()); read=lambda p: open(p,'rb').read().replace(b'\r',b'')
     try:
-        for f in FILES: shutil.copy(f'{R}/src/run/{f}.s',d)
+        for f in FILES: shutil.copy(pas.machine.run_file(f),d)
         open(d+'/run.lst','w').write(''.join(f+'.s\n' for f in FILES)); o,e,c=run('assembler')
         ok=not e and open(d+'/run.bin','rb').read()==open(R+'/build/run.bin','rb').read() and read(d+'/run.h')==read(R+'/build/run.h'); bad+=not ok
         if not ok: print('the assembler:',o[-300:],e)

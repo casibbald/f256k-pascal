@@ -1,7 +1,7 @@
-"""Pascal for Forge's editor, in one file:   python tools/pack_session.py RUN.bin RUN.h COMPILER.pgz WORDS.bin SESSION.s MESSAGES.txt MESSAGES_BG.txt OUT
+"""Pascal for Forge's editor, in one file:   python machines/f256k2/tools/pack_session.py RUN.bin RUN.h COMPILER.pgz WORDS.bin SESSION.s MESSAGES.txt MESSAGES_BG.txt OUT
 
 The file: "K2P4", then pieces: the language that needs it (0: all, 1: English, 2: Bulgarian), which part of the memory (blocks of 64 KB: 5 is block 40 to 47), where in it,
-how long it is, itself; 255 at the end.  Numbers are two bytes, the low one first.  src/k2/session.s says what is where."""
+how long it is, itself; 255 at the end.  Numbers are two bytes, the low one first.  program/session.s says what is where."""
 import os,re,subprocess,sys,tempfile
 from pack import WORDS,compiler_at,pieces
 run,head,compiler,words,session,english,bulgarian,out=sys.argv[1:]
@@ -10,7 +10,7 @@ low,*others=pieces(run,head)
 used=set(re.findall(r'[A-Z_0-9]{2,}',open(session).read()))
 with tempfile.TemporaryDirectory() as d:
     with open(d+'/names.s','w') as f: f.write(''.join('%s = $%s\n'%(k,v[2:]) for k,v in names if k in used))
-    subprocess.run([sys.executable,os.path.join(os.path.dirname(os.path.abspath(__file__)),'asm65.py'),'-o',d+'/s.bin','-H',d+'/s.h',d+'/names.s',session],check=True,stdout=subprocess.DEVNULL)
+    subprocess.run([sys.executable,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..','tools','asm65.py'),'-o',d+'/s.bin','-H',d+'/s.h',d+'/names.s',session],check=True,stdout=subprocess.DEVNULL)
     code=bytearray(open(d+'/s.bin','rb').read())
 BLOCK=8192; SESSION=44*BLOCK; START=0xA700-0xA000
 def font(t): return bytes(ord(c)-0x410+192 if 0x410<=ord(c)<=0x44F else ord(c) if 32<=ord(c)<127 else sys.exit('the font has no '+c) for c in t)

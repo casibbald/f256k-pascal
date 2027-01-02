@@ -6,7 +6,7 @@ R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0]=[R+'
 import test_files
 def asked(core,frames,events='',start='/old.pgz',more=()):
     """what lies from $7000 on at the end.  events: keys for the emulator, after the program was started"""
-    subprocess.run([sys.executable,R+'/tests/keys.py',R+'/build/k2.keys','RUN='+start],check=True); open(R+'/build/k2.keys','a').write(events)
+    subprocess.run([sys.executable,R+'/machines/f256k2/tests/keys.py',R+'/build/k2.keys','RUN='+start],check=True); open(R+'/build/k2.keys','a').write(events)
     o=subprocess.run([os.environ['K2EMU'],core,'--flash',os.environ['K2FLASH'],'--font',os.environ['K2FONT'],'--sd',R+'/build/older.img','--keys',R+'/build/k2.keys','--frames',str(frames),'--ram-frames','28672:4096',*more],capture_output=True).stdout
     return o[-4096:]
 def told(m):
@@ -17,7 +17,7 @@ def told(m):
 def card(writes=False):
     t=R+'/pascalos/steps/asks_now.pas'
     try:
-        open(t,'w').write('{$DEFINE WRITES}'*writes+open(R+'/pascalos/steps/asks.pas').read()); subprocess.run([sys.executable,R+'/tools/pack_self.py',R+'/build/asks.pgz',t],check=True,stdout=subprocess.DEVNULL)
+        open(t,'w').write('{$DEFINE WRITES}'*writes+open(R+'/pascalos/steps/asks.pas').read()); subprocess.run([sys.executable,R+'/machines/f256k2/tools/pack_self.py',R+'/build/asks.pgz',t],check=True,stdout=subprocess.DEVNULL)
     finally: os.remove(t)
     r=random.Random(4); files={'/a.txt':b'The quick brown fox jumps over the lazy dog, and nobody knows why. '*6,'/empty.txt':b'','/one':None,'/one/two':None,'/one/two/Deep Name.txt':b'x'*700,'/one/long.bin':r.randbytes(6000),'/one/Another long name of a file.pgz':r.randbytes(513)}
     files['/old.pgz']=open(R+'/build/asks.pgz','rb').read()

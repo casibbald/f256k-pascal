@@ -272,8 +272,8 @@ static u16 far_at;                      /* and where in it */
 u8 far_more;                            /* 39: a very large program that is never started from the Editor may have the blocks from 40 on too.  (The K2's compiler lies there) */
 static u8 far_further(void) {
 	if (!far_more) { return 0; }
-	do { far_more++; } while (far_more == 46 || far_more == 51 || far_more == 54 || far_more == 55 || far_more == 58);      /* those are the run-time's */
-	return far_more < 64 ? far_more : 0;
+	do { far_more++; } while (M_FAR_TAKEN(far_more));
+	return far_more < M_FAR_LAST ? far_more : 0;
 }
 #endif
 static u8 far_next(void) {
@@ -322,7 +322,7 @@ static void stub_or_not(struct sym* self) {
 static u16 tp_cur;                      /* the number of this procedure, of level 2 */
 #endif
 static u8 go_far(struct sym* self) {     /* 0: there is no block left, so it stays here */
-	u16 room = (u16) (0xc000 - far_at), wanted = (u16) (512 << (far_mode & 7));
+	u16 room = (u16) (M_FAR_END - far_at), wanted = (u16) (512 << (far_mode & 7));
 	u8 i;
 #ifndef PARTS
 	if (tight) {
@@ -334,14 +334,14 @@ static u8 go_far(struct sym* self) {     /* 0: there is no block left, so it sta
 		i = far_next();
 		if (!i) { return 0; }
 		far_block = i;
-		far_at = 0xa000;
+		far_at = M_FAR_AT;
 	}
 	if (!(self->flag & F_JUMP)) { stub(self); }
 	code_put((u16) (self->val + 3), far_block);
 	near_here = here;
 	here = far_at;
 #ifndef PARTS
-	far_fresh = far_at == 0xa000;
+	far_fresh = far_at == M_FAR_AT;
 	tight_over = 0;
 #endif
 	far_now = far_block;
@@ -349,7 +349,7 @@ static u8 go_far(struct sym* self) {     /* 0: there is no block left, so it sta
 }
 static void go_near(void) {
 #ifndef PARTS
-	if (tight) { far_was(tp_cur, tight_over ? 0x2000 : (u16) (here - far_at)); }
+	if (tight) { far_was(tp_cur, tight_over ? M_FAR_END - M_FAR_AT : (u16) (here - far_at)); }
 #endif
 	far_at = here;
 	here = near_here;
@@ -924,7 +924,7 @@ static void block(struct sym* self) {
 
 u8 compile(u16 first, u16 stop) {
 	here = first;
-	data_top = far_mode ? 0xa000 : 0xc000;
+	data_top = far_mode ? M_TOP_FAR : M_TOP;
 	far_now = 0;
 	far_low = FAR_TOP;
 	far_pic = 0;

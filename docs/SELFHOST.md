@@ -73,7 +73,7 @@ And it showed where code was wasted. `if a then exit` is now one jump, a compari
 
 Three more programs are needed, and all three can be compiled on the K2:
 
-1. [assembler.pas](../self/assembler.pas) makes the run-time from `src/run/*.s`: `run.bin`, and `run.h`, which says where everything is. It gives the same bytes as `tools/asm65.py`. That takes 3.6 thousand million cycles, 5 minutes with Core2x.
+1. [assembler.pas](../self/assembler.pas) makes the run-time from `src/run/65c02/*.s` and `machines/f256k2/run/*.s`: `run.bin`, and `run.h`, which says where everything is. It gives the same bytes as `tools/asm65.py`. That takes 3.6 thousand million cycles, 5 minutes with Core2x.
 2. [places.pas](../self/places.pas) puts the new places into the compiler's units.
 3. `pascalc` compiles `pascal.pas`. What comes out runs on the old run-time and makes programs for the new one. Compiled by that once more, the compiler stands on the new run-time itself.
 

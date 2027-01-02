@@ -1,12 +1,13 @@
-"""PascalOS on a whole K2 in an emulator, each step as far as it goes, on both cores:   python tests/test_os.py      (needs what tests/k2.sh needs)"""
+"""PascalOS on a whole K2 in an emulator, each step as far as it goes, on both cores:   python tests/test_os.py      (needs what machines/f256k2/tests/k2.sh needs)"""
 import os,re,subprocess,sys
+sys.path.insert(1,os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","tools")); import machine
 from test_card import screen
 def numbers(name,at):
     """the lines of the screen: [(name, [numbers])], and the first 78 letters of each"""
     s=[l for l in screen(at,[f'RUN=/p/{name}.pgz']) if l.strip()]; return [(l.split('  ')[0].strip(),[int(x) for x in re.findall(r'\d{5}',l)]) for l in s],s
 def typed(name,mode):
-    """a file started without the card and the old kernel, with the keys of tests/typing.keys;  MAME's K2 has the grid of the mechanical keyboard"""
-    o=subprocess.run([os.environ['K2EMU'],f'build/os/{name}.pgz',*mode.split(),'--font',os.environ['K2FONT'],'--keys','tests/typing.keys','--frames','760','--png','build/shots/typing.png','--text'],capture_output=True,text=True,cwd=os.path.dirname(os.path.abspath(__file__))+'/..').stdout
+    """a file started without the card and the old kernel, with the keys of machines/f256k2/tests/typing.keys;  MAME's K2 has the grid of the mechanical keyboard"""
+    o=subprocess.run([os.environ['K2EMU'],f'build/os/{name}.pgz',*mode.split(),'--font',os.environ['K2FONT'],'--keys','machines/f256k2/tests/typing.keys','--frames','760','--png','build/shots/typing.png','--text'],capture_output=True,text=True,cwd=os.path.dirname(os.path.abspath(__file__))+'/..').stdout
     return [l.strip() for l in o.split('\n')[1:] if l.strip()]
 def main():
     if 'K2EMU' not in os.environ: print('No emulator (K2EMU): not tried.'); return 0

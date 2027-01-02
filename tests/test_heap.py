@@ -1,7 +1,8 @@
-"""The large heap and its texts (src/run/heap.s), against Python: on a K2 with 2 MB, and on one with 512 KB.   python tests/test_heap.py [ROUNDS]"""
+"""The large heap and its texts (src/run/65c02/heap.s), against Python: on a K2 with 2 MB, and on one with 512 KB.   python tests/test_heap.py [ROUNDS]"""
 import os,random,re,sys
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from rt import Run,R
+import machine
 VARS=0x3FF7; N=24                              # the variables lie across the border of two blocks
 def main(rounds,large):
     r=Run(); m=r.m; m.mem[0xD6A7]=0x91 if large else 0x11; rnd=random.Random(5+large); bad=0; now=0; most={}; at=r.at
@@ -74,7 +75,7 @@ def main(rounds,large):
     print(f'the large heap, {"1.5 MB" if large else "64 KB"}: {rounds} rounds, {bad} wrong; at most cycles: '+', '.join(f'{k[2:]} {c}' for k,c in most.items())); return bad>0
 def names():
     """heap.s may use nothing that lies in another block: that is not there while it runs"""
-    lab=lambda f:set(re.findall(r'^([A-Za-z_]\w*):',open(f'{R}/src/run/{f}.s').read(),re.M)); code='\n'.join(l.split(';')[0] for l in open(R+'/src/run/heap.s').read().split('\n'))
+    lab=lambda f:set(re.findall(r'^([A-Za-z_]\w*):',open(machine.run_file(f)).read(),re.M)); code='\n'.join(l.split(';')[0] for l in open(machine.run_file('heap')).read().split('\n'))
     wrong=set(re.findall(r'(?<![\w@])([A-Za-z_]\w+)',code))&set().union(*map(lab,'real far farfiles consts gfx long'.split()))-lab('heap')-{'stored','touched'}      # (those two it brings in sight itself)
     if wrong: print('heap.s uses',wrong)
     return bool(wrong)

@@ -24,7 +24,11 @@ const
   AT_NAMES = 2;
   BEGINS = 0;
   HIGHEST = 65529;
-  LOWEST = 8192;
+  M_CODE = 8192;
+  M_BARE_LAST = 40959;
+  M_BARE_DATA = 40960;
+  M_BARE_STACK = 45056;
+  M_BARE_BEHIND = 49152;
   NOTHING = 1;
   RT_ADDHW = $7af;
   RT_CODE = $2000;
@@ -175,11 +179,11 @@ var
   n, p: byte;
   e: word;
 begin
-  if (bare = 0) or (to_ >= LOWEST) then exit(to_);
+  if (bare = 0) or (to_ >= M_CODE) then exit(to_);
   n := rt_name(to_);
   if n = 255 then begin
     lacks;
-    exit(LOWEST);
+    exit(M_CODE);
   end;
   e := AT_NAMES + 3 * n;
   p := piece_get(e);
@@ -210,7 +214,7 @@ begin
   end;
   bare := 1;
   if which = 1 then begin
-    if (from < LOWEST) or (to_ > HIGHEST) then begin
+    if (from < M_CODE) or (to_ > HIGHEST) then begin
       err(232);
       exit;
     end;
@@ -232,12 +236,12 @@ procedure bare_begin;
 begin
   bare := 0;
   bare_may := 1;
-  bare_first := $2000;
-  bare_last := 40959;
-  bare_data := 40960;
-  bare_top := 45056;
-  bare_stack := 45056;
-  bare_behind := 49152;
+  bare_first := M_CODE;
+  bare_last := M_BARE_LAST;
+  bare_data := M_BARE_DATA;
+  bare_top := M_BARE_STACK;
+  bare_stack := M_BARE_STACK;
+  bare_behind := M_BARE_BEHIND;
   code_shift := 0;
   bare_failed := 0;
   bare_vectors := 0;
@@ -272,7 +276,7 @@ begin
     bare_base := bare_first;
     bare_limit := bare_last;
   end else begin
-    bare_base := LOWEST;
+    bare_base := M_CODE;
     bare_limit := 49151;
   end;
   code_shift := bare_base - RT_CODE;

@@ -81,6 +81,9 @@ const
   K_SET = 9;
   K_Q8 = 14;
   K_LONG = 15;
+  M_FAR_AT = 40960;
+  M_FAR_END = 49152;
+  M_TOP = 49152;
   MOST_OPEN = 1024;
   MOST_PROCS = 1792;
   MOST_JUMPS = 32768;
@@ -179,10 +182,10 @@ begin
   if here < step_at then step_at := 0;
   inc(here);
   if far_now <> 0 then begin
-    if here < 49152 then exit;
+    if here < M_FAR_END then exit;
     far_over := 1;
     if (tight <> 0) and (far_fresh = 0) then begin  { go on, to see what else there is;  next time it gets a new block }
-      here := 40960;
+      here := M_FAR_AT;
       tight_over := 1;
       exit;
     end;
@@ -883,7 +886,7 @@ begin
   end;
   v := found.v;
   from := here;
-  if ((found.k = O_GLOB) and (v < 49152) or (found.k = O_LOC)) and ((size <> 1) or (types[found.t].lo_ >= 0)) then
+  if ((found.k = O_GLOB) and (v < M_TOP) or (found.k = O_LOC)) and ((size <> 1) or (types[found.t].lo_ >= 0)) then
       begin  { (what is above that may be a chip, and change) }
     if (here = had_at) and (found.k = had.k) and (v = had.v) and ((found.k = O_GLOB) or (found.lev = had.lev)) and
         ((had.tmp = size) or (size = 2) and (had.tmp = 3)) then begin

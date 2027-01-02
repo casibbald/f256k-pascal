@@ -5,6 +5,7 @@
 #ifndef PAS_H
 #define PAS_H
 #include <stdint.h>
+#include "machine.h"                    /* of the machine that programs are for: machines/ */
 typedef uint8_t u8;
 typedef uint16_t u16;
 typedef int16_t i16;
@@ -44,8 +45,7 @@ struct sym {
 #define SLOT_INTERRUPT  255
 #define UNITS           254
 #define MOST_UNITS      32
-#define FAR_TOP         38      /* the program's text, and code behind it, go up to the block before this one, when there are units: then 38 and 39 are the store of names */
-#define FILE_SIZE       68      /* a file variable: src/run/files.s.  Its type's lo: 0 a text, else the bytes of a record; its base: of what, or 0 */
+#define FILE_SIZE       68      /* a file variable: src/run/65c02/files.s.  Its type's lo: 0 a text, else the bytes of a record; its base: of what, or 0 */
 #define F_FORWARD       1       /* its body is still to come */
 #define F_PLACED        2       /* it has an address */
 #define F_OPEN          4       /* a function whose body is being read: its name can be given a value */
@@ -122,7 +122,7 @@ extern u16 code_main;
 
 /* ---- the parts ----
  * On the K2 the compiler is larger than its place.  scan.c, names.c, gen.c and expr.c are always there; decl.c, stmt.c, std.c and func.c take
- * turns (src/k2/compiler.c).  Who calls from one of them, or from the first four, into another one of them does it by these. */
+ * turns (machines/f256k2/program/compiler.c).  Who calls from one of them, or from the first four, into another one of them does it by these. */
 #ifdef PARTS
 #define ENTRY __noinline         /* (or it would be written out in who calls it) */
 void do_compound(void);
@@ -172,7 +172,7 @@ struct src_place {                      /* the beginning of a line of the source
 
 /* ---- code in blocks of its own ----
  * When a program with units does not fit, it is compiled again, and then the procedures of its units lie in blocks that are seen at $A000 only while they
- * run.  In their place stays a stub of six bytes that leads there: farcall in src/run/core.s. */
+ * run.  In their place stays a stub of six bytes that leads there: farcall in src/run/65c02/core.s. */
 extern u8 far_mode;                     /* 0: all in one piece;  1 to 4: a block is left when less than 1, 2, 4, 8 KB of it are free;  + 8: not where pictures are;
                                          * + 16: all of them, else only when 16 KB or less are left of the ordinary memory */
 extern u8 far_now;                      /* the block that code goes to now, 0: none */

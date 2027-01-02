@@ -21,7 +21,7 @@ Addresses are those of I/O page 0. "Model" means: we read how the device is spok
 | Clock with the date | `$D690-$D69F` | the chip's data sheet (bq4802) | none | 2 |
 | Card: single bytes | `$DD00` the outer one, `$DD20` the inner one | open, see below | the loop for 512 bytes, about 50 lines | 3 |
 | Card: FAT32 | | borrowed: [devices/fat32.s](devices/fat32.s) | our own: none, or searches if they are slow | 3, 5 |
-| Text, pictures, sprites | `$D000-$DAFF` | our run-time has it: `src/run/gfx.s`, `k2.s` | what is there | 1, 6 |
+| Text, pictures, sprites | `$D000-$DAFF` | our run-time has it: `machines/f256k2/run/gfx.s`, `k2.s` | what is there | 1, 6 |
 | Copying and filling (DMA) | `$DF00` | our run-time | none | 6 |
 | Sound: PSG, SID, OPL3 | `$D600`, `$D400` and `$D500`, `$D580` | our run-time and k2lib | none | 6 |
 | Serial line | | | | after version 1 |

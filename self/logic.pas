@@ -1,7 +1,7 @@
 unit Logic;
 { logic.c: pieces of expressions for which there is no room in the part that is always there: whether something is of
   the kind that is wanted, which operation belongs to two operands, and "and" and "or" of what is true or false.  On
-    the K2 they lie in what src/run/gfx.s leaves free behind it. }
+    the K2 they lie in what machines/f256k2/run/gfx.s leaves free behind it. }
 {$B-,R-}
 interface
 uses Kinds, Scan, Names, Gen, Little, Large, Expr, Terms;

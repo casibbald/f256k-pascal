@@ -51,11 +51,11 @@ void b1(u8 a) {
 	if (here < step_at) { step_at = 0; }
 	here++;
 	if (far_now) {
-		if (here < 0xc000) { return; }
+		if (here < M_FAR_END) { return; }
 		far_over = 1;
 #ifndef PARTS
 		if (tight && !far_fresh) {      /* go on, to see what else there is;  next time it gets a new block */
-			here = 0xa000;
+			here = M_FAR_AT;
 			tight_over = 1;
 			return;
 		}
@@ -550,7 +550,7 @@ void load(void) {
 	if (k == K_ARRAY || k == K_RECORD) { address(); return; }
 	v = E.v;
 	from = here;
-	if (((E.k == O_GLOB && v < 0xc000) || E.k == O_LOC) && (size != 1 || types[E.t].lo >= 0)) {    /* (what is above that may be a chip, and change) */
+	if (((E.k == O_GLOB && v < M_TOP) || E.k == O_LOC) && (size != 1 || types[E.t].lo >= 0)) {    /* (what is above that may be a chip, and change) */
 		if (here == had_at && E.k == had.k && v == had.v && (E.k == O_GLOB || E.lev == had.lev) && (had.tmp == size || (size == 2 && had.tmp == 3))) {
 			if (size == 1 && x_at != here) { x_zero(); }
 			if (had.tmp == 3) {

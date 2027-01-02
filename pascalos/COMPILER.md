@@ -10,7 +10,7 @@
 | `absolute` | a variable at a fixed place: registers |
 | `peek`, `poke`, `pokew` | the same without a name |
 | Units, and their code in blocks | for programs with the run-time below them |
-| An assembler for whole files, `self/assembler.pas` | 65C02 only. Makes our run-time from `src/run/*.s`, on the K2 as well |
+| An assembler for whole files, `self/assembler.pas` | 65C02 only. Makes our run-time from `src/run/65c02/*.s` and `machines/f256k2/run/*.s`, on the K2 as well |
 
 So a kernel's assembly can stand within Pascal, and the compiler does not need to learn more of it for steps 0 to 2.
 
@@ -42,9 +42,9 @@ These words stand before everything else. Without the last three it is code from
 | B8 | The compiler in C and the one in Pascal on the K2 make the same, byte for byte. The one inside the editor does not do it (mistake 234): what it makes, it also runs, and that is not possible here |
 | B9 | `assert(condition)`, in every program: if it does not hold, that is run-time error 227, at that line |
 
-**Where the helpers come from.** The proposal was a unit `System`. It became something smaller: [tools/make_bare.py](../tools/make_bare.py) cuts the routines out of the run-time's own source, each for itself, and the compiler puts those that are called in front of the program ([alone.c](../src/compiler/alone.c)). So each of them exists once, and what the tests have proved of it stays true. Six have another form here, in [src/run/bare.s](../src/run/bare.s).
+**Where the helpers come from.** The proposal was a unit `System`. It became something smaller: [tools/make_bare.py](../tools/make_bare.py) cuts the routines out of the run-time's own source, each for itself, and the compiler puts those that are called in front of the program ([alone.c](../src/compiler/alone.c)). So each of them exists once, and what the tests have proved of it stays true. Six have another form here, in [src/run/65c02/bare.s](../src/run/65c02/bare.s).
 
-`python tools/pack_self.py OUT.pgz PROGRAM.pas` makes the file on a computer, `pascalc` on the K2.
+`python machines/f256k2/tools/pack_self.py OUT.pgz PROGRAM.pas` makes the file on a computer, `pascalc` on the K2.
 
 **What to know when writing a kernel with it:**
 
@@ -54,7 +54,7 @@ These words stand before everything else. Without the last three it is code from
 
 ### 2. Code in blocks, without the run-time
 
-`farcall` in `src/run/core.s` switches a block in and back. The kernel needs the same, with a table of its own, and it must be safe when an interrupt comes in between. It moves into the kernel as `asm`, and the compiler gets the name of the procedure that does it: `{$FARCALL name}`. Needed from step 3, when the card's code comes.
+`farcall` in `src/run/65c02/core.s` switches a block in and back. The kernel needs the same, with a table of its own, and it must be safe when an interrupt comes in between. It moves into the kernel as `asm`, and the compiler gets the name of the procedure that does it: `{$FARCALL name}`. Needed from step 3, when the card's code comes.
 
 ### 3. Assembly of others
 

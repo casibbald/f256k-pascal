@@ -1,7 +1,7 @@
 """Does each part of the compiler that takes turns use only itself and what is always there?   python tools/check_parts.py COMPILER.map COMPILER.asm
 
 The parts lie at the same place, so a call from one straight into another would go astray, and the K2 would not say so.  Only the VISITs in
-src/k2/compiler.c, which are always there, may name what lies in a part: do_x leads to x, and x to x_."""
+machines/f256k2/program/compiler.c, which are always there, may name what lies in a part: do_x leads to x, and x to x_."""
 import re,sys
 def main(map_,asm):
     where={}; size={}; same={'more':'func'}      # (in one block)

@@ -1,4 +1,4 @@
-/* What the shell and the compiler tell each other: k_par in src/run/k2.s, which always stays in its place. */
+/* What the shell and the compiler tell each other: k_par in machines/f256k2/run/k2.s, which always stays in its place. */
 #ifndef SHARE_H
 #define SHARE_H
 #include "run.h"
@@ -20,15 +20,15 @@
 #define P_STOPIN        27              /* to the compiler, with P_STOP: in which block */
 #define P_IN            22              /* not 0: the mistake is in this line of an included file; its name is in STRBUF then */
 
-/* blocks of 8 KB: places that Forge's editor does not need while it has a program; see docs/EDITOR.md.  Also in src/run/k2.s. */
+/* blocks of 8 KB: places that Forge's editor does not need while it has a program; see docs/EDITOR.md.  Also in machines/f256k2/run/k2.s. */
 #define RUN_BLOCK       11              /* to 15: $2000 to $BFFF of a program that runs */
 #define SOURCE_BLOCK    32              /* the program's text, up to 64 KB, a 0 at the end */
 #define COMPILER_BLOCK  40              /* to 42: what is always there, at $2000 */
 #define DECL_BLOCK      43              /* its parts that take turns at $8000, in the order of their numbers in compiler.c */
 #define STMT_BLOCK      52
 #define STD_BLOCK       53
-#define FUNC_BLOCK      54              /* only its lower half: the upper one is src/run/gfx.s.  55: src/run/far.s */
-#define CALL_BLOCK      51              /* (the Editor has the last quarter of what was copied there: it copies no more than 24 KB while Pascal is in memory;  behind it src/run/long.s) */
+#define FUNC_BLOCK      54              /* only its lower half: the upper one is machines/f256k2/run/gfx.s.  55: src/run/65c02/far.s */
+#define CALL_BLOCK      51              /* (the Editor has the last quarter of what was copied there: it copies no more than 24 KB while Pascal is in memory;  behind it src/run/65c02/long.s) */
 #define WIDE_BLOCK      61              /* (the Editor used to remember more for "undo") */
 #define OBJ_BLOCK       60              /* (and more for "undo") */
 #define LAST_BLOCK      59              /* behind the words that the compiler knows */

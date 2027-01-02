@@ -162,7 +162,7 @@ static void by_word(void) {
 		break;
 	}
 }
-static const u8 always[] = { 4, 'F', '2', '5', '6', 6, 'F', '2', '5', '6', 'K', '2', 0 };
+static const u8 always[] = { M_DEFINED, 0 };
 ENTRY void defines_begin_(void) {
 	u8 i;
 	for (i = 0; i != sizeof(always); i++) { defined_[i] = (char) always[i]; }

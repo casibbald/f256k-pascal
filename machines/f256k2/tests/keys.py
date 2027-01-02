@@ -1,4 +1,4 @@
-"""What is typed, as the emulator wants it:   python tests/keys.py OUT WORD...      letters; or @N: go on at picture N; UP DOWN ENTER STOP; LOAD: starts the program from BASIC;  TOLD: as Forge would, with one to run"""
+"""What is typed, as the emulator wants it:   python machines/f256k2/tests/keys.py OUT WORD...      letters; or @N: go on at picture N; UP DOWN ENTER STOP; LOAD: starts the program from BASIC;  TOLD: as Forge would, with one to run"""
 import sys
 SHIFTED={'*':'8','?':'Slash'}
 NAMES={' ':'Space','/':'Slash','-':'Minus','.':'Period',',':'Comma'}

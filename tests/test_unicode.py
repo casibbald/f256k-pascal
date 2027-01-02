@@ -1,4 +1,4 @@
-"""unicodestring in the large heap (src/run/heap.s), against Python.   python tests/test_unicode.py [ROUNDS]"""
+"""unicodestring in the large heap (src/run/65c02/heap.s), against Python.   python tests/test_unicode.py [ROUNDS]"""
 import os,random,sys
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from rt import Run

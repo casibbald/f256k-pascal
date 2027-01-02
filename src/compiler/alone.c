@@ -18,7 +18,7 @@ u16 bare_failed;                        /* procedure failed, 0: there is none */
 u16 bare_vector[3];                     /* what goes to $FFFA, $FFFC and $FFFE */
 u8 bare_vectors;
 static u8 bare_changed, bare_lacks;
-#define LOWEST          0x2000          /* (below it every address is one of the run-time: that is how rt() knows them) */
+#define LOWEST          M_CODE          /* (below it every address is one of the run-time: that is how rt() knows them) */
 #define HIGHEST         0xfff9
 /* tools/make_bare.py reads this list: */
 static const u16 helpers[] = {
@@ -92,12 +92,12 @@ void bare_word(u8 which, u16 from, u16 to) {    /* {$BARE}, {$CODE from,to} and 
 void bare_begin(void) {                 /* before the first word is read */
 	bare = 0;
 	bare_may = 1;
-	bare_first = 0x2000;
-	bare_last = 0x9fff;
-	bare_data = 0xa000;
-	bare_top = 0xb000;
-	bare_stack = 0xb000;
-	bare_behind = 0xc000;
+	bare_first = M_CODE;
+	bare_last = M_BARE_LAST;
+	bare_data = M_BARE_DATA;
+	bare_top = M_BARE_STACK;
+	bare_stack = M_BARE_STACK;
+	bare_behind = M_BARE_BEHIND;
 	code_shift = 0;
 	bare_failed = 0;
 	bare_vectors = 0;

@@ -1,4 +1,4 @@
-"""The run-time's whole numbers of four bytes and those with a fixed point (src/run/long.s), against Python.   python tests/test_long.py [ROUNDS]"""
+"""The run-time's whole numbers of four bytes and those with a fixed point (src/run/65c02/long.s), against Python.   python tests/test_long.py [ROUNDS]"""
 import os,random,struct,sys
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from rt import Run

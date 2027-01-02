@@ -41,7 +41,7 @@ def start(path,keys,card,most=60_000_000_000):
 def main(names):
     bad=0; card=tempfile.mkdtemp(); tool=R+'/build/pascalc.pgz'; n=0
     try:
-        os.makedirs(card+'/Applications/Programming/Pascal'); shutil.copytree(R+'/units',card+'/Applications/Programming/Pascal/Units'); shutil.copytree(R+'/programs',card+'/games'); shutil.copy(R+'/programs/scanner.pas',card)
+        os.makedirs(card+'/Applications/Programming/Pascal'); [shutil.copytree(d,card+'/Applications/Programming/Pascal/Units',dirs_exist_ok=True) for d in reversed(pas.machine.UNITS)]; shutil.copytree(R+'/programs',card+'/games'); shutil.copy(R+'/programs/scanner.pas',card)
         for f in names or ['hello','scanner','use_units','growing','unicode','classes']:
             p=f'{R}/programs/{f}'
             if not os.path.exists(p+'.out'): continue
@@ -58,9 +58,9 @@ def main(names):
                 if names: print(f,how,os.path.getsize(made),'bytes',f'{c/1e6:.0f} million cycles')
                 if left: print('left on the card:',left)
                 if not ok: print(f,how,'wrote',repr(got[-200:]),'\n  wanted',repr(want[-200:]))
-        shutil.copy(R+'/pascalos/steps/step0.pas',card+'/games'); s=open(card+'/games/step0.pas').read(); open(card+'/games/high.pas','w').write(s.replace('$2000,$3FFF','$E000,$FF00'))      # without the run-time: the same file as tools/pack_self.py makes
+        shutil.copy(R+'/pascalos/steps/step0.pas',card+'/games'); s=open(card+'/games/step0.pas').read(); open(card+'/games/high.pas','w').write(s.replace('$2000,$3FFF','$E000,$FF00'))      # without the run-time: the same file as machines/f256k2/tools/pack_self.py makes
         for f,e in(('step0','pgz'),('high','bin')):
-            n+=1; out,_=start(tool,f'/games/{f}\rn\r\r',card); subprocess.run([sys.executable,R+'/tools/pack_self.py',card+'/want.'+e,f'{card}/games/{f}.pas'],check=True,stdout=subprocess.DEVNULL); made=f'{card}/games/{f}.{e}'
+            n+=1; out,_=start(tool,f'/games/{f}\rn\r\r',card); subprocess.run([sys.executable,R+'/machines/f256k2/tools/pack_self.py',card+'/want.'+e,f'{card}/games/{f}.pas'],check=True,stdout=subprocess.DEVNULL); made=f'{card}/games/{f}.{e}'
             ok=os.path.exists(made) and open(made,'rb').read()==open(card+'/want.'+e,'rb').read(); bad+=not ok
             if not ok: print(f,'without the run-time:',out[-300:])
         open(card+'/games/wrong.pas','w').write('program Wrong;\nbegin\n  writeln(hallo)\nend.\n'); out,_=start(tool,'/games/nothing\r/games/wrong\rn\r\r',card); n+=1

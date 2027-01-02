@@ -1,4 +1,4 @@
-"""Works out the constants of the run-time's reals, src/run/consts.s:   python tools/make_consts.py   (needs mpmath; the result is in the repository)
+"""Works out the constants of the run-time's reals, src/run/65c02/consts.s:   python tools/make_consts.py   (needs mpmath; the result is in the repository)
 
 The powers of ten are those that Turbo Pascal 3 uses.  A few of its large ones are one off in the last bit; found from what it writes."""
 import os,mpmath as mp
@@ -37,4 +37,4 @@ L=mp.log(2)/2*mp.mpf('1.001'); table('exp',cheb(mp.exp,-L,L,9))
 z=((mp.sqrt(2)-1)/(mp.sqrt(2)+1)*mp.mpf('1.01'))**2; table('ln',cheb(lambda w:2*mp.atanh(mp.sqrt(w))/mp.sqrt(w) if w else mp.mpf(2),mp.mpf(0),z,6))
 q=(mp.pi/4*mp.mpf('1.001'))**2; table('sin',cheb(lambda w:mp.sin(mp.sqrt(w))/mp.sqrt(w),mp.mpf(0),q,6)); table('cos',cheb(lambda w:mp.cos(mp.sqrt(w)),mp.mpf(0),q,6))
 t=mp.mpf('0.2685')**2; table('atn',cheb(lambda w:mp.atan(mp.sqrt(w))/mp.sqrt(w),mp.mpf(0),t,7))
-p=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src','run','consts.s'); open(p,'w').write('\n'.join(out[:1]+names+out[1:])+'\nfar_end:\n'); print(idx,'constants')
+p=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src','run','65c02','consts.s'); open(p,'w').write('\n'.join(out[:1]+names+out[1:])+'\nfar_end:\n'); print(idx,'constants')

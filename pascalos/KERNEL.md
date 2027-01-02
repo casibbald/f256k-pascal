@@ -51,7 +51,7 @@ The open question was whether each program should have a table of its own. It sh
 
 The first block of a program, with its stack, lies in the first 512 KB, as the kernel looks into it. So there are two lists of free blocks, one below 512 KB and one above; taking and giving back is a few instructions, without a search. The processor copies, whole blocks for `fork` as well: with Core2x by the 65816's block move, which reaches all memory, from the door's block, for while it works only that one is seen at its place; with the first core through the two windows, for there long addresses stay within 64 KB.
 
-**A program can have 56 KB.** Where others see the registers, `$C000-$DFFF`, it then has memory of its own, for `$0001` says so while it runs. It cannot look at the registers any more, which is what the kernel is for. Our routines that multiply and divide switch for a moment: `src/run/bare.s`.
+**A program can have 56 KB.** Where others see the registers, `$C000-$DFFF`, it then has memory of its own, for `$0001` says so while it runs. It cannot look at the registers any more, which is what the kernel is for. Our routines that multiply and divide switch for a moment: `src/run/65c02/bare.s`.
 
 **Code is shared.** After `fork` both programs have the same blocks of code; only what may change is copied. A shell of 56 KB needs 24 for a copy of itself. So nobody may change his own code, and that is also where Pascal's constants with a type lie.
 
@@ -200,7 +200,7 @@ So the clock ends a turn. That answers question Q8 of [REQUIREMENTS.md](REQUIREM
 3. The times. Of `fork` they are known, see above.
 4. The mechanical keyboard: where each key lies is from MAME and k2lib. (The optical one works there, tried by typing.)
 
-Seen there on 1 January 2027, with the first core: step 0, step 1 for seven minutes without a wrong sum, the optical keyboard, all of `births`, all of `talk`, and step 3. [tools/on_k2.py](../tools/on_k2.py) starts a program over the USB cable, and reads what `print` wrote.
+Seen there on 1 January 2027, with the first core: step 0, step 1 for seven minutes without a wrong sum, the optical keyboard, all of `births`, all of `talk`, and step 3. [machines/f256k2/tools/on_k2.py](../machines/f256k2/tools/on_k2.py) starts a program over the USB cable, and reads what `print` wrote.
 
 ## How it starts
 
