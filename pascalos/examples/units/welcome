@@ -1,0 +1,2 @@
+# Once at each start.  What it says goes to /tmp/welcome.log
+run echo The K2 was started

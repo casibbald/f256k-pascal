@@ -9,7 +9,7 @@ unit Keys;
   the same as in k2lib and in MAME's F256K }
 {$R-}
 interface
-uses Shared, Memory, Programs;
+uses Shared, Memory, Programs, Letters;
 var keys_n: byte;                       { letters that wait }
 procedure keys_begin;
 procedure keys_picture;
@@ -23,46 +23,6 @@ const
   machine = $D6A7;  optical_in = $DDC0;  optical_state = $DDC1;
   ps2_in = $D642;  ps2_state = $D644;
   most_keys = 32;
-  k_alt = 53;  k_foenix = 61;  k_left_shift = 15;  k_right_shift = 52;  k_caps = 43;  k_control = 58;  k_stop = 63;  k_down = 64;  k_right = 65;
-  { line by line.  Arrows are 2, 6, 16 and 14, as with the kernel before;  F1 to F8 from 129 on }
-  plain: array[0..65] of char = (
-    #8, #13, #2, #135, #129, #131, #133, #16,
-    '3', 'w', 'a', '4', 'z', 's', 'e', #0,
-    '5', 'r', 'd', '6', 'c', 'f', 't', 'x',
-    '7', 'y', 'g', '8', 'b', 'h', 'u', 'v',
-    '9', 'i', 'j', '0', 'm', 'k', 'o', 'n',
-    '-', 'p', 'l', #0, '.', ';', '[', ',',
-    '=', ']', '''', #1, #0, #0, #9, '/',
-    '1', #8, #0, '2', ' ', #0, 'q', #3,
-    #14, #6);
-  shifted: array[0..65] of char = (
-    #127, #13, #2, #136, #130, #132, #134, #16,
-    '#', 'W', 'A', '$', 'Z', 'S', 'E', #0,
-    '%', 'R', 'D', '^', 'C', 'F', 'T', 'X',
-    '&', 'Y', 'G', '*', 'B', 'H', 'U', 'V',
-    '(', 'I', 'J', ')', 'M', 'K', 'O', 'N',
-    '_', 'P', 'L', #0, '>', ':', '{', '<',
-    '+', '}', '"', #5, #0, #0, #9, '?',
-    '!', #8, #0, '@', ' ', #0, 'Q', #27,
-    #14, #6);
-  { the numbers of a PS/2 keyboard, and which key of ours that is.  255: none }
-  ps2: array[0..127] of byte = (
-    255, 255, 3, 6, 5, 4, 255, 255,
-    255, 255, 255, 255, 255, 54, 255, 255,
-    255, 53, 15, 255, 58, 62, 56, 255,
-    255, 255, 12, 13, 10, 9, 59, 255,
-    255, 20, 23, 18, 14, 11, 8, 255,
-    255, 60, 31, 21, 22, 17, 16, 255,
-    255, 39, 28, 29, 26, 25, 19, 255,
-    255, 255, 36, 34, 30, 24, 27, 255,
-    255, 47, 37, 33, 38, 35, 32, 255,
-    255, 44, 55, 42, 45, 41, 40, 255,
-    255, 255, 50, 255, 46, 48, 255, 255,
-    43, 52, 1, 49, 255, 255, 255, 255,
-    255, 255, 255, 255, 255, 255, 57, 255,
-    255, 255, 255, 2, 51, 255, 255, 255,
-    255, 0, 64, 255, 65, 7, 63, 255,
-    255, 255, 255, 255, 255, 255, 255, 255);
 var
   queue: array[0..31] of byte;
   first: byte;
@@ -71,6 +31,8 @@ var
   shift, control_, caps, alt: boolean;
   held, since, stop_for: byte;          { the key that repeats, 255: none;  for so many pictures;  and RUN/STOP }
   letting_go: boolean;                  { PS/2: the next number is of a key that is let go }
+  { variables of the procedures below.  Of their own they would cost much more code }
+  c, i_, raw, flags, at, other, bit_, line, one, ninths, n, head, number_: byte;
 
 procedure put(c: byte);
 begin
@@ -86,26 +48,21 @@ begin
   dec(keys_n)
 end;
 procedure letter(key: byte);
-var c: byte;
 begin
   if shift then c := ord(shifted[key]) else c := ord(plain[key]);
   if caps and not shift and (c >= 97) and (c <= 122) then c := c - 32;
   if control_ and (c >= 64) and (c < 128) then c := c and 31;
+  if alt then for i_ := 0 to 3 do if plain[key] = others[i_ * 2] then c := ord(others[i_ * 2 + 1]);
   if c <> 0 then put(c)
 end;
 { For a program of the kernel before this one: every key, also when it is let go, with that kernel's numbers.  steps/asks.pas asked it for them }
 procedure for_older(key: byte; down: boolean);
-const
-  which: array[0..16] of byte = (0, 57, 1, 2, 7, 51, 54, 63, k_down, k_right, k_left_shift, k_right_shift, k_control, k_alt, k_foenix, k_caps, 255);
-  raws: array[0..15] of byte = ($92, $92, $94, $B8, $B6, $B3, $93, $95, $B7, $B9, 0, 1, 2, 4, 6, 8);
-  letters: array[0..15] of byte = (8, 8, 13, 2, 16, 1, 9, 27, 14, 6, 0, 0, 0, 0, 0, 0);
-var i, raw, c, flags, at: byte;
 begin
   if keys_wait > 15 then exit;
-  i := 0;
-  while (which[i] <> key) and (i < 16) do i := i + 1;
+  i_ := 0;
+  while (which[i_] <> key) and (i_ < 16) do i_ := i_ + 1;
   flags := 0;
-  if i < 16 then begin raw := raws[i]; c := letters[i]; if i > 9 then flags := 128 end
+  if i_ < 16 then begin raw := raws[i_]; c := befores[i_]; if i_ > 9 then flags := 128 end
   else begin
     raw := ord(plain[key]);
     if shift then c := ord(shifted[key]) else c := raw;
@@ -139,6 +96,7 @@ begin
   end;
   if (key = k_left_shift) or (key = k_right_shift) then shift := down
   else if key = k_control then control_ := down
+  else if (key = k_alt) or (key = k_foenix) then alt := down
   else if key = k_caps then begin if down then caps := not caps end
   else if (key = k_stop) and not (shift and down) then begin
     if down then begin post(front, s_int); stop_for := 1 end else stop_for := 0
@@ -167,19 +125,17 @@ begin
   built_in := (peek(columns) = 255) and (peek(ninth) > 127)     { with no line on nothing can be pressed.  Else there is no such keyboard }
 end;
 procedure line_is(line, now: byte);     { a 1 for each key that is pressed }
-var other, i: byte;
 begin
   other := now xor before[line];
   if other = 0 then exit;
   before[line] := now;
-  for i := 0 to 7 do begin
-    if other and 1 <> 0 then changed(line * 8 + i, now and 1 <> 0);
+  for bit_ := 0 to 7 do begin
+    if other and 1 <> 0 then changed(line * 8 + bit_, now and 1 <> 0);
     other := other shr 1;
     now := now shr 1
   end
 end;
 procedure ninths_are(now, mask: byte);  { bit 0: down, bit 6: right;  mask: those that are meant }
-var other: byte;
 begin
   other := (now xor before[8]) and mask;
   before[8] := before[8] xor other;
@@ -187,7 +143,6 @@ begin
   if other and 64 <> 0 then changed(k_right, now and 64 <> 0)
 end;
 procedure grid;
-var line, one, ninths: byte;
 begin
   ninths := 0;
   one := 1;
@@ -201,7 +156,6 @@ begin
   ninths_are(ninths, 65)
 end;
 procedure queue_;
-var n, head, line: byte;
 begin
   n := 0;
   while (peek(optical_state) and 1 = 0) and (n < 16) do begin           { two rounds of eight lines are enough for one picture }
@@ -216,16 +170,15 @@ begin
   end
 end;
 procedure socket;
-var n, c: byte;
 begin
   n := 0;
   while (peek(ps2_state) and 1 = 0) and (n < 16) do begin
-    c := peek(ps2_in);
+    number_ := peek(ps2_in);
     inc(n);
-    if c = $83 then c := 2;             { F7: its number is beyond the table, and 2 is nobody's }
-    if c = $F0 then letting_go := true
-    else if c < 128 then begin          { ($E0 stands before some: those have numbers of their own here as well) }
-      if ps2[c] <> 255 then if letting_go or (ps2[c] <> held) then changed(ps2[c], not letting_go);
+    if number_ = $83 then number_ := 2;             { F7: its number is beyond the table, and 2 is nobody's }
+    if number_ = $F0 then letting_go := true
+    else if number_ < 128 then begin          { ($E0 stands before some: those have numbers of their own here as well) }
+      if ps2[number_] <> 255 then if letting_go or (ps2[number_] <> held) then changed(ps2[number_], not letting_go);
       letting_go := false
     end
   end

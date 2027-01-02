@@ -10,7 +10,7 @@ PLACES={k:int(v) for k,v in re.findall(r'(\w+) = (\d+);',open(R+'/pascalos/kerne
 KERNEL=PLACES['door_waits']*8192
 def made(path,defines=()):
     """(where it begins, its bytes)"""
-    L=pas.L; d=tempfile.mkdtemp(); f=os.path.dirname(os.path.abspath(path)); shutil.copytree(f,d,dirs_exist_ok=True); L.pascal_files(d.encode())
+    L=pas.L; d=tempfile.mkdtemp(); f=os.path.dirname(os.path.abspath(path)); shutil.copytree(f,d,dirs_exist_ok=True); shutil.copy(R+'/pascalos/programs/os.pas',d); L.pascal_files(d.encode())
     try: t,r=pas.run(''.join('{$DEFINE %s}'%n for n in defines)+open(path).read())
     finally: shutil.rmtree(d)
     if r.error: sys.exit(f'{path}: mistake {r.error}, line {r.mistake_line}'+(f', line {r.mistake_in} of {pas.in_file()}' if r.mistake_in else ''))

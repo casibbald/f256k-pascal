@@ -26,6 +26,7 @@ def CHANGES(f,s):
         out('\t; If destination may fall into banked RAM area,','@5b:\n'); put('@5b:\n',''); out('\tlda fat32_ptr + 1\n\tcmp #$9f            ; $9Fxx can overflow into $Axxx\n\tbcc @3a','@3a:\n')
         out('; restores ram_bank prior to each write','x16_stream_copy:'); out('@banked_save:',';-----------------------------------------------------------------------------\n; fat32_get_free_space')
         put('.import fat32_size\n','.import fat32_size\n.importzp krn_ptr1\n')            # named before it is used first, or ca65 takes it for a long address
+        put('.export sync_sector_buffer\n','.export sync_sector_buffer, load_sector_buffer, cur_context, contexts, context_idx\n')     # for `take` in fat32_ours.s
     if f=='match.s': out('\t; characters that are allowed in VFAT filenames','\t; codes where ISO-8859-1 ==')         # a comma in a name is all right here
     return s
 class Translate:

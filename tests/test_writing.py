@@ -31,7 +31,7 @@ class Card:
             if k=='r':
                 if q is None: return False,None
                 if s.files[q] is None: s.open[n]=(q,'folder'); return True,None
-                s.open[n]=[q,'r',next((f[2] for f in s.open.values() if f and f[1]=='w' and f[0]==q),s.files[q]),0]; return True,None          # what was there before the one that writes began
+                s.open[n]=[q,'r',s.files[q],0]; return True,None                 # also what somebody has written who is still at it
             if s.busy(p): return False,None
             if k=='a':
                 if q is None or s.files[q] is None: return False,None
@@ -147,7 +147,9 @@ def cut(job):
         base={**files,'/bin':None,'/bin/doings':me,'/doings':'\n'.join(L).encode()+b'\n'}; test_files.image(d+'/card.img',base,34,1); said,core=run(d,pgz,k,r.randrange(40,500)); part=d+'/part'
         with open(d+'/out.img','rb') as f: f.seek(2048*512); open(part,'wb').write(f.read())
         f=subprocess.run(['fsck.fat','-n',part],capture_output=True,text=True).stdout
-        if 'share' in f or 'Bad' in f: bad.append(f)
+        n=sum(1 for l in said if re.search(r' (yes|no \d+)$',l)); now=L[n] if n<len(L) else ''      # in the middle of a new name both are there, and mean the same file
+        two=re.findall(r'^(/.*?)  and\n(/.*)\n  share',f,re.M); named={x.rsplit('/',1)[-1].upper() for x in now[2:].split('|')} if now[:1]=='n' else set()
+        if f.count('share')!=len(two) or 'Bad' in f or any({x.rsplit('/',1)[1].upper() for x in t}!=named for t in two): bad.append(f)
         for p,b in base.items():
             if b is not None and ('still' in p or p in('/doings','/bin/doings')):
                 with open(d+'/x','wb') as o: subprocess.run(['mcopy','-n','-o','-i',part,'::'+p,d+'/x'],capture_output=True,env=dict(os.environ,MTOOLS_SKIP_CHECK='1'),timeout=20)

@@ -239,3 +239,187 @@ openix: ply
         lda P1
         pha
         jmp err90                       ; (a piece of its own, without the other ways to an index)
+
+; ---- what multiplies and divides, as in core.s.  But a program may have memory of its own where the registers are: {$DATA $C000,...}.  Then they are seen only while
+; they are needed ----
+PAGE    = $68
+mul:
+        ldy $01                         ; the registers may be hidden, behind a program's own memory
+        sty PAGE
+        stz $01
+        sta MULA                        ; AX * R
+        stx MULA+1
+        lda R
+        sta MULB
+        lda R+1
+        sta MULB+1
+        lda PROD
+        ldx PROD+1
+        ldy PAGE
+        sty $01
+        rts
+
+divide: sta L                           ; AX / R, without signs
+        stx L+1
+        lda R
+        ora R+1
+        beq @zero
+        lda L+1
+        sta W+1                         ; the rest has the sign of the left one
+        eor R+1
+        sta W
+        bit L+1
+        bpl @a
+        sec
+        lda #0
+        sbc L
+        sta L
+        lda #0
+        sbc L+1
+        sta L+1
+@a:     bit R+1
+        bpl @b
+        sec
+        lda #0
+        sbc R
+        sta R
+        lda #0
+        sbc R+1
+        sta R+1
+@b:
+        ldy $01                         ; the registers may be hidden, behind a program's own memory
+        sty PAGE
+        stz $01
+        lda R
+        sta DIVD
+        lda R+1
+        sta DIVD+1
+        lda L
+        sta DIVN
+        lda L+1
+        sta DIVN+1
+        rts
+@zero:  lda #$02
+        jmp rterror
+udiv:   jsr udivide                     ; the same for numbers from 0 to 65535
+        lda QUOT
+        ldx QUOT+1
+        ldy PAGE
+        sty $01
+        rts
+umod:   jsr udivide
+        lda REST
+        ldx REST+1
+        ldy PAGE
+        sty $01
+        rts
+udivide: tay
+        lda R
+        ora R+1
+        beq @zero
+        lda $01
+        sta PAGE
+        stz $01
+        sty DIVN
+        stx DIVN+1
+        lda R
+        sta DIVD
+        lda R+1
+        sta DIVD+1
+        rts
+@zero:  lda #$02
+        jmp rterror
+div:    jsr divide
+        lda QUOT
+        ldx QUOT+1
+        ldy PAGE
+        sty $01
+        bit W
+        bmi negate
+        rts
+mod:    jsr divide
+        lda REST
+        ldx REST+1
+        ldy PAGE
+        sty $01
+        bit W+1
+        bmi negate
+        rts
+index:  ply
+        sty P1
+        ply
+        sty P1+1
+        jsr times
+        lda PROD
+        ldx PROD+1
+        ldy PAGE
+        sty $01
+        jmp (P1)
+
+; the same and .word base         AX: base + how far in
+indexb: ply
+        sty P1
+        ply
+        sty P1+1
+        jsr times
+        ldy #1
+        clc
+        lda (P1)
+        adc PROD
+        sta W
+        lda (P1),y
+        adc PROD+1
+        tax
+        ldy PAGE
+        sty $01
+        clc
+        lda P1
+        adc #2
+        sta P1
+        bcc @k
+        inc P1+1
+@k:     lda W
+        jmp (P1)
+
+times:  ldy #1
+        sec
+        sbc (P1),y
+        sta W
+        iny
+        txa
+        sbc (P1),y
+        tax
+        iny
+        lda W
+        cmp (P1),y
+        iny
+        txa
+        sbc (P1),y
+        bcs @bad
+        lda $01
+        sta PAGE
+        stz $01
+        lda W
+        sta MULA
+        stx MULA+1
+        iny
+        lda (P1),y
+        sta MULB
+        iny
+        lda (P1),y
+        sta MULB+1
+        lda P1
+        clc
+        adc #7
+        sta P1
+        bcc @j
+        inc P1+1
+@j:     rts
+@bad:   pla
+        pla
+noix:   lda P1+1
+        pha
+        lda P1
+        pha
+        jmp err90
+

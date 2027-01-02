@@ -1,5 +1,5 @@
 {$BARE}
-{$CODE $E000,$F7FF}             { every table of memory shows this block at the same place }
+{$CODE $E000,$E9FF}             { every table of memory shows this block at the same place }
 {$DATA $0200,$02FF} {$STACK $0400,$0FFF}
 {$R-}
 program Door;
@@ -11,7 +11,7 @@ program Door;
     the clock broke in:   all of that, for it did not expect anything
 
   When the kernel works it has its own memory and stack.  Interrupts may come then, but they only leave a note: nobody else gets his turn before it is done. }
-uses Shared;
+uses Shared, Letters;
 var
   door: array[0..2] of byte absolute $FE00;
   doors_before: array[0..243] of byte absolute $FF00;    { those of the kernel before this one: 61 with four bytes each }
@@ -79,6 +79,111 @@ begin
     lda move_count
     db $3A                              { dec a }
     jmp @mvn
+
+@letters:
+    lda #1
+    sta $D000
+    stz $D001
+    stz $D010
+    lda #$E8                            { color 15, for letters: nearly white }
+    sta $D83C
+    sta $D83D
+    sta $D83E
+    lda #$30                            { and 0, behind them: a dark blue }
+    sta $D840
+    lda #$18
+    sta $D841
+    lda #$10
+    sta $D842
+    lda #3
+    sta $0001
+    stz $80
+    lda #$C0
+    sta $81
+    ldy #0
+    ldx #19
+    lda #$F0
+@color:
+    sta ($80),y
+    iny
+    bne @color
+    inc $81
+    dex
+    bne @color
+    stz $0001
+    rts
+@copy:
+    ldx #0
+@byte:
+    lda $8000,x
+    sta $A000,x
+    lda $8100,x
+    sta $A100,x
+    lda $8200,x
+    sta $A200,x
+    lda $8300,x
+    sta $A300,x
+    lda $8400,x
+    sta $A400,x
+    lda $8500,x
+    sta $A500,x
+    lda $8600,x
+    sta $A600,x
+    lda $8700,x
+    sta $A700,x
+    lda $8800,x
+    sta $A800,x
+    lda $8900,x
+    sta $A900,x
+    lda $8A00,x
+    sta $AA00,x
+    lda $8B00,x
+    sta $AB00,x
+    lda $8C00,x
+    sta $AC00,x
+    lda $8D00,x
+    sta $AD00,x
+    lda $8E00,x
+    sta $AE00,x
+    lda $8F00,x
+    sta $AF00,x
+    lda $9000,x
+    sta $B000,x
+    lda $9100,x
+    sta $B100,x
+    lda $9200,x
+    sta $B200,x
+    lda $9300,x
+    sta $B300,x
+    lda $9400,x
+    sta $B400,x
+    lda $9500,x
+    sta $B500,x
+    lda $9600,x
+    sta $B600,x
+    lda $9700,x
+    sta $B700,x
+    lda $9800,x
+    sta $B800,x
+    lda $9900,x
+    sta $B900,x
+    lda $9A00,x
+    sta $BA00,x
+    lda $9B00,x
+    sta $BB00,x
+    lda $9C00,x
+    sta $BC00,x
+    lda $9D00,x
+    sta $BD00,x
+    lda $9E00,x
+    sta $BE00,x
+    lda $9F00,x
+    sta $BF00,x
+    inx
+    beq @done_copy
+    jmp @byte
+@done_copy:
+    rts
 
 @none: rti
 @work: jmp (work_at)
@@ -495,6 +600,14 @@ begin
     sta next_at
     lda #>@next
     sta next_at + 1
+    lda #<@letters
+    sta letters_at
+    lda #>@letters
+    sta letters_at + 1
+    lda #<@copy
+    sta copy_at
+    lda #>@copy
+    sta copy_at + 1
     lda #<@move
     sta move_at
     lda #>@move
@@ -516,6 +629,7 @@ begin
   poke($000F, 7);
   fillchar(state, $200, 0);
   doors;
+  letters_there;
   older_n := 255;
   says := 'PascalOS';
   asm

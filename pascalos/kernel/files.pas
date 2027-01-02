@@ -18,12 +18,14 @@ procedure do_stat;                      { args: name, where to }
 procedure do_chdir;
 procedure do_getcwd;
 procedure do_change(what: byte);        { unlink, rename, mkdir, rmdir.  args: name, and the new one }
+procedure do_mode;                      { args: 1: the keys come in whole lines, 2: a cursor is seen, 255: as it is;  0 or the first and last row for text;  a number: 128 in the answer: it leads
+                                          to the keys or the screen }
 procedure do_select;                    { args: a bit for each number that one wants to read from, and so many pictures at most, $FFFF: for ever }
 
 implementation
 const
   room = 4096;                          { of a pipe, as in BSD }
-  k_pipe = 1; k_key = 2; k_screen = 3; k_file = 4; k_folder = 5;        { of the last two, pipe is the library's number }
+  k_null = 0; k_pipe = 1; k_key = 2; k_screen = 3; k_file = 4; k_folder = 5;        { of the last two, pipe is the library's number }
 type
   many = array[0..31] of byte;
 var
@@ -34,37 +36,40 @@ var
   readers: array[0..15] of byte;        { and read from it }
   first, filled: array[0..15] of word;
   size_low, size_high: array[0..31] of word;            { of a file }
+  mode: byte;
+  typed: array[0..127] of byte;         { a line, until it is complete and then until it was read: }
+  typed_n, typed_at: byte;
+  complete: boolean;
 
+var open_i: byte;
 function open_one(what, which, w: byte): byte;          { 255: too many }
-var i: byte;
 begin
-  for i := 0 to 31 do if used[i] = 0 then begin
-    used[i] := 1;
-    kind[i] := what;
-    pipe[i] := which;
-    writes[i] := w;
-    exit(i)
+  for open_i := 0 to 31 do if used[open_i] = 0 then begin
+    used[open_i] := 1;
+    kind[open_i] := what;
+    pipe[open_i] := which;
+    writes[open_i] := w;
+    exit(open_i)
   end;
   open_one := 255
 end;
+var let, f_i, f_k, f_n: byte;            { of their own they would cost much more code }
 procedure let_go(i: byte);              { one number less leads to it }
-var p: byte;
 begin
   dec(used[i]);
   if used[i] <> 0 then exit;
   if kind[i] >= k_file then shut(pipe[i]);
   if kind[i] <> k_pipe then exit;
-  p := pipe[i];
-  if writes[i] <> 0 then dec(ends[p]) else dec(readers[p]);
-  if ends[p] + readers[p] = 0 then begin give_back(pipe_block[p]); pipe_block[p] := 0 end
-  else wake(p)                          { who waits for the other end learns that there is none }
+  let := pipe[i];
+  if writes[i] <> 0 then dec(ends[let]) else dec(readers[let]);
+  if ends[let] + readers[let] = 0 then begin give_back(pipe_block[let]); pipe_block[let] := 0 end
+  else wake(let)                          { who waits for the other end learns that there is none }
 end;
 function number(i: byte): byte;         { the first one of the current program that is not used gets it, 255: none }
-var n: byte;
 begin
-  for n := 0 to 15 do if numbers[current * 16 + n] = 0 then begin
-    numbers[current * 16 + n] := i + 1;
-    exit(n)
+  for f_n := 0 to 15 do if numbers[current * 16 + f_n] = 0 then begin
+    numbers[current * 16 + f_n] := i + 1;
+    exit(f_n)
   end;
   number := 255
 end;
@@ -82,43 +87,41 @@ begin
   inc(used[numbers[init * 16 + 1] - 1])
 end;
 procedure files_from(n, from: byte);
-var i, k: byte;
 begin
-  for i := 0 to 15 do begin
-    k := numbers[from * 16 + i];
-    numbers[n * 16 + i] := k;
-    if k <> 0 then inc(used[k - 1])
+  for f_i := 0 to 15 do begin
+    f_k := numbers[from * 16 + f_i];
+    numbers[n * 16 + f_i] := f_k;
+    if f_k <> 0 then inc(used[f_k - 1])
   end
 end;
 procedure close_all(n: byte);
-var i: byte;
 begin
-  for i := n * 16 to n * 16 + 15 do if numbers[i] <> 0 then begin
-    let_go(numbers[i] - 1);
-    numbers[i] := 0
+  for f_i := n * 16 to n * 16 + 15 do if numbers[f_i] <> 0 then begin
+    let_go(numbers[f_i] - 1);
+    numbers[f_i] := 0
   end
 end;
+var clos_i: byte;
 procedure do_close(number: byte);
-var i: byte;
 begin
-  i := meant(number);
-  if i = 255 then begin reply := nothing; exit end;
+  clos_i := meant(number);
+  if clos_i = 255 then begin reply := nothing; exit end;
   numbers[current * 16 + number] := 0;
-  let_go(i)
+  let_go(clos_i)
 end;
+var do__i, do__n: byte;
 procedure do_dup(number, as_: byte);
-var i, n: byte;
 begin
   reply := nothing;
-  i := meant(number);
-  if i = 255 then exit;
+  do__i := meant(number);
+  if do__i = 255 then exit;
   if as_ = 255 then begin
-    for n := 15 downto 0 do if numbers[current * 16 + n] = 0 then as_ := n
+    for do__n := 15 downto 0 do if numbers[current * 16 + do__n] = 0 then as_ := do__n
   end else if as_ = number then begin reply := number; exit end;
   if as_ > 15 then exit;
   if numbers[current * 16 + as_] <> 0 then do_close(as_);
-  numbers[current * 16 + as_] := i + 1;
-  inc(used[i]);
+  numbers[current * 16 + as_] := do__i + 1;
+  inc(used[do__i]);
   reply := as_
 end;
 var                                     { of those calls that do not call each other.  (Variables of their own would cost much more code) }
@@ -159,7 +162,26 @@ begin
   i := meant(args[0]);
   if (i = 255) or (i < 32) and (writes[i] <> 0) then begin reply := nothing; exit end;
   n := args[2];
+  if kind[i] = k_null then exit;
   if kind[i] = k_key then begin         { as many as there are }
+    if mode and 2 <> 0 then cursor(5);
+    if mode and 1 <> 0 then begin       { a line, which can be corrected until RETURN }
+      while (keys_n <> 0) and not complete do begin
+        p := next_key;
+        if p = 13 then p := 10;
+        complete := (p = 10) or (p = 4);                { CONTROL D: that is all }
+        if (p = 8) or (p = 127) then begin
+          if typed_n <> 0 then begin dec(typed_n); put_letter(8); put_letter(32); put_letter(8) end
+        end else if (p = 10) or (p > 31) and (typed_n < 127) then begin typed[typed_n] := p; inc(typed_n); put_letter(p) end
+      end;
+      if not complete then begin wait_here(for_key); exit end;
+      n := least(n, typed_n - typed_at);
+      to_program(current, args[1], word(@typed) + typed_at, n);
+      reply := n;
+      typed_at := typed_at + n;
+      if typed_at = typed_n then begin complete := false; typed_n := 0; typed_at := 0 end;
+      exit
+    end;
     if keys_n = 0 then begin wait_here(for_key); exit end;
     n := least(least(n, 16), keys_n);
     for k := 1 to n do letters[k - 1] := next_key;
@@ -204,6 +226,7 @@ begin
   if i = 255 then begin reply := nothing; exit end;
   n := args[2];
   reply := n;
+  if kind[i] = k_null then exit;
   if kind[i] = k_screen then begin
     while n <> 0 do begin
       k := least(n, 32);
@@ -243,8 +266,16 @@ begin
   wake(p)
 end;
 procedure do_open;
+const dev: array[0..4] of char = ('/', 'd', 'e', 'v', '/');
 begin
   if not path_from(args[0]) then exit;
+  p := 0;
+  while (p < 5) and (path[p] = dev[p]) do inc(p);
+  if p = 5 then begin                   { null, or tty: the keys and the screen }
+    if path[5] = 't' then p := k_key + ord(args[1] <> 0) else p := k_null;
+    reply := number(open_one(p, 0, ord(args[1] <> 0)));
+    exit
+  end;
   folder := false;
   if args[1] <> 0 then f := made(args[1] = 2)           { 1: a new one;  2: to be written on }
   else begin
@@ -319,6 +350,19 @@ begin
     c_mkdir: ok := folder_made;
     c_rmdir: ok := folder_gone
   end
+end;
+procedure do_mode;
+begin
+  i := meant(args[2]);
+  reply := mode;
+  if i < 32 then if kind[i] in [k_key, k_screen] then reply := mode or 128;
+  if lo(args[0]) = 255 then exit;
+  mode := lo(args[0]);
+  typed_n := 0;
+  typed_at := 0;
+  complete := false;
+  if args[1] <> 0 then area(lo(args[1]), hi(args[1]));
+  cursor(0)
 end;
 procedure do_select;
 begin

@@ -1,0 +1,5 @@
+# The desktop.  The command forge starts it, and when it has ended the shell comes back
+run /System/Forge/forge.pgz
+keys
+alone
+off

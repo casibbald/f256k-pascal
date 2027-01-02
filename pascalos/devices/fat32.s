@@ -81,7 +81,7 @@ fs_free_cluster = 35
 fs_cwd_cluster = 39
 FS_SIZE = 64
         jmp start
-        jmp fat32_alloc_context
+        jmp take
         jmp fat32_free_context
         jmp fat32_set_context
         jmp fat32_open
@@ -239,6 +239,71 @@ room:
         sta fat32_errno
 @done:
         rts
+; A file's size gets into its folder when it is closed.  A program that writes its log for days would have an empty one for everybody else, and after the power went
+; off.  So whoever opens something, or looks for it, first has the sizes of all files entered that somebody is writing.  A: which partition, as fat32_alloc_context has it
+take:
+        pha
+        ldx #7
+@next:
+        phx
+        txa
+        cmp context_idx
+        bne @other
+        lda cur_context
+        bra @look
+@other:
+        asl
+        asl
+        asl
+        asl
+        asl
+        tay
+        lda contexts, y
+@look:
+        and #4
+        beq @known
+        pla
+        pha
+        jsr fat32_set_context
+        bcc @known
+        jsr enter
+@known:
+        plx
+        dex
+        bpl @next
+        pla
+        jmp fat32_alloc_context
+; The library can do it only by closing the file.  So we keep what it knows about it, and give it back
+enter:
+        jsr sync_sector_buffer
+        bcc @done
+        lda fat32_bufptr
+        pha
+        lda fat32_bufptr + 1
+        pha
+        ldx #30
+@keep:
+        lda cur_context, x
+        sta kept, x
+        dex
+        bpl @keep
+        jsr fat32_close
+        ldx #30
+@back:
+        lda kept, x
+        sta cur_context, x
+        dex
+        bpl @back
+        lda cur_context
+        and #$F9
+        sta cur_context
+        pla
+        sta fat32_bufptr + 1
+        pla
+        sta fat32_bufptr
+        jmp load_sector_buffer
+@done:
+        rts
 ; And when there is none for a new folder, the folder is there already, but it lies nowhere.  So we try first with a file of that name that has one byte
 make:
         lda fat32_ptr
@@ -274,7 +339,7 @@ make:
         rts
 @folder:
         jsr fat32_mkdir
-        bra room
+        jmp room
 @no:
         pla
         pla
@@ -5540,6 +5605,8 @@ skip_mask:
         .byte 0
 fat32_dirent:
         .res 271
+kept:
+        .res 31
 _fat32_bss_start:
 fat32_time_year:
         .byte 0

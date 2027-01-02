@@ -25,7 +25,7 @@ procedure new_pid(n: byte);
 procedure schedule;
 procedure wait_here(what: byte);        { until somebody calls wake: then this call is made again }
 procedure wake(what: byte);
-procedure start(n, which: byte; argument: word);        { the program in fresh begins with this image;  255: its code is there already }
+procedure start(n, which: byte);        { the program in fresh begins with this image;  255: its code is there already }
 procedure no_signals(n: byte);          { nothing of its own for any of them }
 procedure signals_from(n, from: byte);  { as that one has it }
 procedure post(n, signal: byte);        { send it one }
@@ -36,18 +36,18 @@ implementation
 var
   last_pid: word;
   actions: array[0..127] of word;       { eight for each program }
+  p_i, p_k, p_n, p_w, p_b: byte;        { of the procedures below.  Of their own they would cost much more code }
+  p_at, p_what: word;
 
 function pid_of(n: byte): word; begin pid_of := pid[n] + pid2[n] shl 8 end;
 function who(number: word): byte;
-var n: byte;
 begin
-  for n := 0 to most - 1 do if (state[n] <> free) and (pid_of(n) = number) then exit(n);
+  for p_n := 0 to most - 1 do if (state[p_n] <> free) and (pid_of(p_n) = number) then exit(p_n);
   who := 255
 end;
 function place: byte;
-var n: byte;
 begin
-  for n := 2 to most - 1 do if state[n] = free then exit(n);
+  for p_n := 2 to most - 1 do if state[p_n] = free then exit(p_n);
   place := 255
 end;
 procedure new_pid(n: byte);             { as in BSD: the next number that nobody has }
@@ -80,23 +80,23 @@ begin
   was_y[current] := call_y
 end;
 procedure wake(what: byte);
-var n: byte;
 begin
-  for n := init to most - 1 do
-    if state[n] = asleep then
-      if (channel[n] = what) or (channel[n] = for_any) then state[n] := ready
+  for p_w := init to most - 1 do
+    if state[p_w] = asleep then
+      if (channel[p_w] = what) or (channel[p_w] = for_any) then state[p_w] := ready
 end;
-procedure start(n, which: byte; argument: word);
-var i: byte; at: word;
+{ What $0001 is when a program begins.  4: where the registers are, it sees memory of its own }
+function page_of(n: byte): byte;
+begin if blocks[n * 8 + 6] <> 0 then page_of := 4 else page_of := 0 end;
+procedure start(n, which: byte);
 begin
   map(n);
-  if which <> 255 then for i := 1 to image[which].codes do copy_block(image[which].first + i - 1, fresh[i]);
+  if which <> 255 then for p_i := 1 to image[which].codes do copy_block(image[which].first + p_i - 1, fresh[p_i]);
   look_at(fresh[0]);                    { as if it had called, just before its first instruction }
-  at := window + $1FC;
-  poke(at, 0);
-  poke(at + 1, $30);
-  pokew(at + 2, $1FFF);
-  pokew(window + $F0, argument);
+  p_at := window + $1FC;
+  poke(p_at, page_of(n));
+  poke(p_at + 1, $30);
+  pokew(p_at + 2, $1FFF);
   saved[n] := $FB;
   broken[n] := 0;
   handling[n] := 0;
@@ -118,72 +118,69 @@ begin
   end
 end;
 procedure no_signals(n: byte);
-var i: byte;
 begin
-  for i := n * 8 to n * 8 + 7 do actions[i] := 0;
+  for p_k := n * 8 to n * 8 + 7 do actions[p_k] := 0;
   pending[n] := 0;
   notice[n] := 0;
   handling[n] := 0
 end;
 procedure signals_from(n, from: byte);
-var i: byte;
 begin
   no_signals(n);
-  for i := 0 to 7 do actions[n * 8 + i] := actions[from * 8 + i];
+  for p_i := 0 to 7 do actions[n * 8 + p_i] := actions[from * 8 + p_i];
   handling[n] := handling[from]
 end;
+var on__b: byte;
 function on_signal(n, signal: byte; what: word): word;
-var b: byte;
 begin
-  b := bit_of(signal);
-  if (b = 255) or (b = 0) then exit(nothing);
-  on_signal := actions[n * 8 + b];
-  actions[n * 8 + b] := what
+  on__b := bit_of(signal);
+  if (on__b = 255) or (on__b = 0) then exit(nothing);
+  on_signal := actions[n * 8 + on__b];
+  actions[n * 8 + on__b] := what
 end;
 procedure post(n, signal: byte);
-var b: byte; what: word;
 begin
-  b := bit_of(signal);
-  if (n <= init) or (b = 255) then exit;                { those two are never ended }
+  p_b := bit_of(signal);
+  if (n <= init) or (p_b = 255) then exit;                { those two are never ended }
   if (state[n] = free) or (state[n] = ended) then exit;
-  what := actions[n * 8 + b];
-  if (what = 1) or (signal = s_child) and (what = 0) then exit;
-  pending[n] := pending[n] or 1 shl b;
-  if (b = 0) or (handling[n] = 0) then begin
+  p_what := actions[n * 8 + p_b];
+  if (p_what = 1) or (signal = s_child) and (p_what = 0) then exit;
+  pending[n] := pending[n] or 1 shl p_b;
+  if (p_b = 0) or (handling[n] = 0) then begin
     notice[n] := 1;
     if state[n] = asleep then state[n] := ready
   end
 end;
+var del_b: byte; del_what, del_at: word;
 function deliver(n: byte): byte;
 const numbers: array[0..7] of byte = (s_kill, s_int, s_term, s_pipe, s_alarm, s_child, 0, 0);
-var b: byte; what, at: word;
 begin
   deliver := 0;
   notice[n] := 0;
   if pending[n] = 0 then exit;
-  b := 0;
-  while pending[n] and (1 shl b) = 0 do inc(b);
-  pending[n] := pending[n] and not (1 shl b);
-  what := actions[n * 8 + b];
-  if what = 0 then exit(numbers[b]);
+  del_b := 0;
+  while pending[n] and (1 shl del_b) = 0 do inc(del_b);
+  pending[n] := pending[n] and not (1 shl del_b);
+  del_what := actions[n * 8 + del_b];
+  if del_what = 0 then exit(numbers[del_b]);
   if again[n] <> 0 then begin           { it waited: that call comes back without having done anything }
     again[n] := 0;
     nap[n] := 0;
     result_a[n] := $FF;
     result_x[n] := $FF
   end;
-  { its stack, from above: where it was, as it lies there; what it would have got; and then as if this procedure were called, and came back to @returned }
+  { its stack, from above: where it was, as it lies there; del_what it would have got; and then as if this procedure were called, and came back to @returned }
   look_at(blocks[n * 8]);
-  at := window + $100 + saved[n] - 10;
-  poke(at + 10, broken[n]);
-  poke(at + 9, result_a[n]);
-  poke(at + 8, result_x[n]);
-  poke(at + 7, result_y[n]);
-  pokew(at + 5, returned_at);
-  poke(at + 4, $30);
-  pokew(at + 2, what - 1);
-  poke(at + 1, $30);
-  poke(at, 0);
+  del_at := window + $100 + saved[n] - 10;
+  poke(del_at + 10, broken[n]);
+  poke(del_at + 9, result_a[n]);
+  poke(del_at + 8, result_x[n]);
+  poke(del_at + 7, result_y[n]);
+  pokew(del_at + 5, returned_at);
+  poke(del_at + 4, $30);
+  pokew(del_at + 2, del_what - 1);
+  poke(del_at + 1, $30);
+  poke(del_at, page_of(n));
   saved[n] := saved[n] - 11;
   broken[n] := 0;
   handling[n] := 1

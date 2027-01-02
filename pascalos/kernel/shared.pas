@@ -24,7 +24,7 @@ const
   c_exit = 3; c_fork = 4; c_wait = 5; c_exec = 6; c_blocks = 7; c_images = 8; c_getppid = 9;
   c_kill = 10; c_signal = 11; c_alarm = 12; c_front = 13;
   c_pipe = 14; c_read = 15; c_write = 16; c_close = 17; c_dup = 18; c_dup2 = 19; c_select = 20;
-  c_open = 21; c_seek = 22; c_entry = 23; c_stat = 24; c_chdir = 25; c_getcwd = 26; c_errno = 27; c_unlink = 28; c_rename = 29; c_mkdir = 30; c_rmdir = 31;
+  c_open = 21; c_seek = 22; c_entry = 23; c_stat = 24; c_chdir = 25; c_getcwd = 26; c_errno = 27; c_unlink = 28; c_rename = 29; c_mkdir = 30; c_rmdir = 31; c_mode = 32;
 
   { services }
   v_from = 1; v_to = 2; v_open = 3; v_shut = 4; v_got = 5; v_next = 6; v_go_to = 7; v_free = 8; v_block = 9; v_end = 10; v_wait = 11; v_claim = 12; v_label = 13;
@@ -85,6 +85,8 @@ var
                                           0: it is no program;  1: it has begun;  2: it is one of ours, and lies in fresh }
   older_new: byte absolute $F9C2;       { 1: it has just begun: nothing of the one before counts any more }
   second_at: word absolute $F9C6;       { kernel.pas: the new name, for v_rename }
+  copy_at: word absolute $F9C8;         { a whole block, from the window at $8000 to the one at $A000 }
+  letters_at: word absolute $F9CA;      { the screen shows letters, in our colors }
   next_at: word absolute $F9C4;         { at the start: starter.pas has begun, older.pas is next }
   start_wanted: byte absolute $F9C3;    { older.pas: when you are back in kernel.pas, start what lies at path }
   service_at: word absolute $F9B0;      { what older.pas needs from kernel.pas, }
@@ -99,6 +101,7 @@ var
   key_letter: each absolute $F9E0;
   key_flags: each absolute $F9F0;       { 128: it has no letter;  1: let go }
 
+  shared: each absolute $FA00;          { so many of its blocks, behind the first, hold only code that it does not change: after fork both have the same ones }
   { from tools/make_os.py: the programs that lie in memory ready to be started }
   images: byte absolute $FA10;
   image_end: byte absolute $FA11;       { the first block behind them }
@@ -107,6 +110,7 @@ var
     name: array[0..7] of char;
     first, codes, all, zero: byte       { its first block;  how many have code;  how many it needs when it runs }
   end absolute $FA14;
+  called: array[0..255] of char absolute $FB00;         { sixteen for each program: its name, and a 0 }
   says: array[0..7] of char absolute $FAF0;     { "PascalOS": so that a program can find out }
 
   control: byte absolute $0000;

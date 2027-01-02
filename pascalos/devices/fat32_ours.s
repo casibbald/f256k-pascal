@@ -5,11 +5,12 @@
 .import fat32_init, fat32_alloc_context, fat32_free_context, fat32_set_context, fat32_open, fat32_close, fat32_read, fat32_seek, fat32_get_offset
 .import fat32_open_dir, fat32_read_dirent, fat32_find_dirent, fat32_get_free_space, fat32_create, fat32_write, fat32_delete, fat32_rename, fat32_mkdir
 .import fat32_get_vollabel, fat32_rmdir, fat32_set_time, sync_sector_buffer
+.import load_sector_buffer, cur_context, contexts, context_idx
 .export fat32_size, fat32_dirent, fat32_errno, fat32_readonly, skip_mask
 
 .segment "API"
 	jmp start                       ; 0: the card, and the library.  C: it is there
-	jmp fat32_alloc_context         ; 3
+	jmp take                        ; 3
 	jmp fat32_free_context          ; 6
 	jmp fat32_set_context           ; 9
 	jmp fat32_open                  ; 12
@@ -58,6 +59,64 @@ room:	bcs @done
 	sta fat32_errno
 @done:	rts
 
+; A file's size gets into its folder when it is closed.  A program that writes its log for days would have an empty one for everybody else, and after the power went
+; off.  So whoever opens something, or looks for it, first has the sizes of all files entered that somebody is writing.  A: which partition, as fat32_alloc_context has it
+take:	pha
+	ldx #7
+@next:	phx
+	txa
+	cmp context_idx
+	bne @other
+	lda cur_context                 ; the flags are its first byte
+	bra @look
+@other:	asl
+	asl
+	asl
+	asl
+	asl
+	tay
+	lda contexts, y
+@look:	and #4                          ; FLAG_DIRENT: the folder does not know yet
+	beq @known
+	pla
+	pha
+	jsr fat32_set_context
+	bcc @known
+	jsr enter
+@known:	plx
+	dex
+	bpl @next
+	pla
+	jmp fat32_alloc_context
+
+; The library can do it only by closing the file.  So we keep what it knows about it, and give it back
+enter:	jsr sync_sector_buffer
+	bcc @done
+	lda fat32_bufptr
+	pha
+	lda fat32_bufptr + 1
+	pha
+	ldx #30
+@keep:	lda cur_context, x
+	sta kept, x
+	dex
+	bpl @keep
+	jsr fat32_close
+	ldx #30
+@back:	lda kept, x
+	sta cur_context, x
+	dex
+	bpl @back
+	lda cur_context
+	and #$F9                        ; neither FLAG_DIRENT nor FLAG_DIRTY
+	sta cur_context
+	pla
+	sta fat32_bufptr + 1
+	pla
+	sta fat32_bufptr
+	jmp load_sector_buffer
+@done:	rts
+
 ; And when there is none for a new folder, the folder is there already, but it lies nowhere.  So we try first with a file of that name that has one byte
 make:	lda fat32_ptr
 	pha
@@ -91,7 +150,7 @@ make:	lda fat32_ptr
 	clc
 	rts
 @folder:	jsr fat32_mkdir
-	bra room
+	jmp room
 @no:	pla
 	pla
 	clc
@@ -103,3 +162,4 @@ fat32_errno:	.byte 0
 fat32_readonly:	.byte 0
 skip_mask:	.byte 0
 fat32_dirent:	.tag dirent
+kept:	.res 31

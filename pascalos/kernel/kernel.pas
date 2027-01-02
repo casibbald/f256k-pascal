@@ -7,8 +7,8 @@ program Kernel;
   This is what door.pas calls when a program wants something, and once for each picture }
 uses Shared, Memory, Programs, Keys, Screen, Card, Files;
 
+var k: byte;                            { (variables of its own would cost much more code, here and below) }
 procedure does_end(n, how: byte);
-var k: byte;
 begin
   close_all(n);
   if his[n] <> 0 then begin
@@ -35,7 +35,8 @@ begin
   post(k, s_child);
   wake(for_child)                       { (whoever waits looks whether it was one of his) }
 end;
-var one, k_, count: byte;               { (variables of its own would cost much more code) }
+var same: boolean; which, keep: byte;
+  one, k_, count: byte;               { (variables of its own would cost much more code) }
 procedure do_fork;
 begin
   reply := nothing;
@@ -43,8 +44,15 @@ begin
   if one = 255 then exit;
   count := 0;
   for k_ := 0 to 7 do if blocks[current * 8 + k_] <> 0 then count := k_ + 1;
-  if not enough(count) then exit;
-  for k_ := 0 to count - 1 do copy_block(blocks[current * 8 + k_], fresh[k_]);
+  pure := shared[current];
+  same := enough(count);
+  shared[one] := pure;
+  pure := 0;
+  if not same then exit;
+  for k_ := 0 to count - 1 do begin
+    keep := blocks[current * 8 + k_];
+    if fresh[k_] <> 0 then copy_block(keep, fresh[k_]) else begin fresh[k_] := keep; inc(users[keep]) end
+  end;
   map(one);
   saved[one] := saved[current];
   broken[one] := 0;
@@ -61,33 +69,33 @@ begin
   state[one] := ready;
   reply := pid_of(one)
 end;
+var w: byte; any: boolean;
 procedure do_wait;                      { A and X: who has ended, Y: how }
-var n: byte; any: boolean;
 begin
   any := false;
-  for n := 2 to most - 1 do if (state[n] <> free) and (parent[n] = current) then begin
+  for w := 2 to most - 1 do if (state[w] <> free) and (parent[w] = current) then begin
     any := true;
-    if state[n] = ended then begin
-      reply := pid_of(n);
-      result_y[current] := code[n];
-      state[n] := free;
+    if state[w] = ended then begin
+      reply := pid_of(w);
+      result_y[current] := code[w];
+      state[w] := free;
       exit
     end
   end;
   if any then wait_here(for_child) else reply := nothing
 end;
+var i: byte; n8: array[0..7] of char absolute $0200;
 function named: byte;                   { the image whose name lies where X and Y say;  Y = 0: X is its number;  255: there is none }
-var i, k: byte; n: array[0..7] of char absolute $0200; same: boolean;
 begin
   if call_y = 0 then begin
     if call_x < images then named := call_x else named := 255;
     exit
   end;
-  from_program(current, call_x + call_y shl 8, word(@n), 8);
-  for k := 0 to 7 do if n[k] = #0 then for i := k to 7 do n[i] := ' ';
+  from_program(current, call_x + call_y shl 8, word(@n8), 8);
+  for k := 0 to 7 do if n8[k] = #0 then for i := k to 7 do n8[i] := ' ';
   for i := 0 to images - 1 do begin
     same := true;
-    for k := 0 to 7 do if image[i].name[k] <> n[k] then same := false;
+    for k := 0 to 7 do if image[i].name[k] <> n8[k] then same := false;
     if same then exit(i)
   end;
   named := 255
@@ -130,8 +138,7 @@ begin
   result_a[current] := 0;
   result_x[current] := 1
 end;
-var                                     { (variables of their own would cost much more code) }
-  i: byte;
+var
   answer: word absolute $F9BA;          { asks }
   n: byte absolute $F9BA;
   b: word absolute $F9BC; c: word absolute $F9BE; d: word absolute $F9C0;
@@ -165,32 +172,35 @@ begin
   part_seen
 end;
 procedure do_exec;                      { comes back only if it was not possible.  Programs in memory go before those on the card }
-var which: byte; argument: word; texts: array[0..255] of byte;
 begin
   reply := nothing;
   which := named;
   if which = 255 then begin
     if call_y = 0 then exit;
     if not path_from(call_x + call_y shl 8) then exit;
-    from_program(current, $0200, word(@texts), 128);
-    asks[0] := word(@texts);
+    from_program(current, $0200, word(@buffer), 128);
+    asks[0] := word(@buffer);
     wrong(8);
     other(starter_at, start_at);
-    if asks[0] <> 2 then exit
+    if asks[0] <> 2 then exit;
+    k_ := 0;
+    while path[k_] <> #0 do begin if path[k_] = '/' then one := k_; inc(k_) end;
+    for k_ := 0 to 14 do called[current * 16 + k_] := path[one + 1 + k_]
   end else if not enough(image[which].all) then begin wrong(12); exit end;
-  from_program(current, $F0, word(@argument), 2);
-  from_program(current, $0200, word(@texts), 256);      { what it was given, as texts }
+  { its first block stays as it is: what the program is told lies there, from $0200 on }
+  keep := blocks[current * 8];
+  blocks[current * 8] := fresh[0];
+  fresh[0] := keep;
   empty(current);
   no_signals(current);
-  start(current, which, argument);
-  to_program(current, $0200, word(@texts), 256)
+  start(current, which);
+  if which = 255 then shared[current] := lo(asks[1]) else shared[current] := 0
 end;
 procedure do_kill;                      { X and Y: to whom;  the first argument: which one, 0: is he there? }
-var n: byte;
 begin
-  n := who(args[0]);
-  if (n = 255) or (state[n] = ended) then begin reply := nothing; exit end;
-  if args[1] <> 0 then post(n, lo(args[1]))
+  w := who(args[0]);
+  if (w = 255) or (state[w] = ended) then begin reply := nothing; exit end;
+  if args[1] <> 0 then post(w, lo(args[1]))
 end;
 
 var me: byte;
@@ -220,25 +230,26 @@ begin
     c_getcwd: do_getcwd;
     c_errno: reply := errno[me];
     c_unlink, c_rename, c_mkdir, c_rmdir: do_change(call_a);
+    c_mode: do_mode;
     c_dup: do_dup(lo(args[0]), 255);
     c_dup2: do_dup(lo(args[0]), lo(args[1]));
     c_kill: do_kill;
     c_signal: reply := on_signal(me, lo(args[0]), args[1]);
     c_alarm: begin reply := alarm[me]; alarm[me] := args[0] end;
-    c_front: begin me := who(args[0]); if me <> 255 then front := me else reply := nothing; me := current end
+    c_front: begin me := who(args[0]); if (me <> 255) and ((front = current) or (front = init)) then front := me else reply := nothing; me := current end       { (nobody takes the keys away) }
     else reply := nothing
   end;
   result_a[me] := lo(reply);
   result_x[me] := hi(reply)
 end;
+var go_o_how: byte;
 procedure go_on;                        { until somebody is there who can }
-var how: byte;
 begin
   repeat
     if state[current] <> ready then schedule;
     if notice[current] <> 0 then begin
-      how := deliver(current);
-      if how <> 0 then does_end(current, 128 + how)
+      go_o_how := deliver(current);
+      if go_o_how <> 0 then does_end(current, 128 + go_o_how)
     end else begin
       if again[current] = 0 then exit;
       again[current] := 0;
@@ -249,13 +260,13 @@ begin
     end
   until false
 end;
+var pic_n: byte;
 procedure picture;                      { one has begun }
-var n: byte;
 begin
   keys_picture;
-  for n := 2 to most - 1 do begin
-    if alarm[n] <> 0 then begin dec(alarm[n]); if alarm[n] = 0 then post(n, s_alarm) end;
-    if nap[n] > 1 then begin dec(nap[n]); if (nap[n] = 1) and (state[n] = asleep) then state[n] := ready end
+  for pic_n := 2 to most - 1 do begin
+    if alarm[pic_n] <> 0 then begin dec(alarm[pic_n]); if alarm[pic_n] = 0 then post(pic_n, s_alarm) end;
+    if nap[pic_n] > 1 then begin dec(nap[pic_n]); if (nap[pic_n] = 1) and (state[pic_n] = asleep) then state[pic_n] := ready end
   end;
 {$IFNDEF AGREED}
   dec(left);
@@ -268,7 +279,7 @@ procedure first(n: byte);               { at the start there is nobody who could
 begin
   if enough(1) then begin               { its code can stay where it lies: nobody else will run it }
     fresh[1] := image[n].first;
-    start(n, 255, 0)
+    start(n, 255)
   end;
   no_signals(n);
   if n = init then new_pid(n);          { idle is 0 }
@@ -286,7 +297,7 @@ begin
   older_files := 0;
   for i := 0 to 3 do begin poke($D66C + i, 255); poke($D660 + i, 255) end;
   memory_begins;
-  clear;
+  area(18, 27);
   keys_begin;
   work_at := word(@work);
   go_on_at := word(@go_on);

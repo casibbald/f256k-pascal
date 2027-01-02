@@ -4,7 +4,7 @@
 
 | | |
 | --- | --- |
-| [kernel/door.pas](kernel/door.pas) | 1 KB at `$E000`, in the block that everybody sees: the way in and out, and who is next. Nearly all the assembly, about 230 instructions |
+| [kernel/door.pas](kernel/door.pas) | 2.4 KB at `$E000`, in the block that everybody sees: the way in and out, and who is next. Nearly all the assembly, about 230 instructions |
 | [kernel/kernel.pas](kernel/kernel.pas) | what a call does: `work`; and what each picture brings: `picture` |
 | [kernel/memory.pas](kernel/memory.pas) | blocks: given out, taken back, copied |
 | [kernel/programs.pas](kernel/programs.pas) | who there is, who waits for what, signals |
@@ -15,7 +15,7 @@
 | [kernel/keys.pas](kernel/keys.pas), [kernel/screen.pas](kernel/screen.pas) | the keyboards; letters on the screen |
 | [kernel/shared.pas](kernel/shared.pas) | what the door and the rest both know, each at a fixed place |
 
-All but the door lies in the kernel's own memory, from `$2000` on. There it has 24 KB, of which 23.5 are used: what comes next needs another place, as `older.pas` has. The library has two blocks of its own, which are seen only while it works, and so have `older.pas` and `starter.pas`, one each. These two are programs of their own for the compiler, like the door.
+All but the door lies in the kernel's own memory, from `$2000` on. There it has 24 KB, of which all but 160 bytes are used: what comes next needs another place, as `older.pas` has. To save room, many procedures have no variables of their own: those cost much more code. The library has two blocks of its own, which are seen only while it works, and so have `older.pas` and `starter.pas`, one each. These two are programs of their own for the compiler, like the door.
 
 **Where it lies:** [kernel/shared.pas](kernel/shared.pas) says it. What changes is in the blocks 6 and 7, for these two the kernel before this one kept, and programs of today leave them alone. The code is in 40 to 46, until it can lie in the cartridge (step 7).
 
@@ -51,6 +51,10 @@ The open question was whether each program should have a table of its own. It sh
 
 The first block of a program, with its stack, lies in the first 512 KB, as the kernel looks into it. So there are two lists of free blocks, one below 512 KB and one above; taking and giving back is a few instructions, without a search. The processor copies, whole blocks for `fork` as well: with Core2x by the 65816's block move, which reaches all memory, from the door's block, for while it works only that one is seen at its place; with the first core through the two windows, for there long addresses stay within 64 KB.
 
+**A program can have 56 KB.** Where others see the registers, `$C000-$DFFF`, it then has memory of its own, for `$0001` says so while it runs. It cannot look at the registers any more, which is what the kernel is for. Our routines that multiply and divide switch for a moment: `src/run/bare.s`.
+
+**Code is shared.** After `fork` both programs have the same blocks of code; only what may change is copied. A shell of 56 KB needs 24 for a copy of itself. So nobody may change his own code, and that is also where Pascal's constants with a type lie.
+
 Where a program has no memory it sees its own first block once more. What it spoils there is its own.
 
 ## Programs
@@ -58,7 +62,7 @@ Where a program has no memory it sees its own first block once more. What it spo
 | | |
 | --- | --- |
 | `fork` | copies all blocks, and two go on |
-| `execute` (`execve`) | another program takes the place of this one. Until there is a card, programs lie in memory ready to be started, and get a number as their argument instead of texts |
+| `execute` (`execve`) | another program takes the place of this one. Its first block stays as it is, and there lies what it is told: words at `$0300`, and names with values at `$0800`. So nothing has to be copied |
 | `quit` (`exit`) | gives everything back. Its number stays until somebody has asked for it |
 | `wait` | who has ended, and how |
 | `getpid`, `getppid` | numbers go up to 30000 and begin again, as in BSD |
@@ -88,7 +92,8 @@ Each program has sixteen numbers, 0 to 15. `fork` gives the child the same ones,
 
 - **A pipe** holds 4096 bytes. What is not longer than that gets into it in one piece. Who reads gets what is there, and 0 when nobody can write any more. Who writes where nobody reads gets `PIPE`.
 - **`select`** waits until one of several numbers has something to read, or for a time. `sleep` is made from it.
-- **Keys** come one by one, as they are typed, without being shown. BSD's other way, whole lines that can be corrected, is still to come.
+- **Keys** come one by one, as they are typed, without being shown, or, if somebody has said so with `terminal`, as whole lines that can be corrected and are seen, as in BSD. CONTROL D ends them.
+- **`/dev/null`** and **`/dev/tty`** can be opened. They are not on the card.
 
 ## The card
 
@@ -103,10 +108,10 @@ Each program has sixteen numbers, 0 to 15. `fork` gives the child the same ones,
 - **What is open is safe.** The library itself does not look. The kernel knows the path of each open file, and neither it nor a folder above it can be written anew, renamed or taken away meanwhile: error 26.
 - **A folder keeps its place.** It can get another name, but not go into another folder: error 18. In FAT32 each folder also says where the one above it is, and the library does not change that.
 - **When the card is full,** the file keeps what fitted, and the call gives error 28. Two things had to be caught for that, [devices/fat32_ours.s](devices/fat32_ours.s) and `put_` in `card.pas`. After a write for which there is no room the library does not know any more where it is, and the next byte would go into the table of all files. And a new folder would stand there, and lie nowhere.
-- **Nobody sees what is being written** before the file is closed. Who opens it meanwhile reads what was there before.
+- **What is being written can be read.** The library enters a file's size into its folder only when it is closed: a log that a program keeps open for days would be empty for everybody else, and after the power went off. So `take` in [devices/fat32_ours.s](devices/fat32_ours.s) has the sizes of all such files entered before something is opened or looked for. Who opens a file meanwhile reads what has been written until then.
 - The library does not look at what the card answers to each block it gets. A card that is broken is noticed only when it is read.
 
-**`tests/test_writing.py` tries it,** on cards of 34 to 70 MB that it makes by chance. A program under PascalOS works through a list, such as: a new file, 20,000 bytes, another one beside it, a new name, away with the first one. Then the card is looked at with the tools of Linux: is everything there that must be, byte for byte, nothing else, and does `fsck.fat` find nothing? A fifth of the cards has almost no room, and in another fifth the power goes off in the middle: then all files that had nothing to do with it must be as they were. On 1 January 2027: 1600 cards, 110,000 doings, **none wrong**, on both cores. The Mac's own `fsck_msdos` finds nothing on the five cards it was given.
+**`tests/test_writing.py` tries it,** on cards of 34 to 70 MB that it makes by chance. A program under PascalOS works through a list, such as: a new file, 20,000 bytes, another one beside it, a new name, away with the first one. Then the card is looked at with the tools of Linux: is everything there that must be, byte for byte, nothing else, and does `fsck.fat` find nothing? A fifth of the cards has almost no room, and in another fifth the power goes off in the middle: then all files that had nothing to do with it must be as they were. On 2 January 2027: 2000 cards, 130,000 doings, **none wrong**, on both cores. One thing cannot be avoided on such a card: when the power goes off in the very moment of a `rename`, the file is there under both names, and they mean the same one. `fsck` or the Mac's First Aid sets that right; until then, do not take one of them away. The Mac's own `fsck_msdos` finds nothing on the five cards it was given.
 
 | 200 KB onto the card, in the emulator | |
 | --- | --- |
@@ -214,6 +219,6 @@ It has no screen of its own yet: all write into the same one.
 
 ## What is missing
 
-- **Of step 2:** mouse, joystick and a finer timer; lines that can be corrected; a page that says so when the kernel itself fails; putting a program aside and going on with it (`TSTP`, `CONT`).
+- **Of step 2:** mouse, joystick and a finer timer; a page that says so when the kernel itself fails; putting a program aside and going on with it (`TSTP`, `CONT`).
 - Programs that use the floating point unit of Core2x, or the adder at `$DE08`, must not be interrupted: that is not kept yet.
 - The pipes are slower than they need be: each call copies its arguments with the routine that is made for large pieces.

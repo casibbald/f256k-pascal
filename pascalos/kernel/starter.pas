@@ -1,16 +1,16 @@
 {$BARE}
-{$CODE $8000,$9FFF} {$DATA $E800,$EBFF} {$STACK $0400,$0FFF}            { its own block, seen when it is called;  variables in block 7;  the kernel's stack }
+{$CODE $8000,$9FFF} {$DATA $FC00,$FDFF} {$STACK $0400,$0FFF}            { its own block, seen when it is called;  variables in block 7;  the kernel's stack }
 {$R-}
 program Starter;
 { Makes a program out of a file.  Two kinds:
-    POS1    ours: how many blocks of 8 KB it wants, 0, how long its code is, and the code, for $2000 on.  tools/make_program.py makes such files
+    POS1    ours: how many blocks of 8 KB it wants, how many of them hold only code and can be shared, how long its code is, and the code, for $2000 on.  tools/make_program.py makes such files
     .pgz    for the kernel before this one: "Z" or "z", and then pieces: where to (3 bytes, or 4), how long, what.  A piece without length says where it begins
   This is a program of its own for the compiler, as older.pas is }
 uses Shared;
 const buffer = $0200;                   { kernel.pas: where got puts things }
 var
   at, have: word;                       { where in buffer, and how much is there }
-  file_: byte;
+  file_, shares: byte;
   failed: boolean;
   out: array[0..15] of byte;
   name, extra: array[0..127] of byte;   { its own name, and what it is told, each with a 0 }
@@ -50,11 +50,11 @@ begin
   asks[0] := 0;
   if (one <> ord('O')) or (one <> ord('S')) or (one <> ord('1')) then exit;
   blocks := one;
-  n := one;
+  shares := one;
   left_ := one;
   left_ := left_ + one shl 8;
   asks[0] := 0;
-  if failed or (blocks < 2) or (blocks > 6) or (left_ = 0) or (left_ shr 13 + 2 > blocks) then exit;
+  if failed or (blocks < 2) or (blocks > 7) or (left_ = 0) or (left_ shr 13 + 2 > blocks) then exit;
   asks[0] := blocks;
   serve(v_enough);
   if asks[0] = 0 then exit;
@@ -167,7 +167,8 @@ begin
   if first = ord('P') then ours;
   first := lo(asks[0]);
   shut;
-  asks[0] := first
+  asks[0] := first;
+  asks[1] := shares
 end;
 begin
   start_at := word(@work);

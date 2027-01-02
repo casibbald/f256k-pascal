@@ -8,6 +8,8 @@ var
   blocks: array[0..127] of byte;        { eight for each program: the numbers of its blocks, 0: none at this place }
   fresh: array[0..7] of byte;           { those for a program that is being made }
   free_n: word;
+  pure: byte;                           { for enough: so many, behind the first, will be shared and need not be found }
+  users: array[0..255] of byte;         { of a block with code: so many programs more than one have it }
 procedure memory_begins;
 procedure look_at(block: byte);
 function taken(wanted: boolean): byte;  { a block, 0: there is none.  wanted: it must be one of the first 64 }
@@ -33,6 +35,7 @@ var
   low, high: byte;                      { the first free ones }
   theirs: byte;                         { and the first claimed one }
   core: byte absolute $D6A7;
+  m_i, m_k: byte; m_q: word;            { of the procedures below.  Of their own they would cost much more code }
 
 procedure look_at(block: byte);
 begin
@@ -52,76 +55,11 @@ begin
   poke($000D, into);
   control := 1;
   asm
-    ldx #0
-@byte:
-    lda $8000,x
-    sta $A000,x
-    lda $8100,x
-    sta $A100,x
-    lda $8200,x
-    sta $A200,x
-    lda $8300,x
-    sta $A300,x
-    lda $8400,x
-    sta $A400,x
-    lda $8500,x
-    sta $A500,x
-    lda $8600,x
-    sta $A600,x
-    lda $8700,x
-    sta $A700,x
-    lda $8800,x
-    sta $A800,x
-    lda $8900,x
-    sta $A900,x
-    lda $8A00,x
-    sta $AA00,x
-    lda $8B00,x
-    sta $AB00,x
-    lda $8C00,x
-    sta $AC00,x
-    lda $8D00,x
-    sta $AD00,x
-    lda $8E00,x
-    sta $AE00,x
-    lda $8F00,x
-    sta $AF00,x
-    lda $9000,x
-    sta $B000,x
-    lda $9100,x
-    sta $B100,x
-    lda $9200,x
-    sta $B200,x
-    lda $9300,x
-    sta $B300,x
-    lda $9400,x
-    sta $B400,x
-    lda $9500,x
-    sta $B500,x
-    lda $9600,x
-    sta $B600,x
-    lda $9700,x
-    sta $B700,x
-    lda $9800,x
-    sta $B800,x
-    lda $9900,x
-    sta $B900,x
-    lda $9A00,x
-    sta $BA00,x
-    lda $9B00,x
-    sta $BB00,x
-    lda $9C00,x
-    sta $BC00,x
-    lda $9D00,x
-    sta $BD00,x
-    lda $9E00,x
-    sta $BE00,x
-    lda $9F00,x
-    sta $BF00,x
-    inx
-    beq @done
-    jmp @byte
-@done:
+    jsr @there
+    bra @back
+@there:
+    jmp (copy_at)
+@back:
   end
 end;
 { By the processor.  Neither the one nor the other may cross the end of a block.
@@ -186,19 +124,19 @@ begin
   block_of := peek(8 + at shr 13);
   control := 1
 end;
+var e_k: word; e_b: byte;                { of these two.  Of their own they would cost much more code }
 procedure exchange(n: byte; at: word; block: byte; offset, count: word; to_program: boolean);
-var k: word; b: byte;
 begin
   while count <> 0 do begin
-    k := least(count, least($2000 - at and $1FFF, $2000 - offset));
-    b := block_of(n, at);
+    e_k := least(count, least($2000 - at and $1FFF, $2000 - offset));
+    e_b := block_of(n, at);
     if his[n] <> 0 then begin           { (it may have put a block of the flash there: only the windows show those) }
-      if to_program then copy_near(offset, at, block, b, k) else copy_near(at, offset, b, block, k)
-    end else if to_program then copy_far(offset, at, block, b, k) else copy_far(at, offset, b, block, k);
-    at := at + k;
-    offset := offset + k;
+      if to_program then copy_near(offset, at, block, e_b, e_k) else copy_near(at, offset, e_b, block, e_k)
+    end else if to_program then copy_far(offset, at, block, e_b, e_k) else copy_far(at, offset, e_b, block, e_k);
+    at := at + e_k;
+    offset := offset + e_k;
     if offset = $2000 then begin offset := 0; inc(block) end;
-    count := count - k
+    count := count - e_k
   end
 end;
 function own(at: word): byte;           { the block in which the kernel has this address }
@@ -208,14 +146,13 @@ begin
   if slot = 0 then own := home else if slot = 7 then own := 7 else own := code_at - 1 + slot
 end;
 procedure into_block(from: word; block: byte; offset, count: word);
-var k: word;
 begin
   while count <> 0 do begin
-    k := least(count, least($2000 - from and $1FFF, $2000 - offset));
-    copy_far(from, offset, own(from), block, k);
-    from := from + k;
-    offset := offset + k;
-    count := count - k
+    e_k := least(count, least($2000 - from and $1FFF, $2000 - offset));
+    copy_far(from, offset, own(from), block, e_k);
+    from := from + e_k;
+    offset := offset + e_k;
+    count := count - e_k
   end
 end;
 procedure from_program(n: byte; at, into, count: word);
@@ -225,104 +162,101 @@ begin exchange(n, at, own(from), from and $1FFF, count, true) end;
 
 procedure give_back(block: byte);
 begin
+  if users[block] <> 0 then begin dec(users[block]); exit end;
   if block < 64 then begin next[block] := low; low := block end
   else begin next[block] := high; high := block end;
   inc(free_n)
 end;
+var take_b: byte;
 function taken(wanted: boolean): byte;
-var b: byte;
 begin
-  if wanted or (high = 0) then begin b := low; if b <> 0 then low := next[b] end
-  else begin b := high; high := next[b] end;
-  if b <> 0 then dec(free_n);
-  taken := b
+  if wanted or (high = 0) then begin take_b := low; if take_b <> 0 then low := next[take_b] end
+  else begin take_b := high; high := next[take_b] end;
+  if take_b <> 0 then dec(free_n);
+  taken := take_b
 end;
 function enough(count: byte): boolean;
-var i, k: byte;
 begin
   enough := true;
-  for i := 0 to 7 do fresh[i] := 0;
-  for i := 0 to count - 1 do begin
-    fresh[i] := taken(i = 0);
-    if fresh[i] = 0 then begin
-      for k := 0 to i do if fresh[k] <> 0 then give_back(fresh[k]);
+  for m_i := 0 to 7 do fresh[m_i] := 0;
+  for m_i := 0 to count - 1 do if (m_i = 0) or (m_i > pure) then begin
+    fresh[m_i] := taken(m_i = 0);
+    if fresh[m_i] = 0 then begin
+      for m_k := 0 to m_i do if fresh[m_k] <> 0 then give_back(fresh[m_k]);
       enough := false;
       exit
     end
   end
 end;
 procedure empty(n: byte);
-var i: byte;
 begin
-  for i := n * 8 to n * 8 + 7 do if blocks[i] <> 0 then begin
-    give_back(blocks[i]);
-    blocks[i] := 0
+  for m_i := n * 8 to n * 8 + 7 do if blocks[m_i] <> 0 then begin
+    give_back(blocks[m_i]);
+    blocks[m_i] := 0
   end;
   if mapped = n then mapped := 255
 end;
 procedure map(n: byte);
-var i, b: byte; q: word;
 begin
-  q := 0;
-  for i := 7 downto 0 do begin
-    b := fresh[i];
-    blocks[n * 8 + i] := b;
-    if b = 0 then b := fresh[0];        { where it has nothing it sees its own first block: what it spoils there is its own }
-    maps[n * 8 + i] := b and 63;
-    if i = 7 then b := 0;               { (the door's place) }
-    q := q shl 2 or b shr 6
+  m_q := 0;
+  for m_i := 7 downto 0 do begin
+    m_k := fresh[m_i];
+    blocks[n * 8 + m_i] := m_k;
+    if m_k = 0 then m_k := fresh[0];        { where it has nothing it sees its own first block: what it spoils there is its own }
+    maps[n * 8 + m_i] := m_k and 63;
+    if m_i = 7 then m_k := 0;               { (the door's place) }
+    m_q := m_q shl 2 or m_k shr 6
   end;
-  quarters[n] := lo(q);
-  quarters2[n] := hi(q);
+  quarters[n] := lo(m_q);
+  quarters2[n] := hi(m_q);
   if mapped = n then mapped := 255
 end;
+var clai_b: byte;
 procedure claim;
-var b: byte;
 begin
   theirs := low;
   low := 0;
-  b := theirs;
-  while b <> 0 do begin dec(free_n); b := next[b] end
+  clai_b := theirs;
+  while clai_b <> 0 do begin dec(free_n); clai_b := next[clai_b] end
 end;
 function claimed(block: byte): boolean;
-var b: byte;
 begin
   claimed := true;
-  b := theirs;
-  while b <> 0 do begin if b = block then exit; b := next[b] end;
+  clai_b := theirs;
+  while clai_b <> 0 do begin if clai_b = block then exit; clai_b := next[clai_b] end;
   claimed := block = 0                  { (0 cannot be in such a list, and nobody else gets it) }
 end;
+var uncl_b: byte;
 procedure unclaim;                      { behind those that are free by now, so that the lowest ones are last again }
-var b: byte;
 begin
-  b := theirs;
-  while b <> 0 do begin inc(free_n); b := next[b] end;
+  uncl_b := theirs;
+  while uncl_b <> 0 do begin inc(free_n); uncl_b := next[uncl_b] end;
   if low = 0 then low := theirs
   else begin
-    b := low;
-    while next[b] <> 0 do b := next[b];
-    next[b] := theirs
+    uncl_b := low;
+    while next[uncl_b] <> 0 do uncl_b := next[uncl_b];
+    next[uncl_b] := theirs
   end;
   theirs := 0
 end;
+var memo_i: word;
 procedure memory_begins;
-var i: word;
 begin
   { What is given back last is taken first.  So first those that programs of the kernel before this one want: theirs is what nobody else has.  Forge, its programs
     and the Editor use 0 to 5, 8 to 39, 51 to 55, 62 and 63.  Idle, init and desk fit into 47 and 56 to 61.  (Pascal within the Editor uses nearly all
     blocks: it has to wait until the kernel's code lies in the cartridge) }
-  for i := 1 to 5 do give_back(i);
-  for i := code_at - 1 downto 8 do give_back(i);
+  for memo_i := 1 to 5 do give_back(memo_i);
+  for memo_i := code_at - 1 downto 8 do give_back(memo_i);
 {$IFNDEF TOLD}                           { for the tests: screen.pas keeps from 56 on what was written }
   give_back(63);
   give_back(62);
 {$ENDIF}
-  for i := 55 downto 51 do if i >= image_end then give_back(i);
+  for memo_i := 55 downto 51 do if memo_i >= image_end then give_back(memo_i);
 {$IFNDEF TOLD}
-  for i := 61 downto 56 do if i >= image_end then give_back(i);
+  for memo_i := 61 downto 56 do if memo_i >= image_end then give_back(memo_i);
 {$ENDIF}
-  for i := 50 downto image_end do give_back(i);
+  for memo_i := 50 downto image_end do give_back(memo_i);
   give_back(door_waits);
-  if core > 127 then for i := 255 downto 64 do give_back(i)
+  if core > 127 then for memo_i := 255 downto 64 do give_back(memo_i)
 end;
 end.

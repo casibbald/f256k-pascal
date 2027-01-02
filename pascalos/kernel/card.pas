@@ -114,8 +114,8 @@ begin
   seen;
   for n := 0 to most - 1 do begin folders[n][0] := '/'; folders[n][1] := #0; errno[n] := 0 end
 end;
+var card_i: byte; card_busy: boolean;
 function card_is_there: boolean;        { also when another one was put in: then nothing of the old one is open any more }
-var i: byte; busy: boolean;
 begin
   card_is_there := true;
   if there then if ask(j_alive, 0) then exit;
@@ -123,13 +123,13 @@ begin
   card_name[0] := #0;
   if there then begin                   { its name.  The library loses its way in other folders after that, so it begins anew }
     entry_at := peekw($8044);
-    if ask(j_take, 0) then if ask(j_label, 0) then for i := 0 to 10 do begin
-      card_name[i] := chr(peek(entry_at + i));
-      card_name[i + 1] := #0
+    if ask(j_take, 0) then if ask(j_label, 0) then for card_i := 0 to 10 do begin
+      card_name[card_i] := chr(peek(entry_at + card_i));
+      card_name[card_i + 1] := #0
     end;
     there := ask(j_start, 0)
   end;
-  for i := 0 to 7 do in_use[i] := 0;
+  for card_i := 0 to 7 do in_use[card_i] := 0;
   size_at := peekw($8042);
   entry_at := peekw($8044);
   error_at := peekw($8046);
@@ -232,14 +232,14 @@ begin
   else why;
   leave(n)
 end;
+var open_n: byte; open_ok: boolean;
 function opened(folder: boolean): byte;
-var n: byte; ok: boolean;
 begin
   opened := none;
-  n := one_more;
-  if n = none then exit;
-  if folder then ok := ask(j_folder, 0) else ok := ask(j_open, 0);
-  if ok then opened := n else begin why; leave(n) end
+  open_n := one_more;
+  if open_n = none then exit;
+  if folder then open_ok := ask(j_folder, 0) else open_ok := ask(j_open, 0);
+  if open_ok then opened := open_n else begin why; leave(open_n) end
 end;
 function usable(file_: byte): boolean;
 begin
@@ -250,18 +250,18 @@ begin
 end;
 procedure shut(file_: byte);
 begin if in_use[file_] <> 0 then leave(file_) end;
+var got_ok: boolean; got_n: word;
 function got(file_: byte; count: word): word;
-var ok: boolean; n: word;
 begin
   got := nothing;
   if not usable(file_) then exit;
   pokew(p_text, word(@buffer));
   if count > 512 then count := 512;
   pokew(size_at, count);
-  ok := ask(j_read, 0);
-  n := peekw(size_at);
-  if not ok and (peek(error_at) <> 0) then begin why; exit end;
-  got := n
+  got_ok := ask(j_read, 0);
+  got_n := peekw(size_at);
+  if not got_ok and (peek(error_at) <> 0) then begin why; exit end;
+  got := got_n
 end;
 function next_entry(file_: byte): boolean;
 begin
@@ -309,55 +309,55 @@ begin
   end;
   nobody_has := true
 end;
+var chan_n: byte;
 function change(how: byte): boolean;    { one of those that need no open file }
-var n: byte;
 begin
   change := false;
   if path[1] = #0 then begin wrong(e_busy); exit end;
   if not nobody_has(path) then exit;
-  n := one_more;
-  if n = none then exit;
+  chan_n := one_more;
+  if chan_n = none then exit;
   if how = j_rename then pokew(p_text + 2, word(@second));
   if ask(how, 0) then change := true else why;
-  leave(n)
+  leave(chan_n)
 end;
 function deleted: boolean; begin deleted := change(j_delete) end;
 function folder_made: boolean; begin folder_made := change(j_make) end;
 function folder_gone: boolean; begin folder_gone := change(j_remove) end;
+var rena_a, rena_b: byte;
 function renamed: boolean;
-var a, b: byte;
 begin
   renamed := false;
   if not nobody_has(second) then exit;
   if not look then exit;
-  if found.attributes and 16 <> 0 then begin            { a folder knows where it lies, so it stays there }
-    a := 0; b := 0;
-    for i := 0 to 126 do begin if path[i] = '/' then a := i; if path[i] = #0 then break end;
-    for i := 0 to 126 do begin if second[i] = '/' then b := i; if second[i] = #0 then break end;
-    for i := 0 to a do if small(path[i]) <> small(second[i]) then a := 255;
-    if a <> b then begin wrong(18); exit end
+  if found.attributes and 16 <> 0 then begin            { rena_a folder knows where it lies, so it stays there }
+    rena_a := 0; rena_b := 0;
+    for i := 0 to 126 do begin if path[i] = '/' then rena_a := i; if path[i] = #0 then break end;
+    for i := 0 to 126 do begin if second[i] = '/' then rena_b := i; if second[i] = #0 then break end;
+    for i := 0 to rena_a do if small(path[i]) <> small(second[i]) then rena_a := 255;
+    if rena_a <> rena_b then begin wrong(18); exit end
   end;
   renamed := change(j_rename)
 end;
+var made_n: byte; made_ok: boolean;
 function made(more: boolean): byte;
-var n: byte; ok: boolean;
 begin
   made := none;
   if not nobody_has(path) then exit;
-  n := one_more;
-  if n = none then exit;
+  made_n := one_more;
+  if made_n = none then exit;
   if more then begin
-    ok := ask(j_open, 0);
-    if ok then begin
+    made_ok := ask(j_open, 0);
+    if made_ok then begin
       pokew(size_at, peekw(entry_at + 261));
       pokew(size_at + 2, peekw(entry_at + 263));
-      ok := ask(j_seek, 0)
+      made_ok := ask(j_seek, 0)
     end
   end else begin
     with_carry := 1;
-    ok := ask(j_create, 0)
+    made_ok := ask(j_create, 0)
   end;
-  if ok then made := n else begin why; leave(n) end
+  if made_ok then made := made_n else begin why; leave(made_n) end
 end;
 function put_(file_: byte; count: word): boolean;
 begin

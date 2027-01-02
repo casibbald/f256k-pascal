@@ -1,0 +1,3 @@
+# Writes the time into /tmp/clock.log, each minute.       Copy it to /etc/units, and clock.sh to /etc
+run sh /etc/clock.sh
+again failure

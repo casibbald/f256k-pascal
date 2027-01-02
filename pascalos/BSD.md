@@ -86,7 +86,7 @@ One tree with `/`. Beside what Forge has on the card there are
 | --- | --- |
 | `/bin` | programs for the shell |
 | `/dev` | not on the card, the kernel makes it: `console`, `keys`, `mouse`, `joy0`, `joy1`, `null`, `mem`, `tty0` |
-| `/etc` | `rc` is done at the start; `profile` by the shell |
+| `/etc` | `rc` is done at the start; `profile` by the shell; `units` says what has to run: [INIT.md](INIT.md) |
 | `/tmp` | emptied at the start |
 
 ### Which file system
